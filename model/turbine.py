@@ -135,7 +135,7 @@ def evaluate(design, rig=None, coef=None, hw=None, detail=False):
     g = bucket_geometry(d, hw, d_fe / IN)
     ln = params.LINER
     t_case = (ln["exhaust_temp_F"] - 32) / 1.8 + 273.15       # mixed exhaust temperature, K
-    duct_area = ln["duct_gap"] * ln["unit_cell"] * ln["cells_across"] * IN * IN
+    duct_area = ln["duct_gap"] * ln["duct_width"] * IN * IN
     rho_c = p_amb / (R_AIR * t_case)
     v_duct = mdot / (rho_c * duct_area)
     dp_exh = cf["exhaust_k"] * 0.5 * rho_c * v_duct ** 2
@@ -201,6 +201,7 @@ def evaluate(design, rig=None, coef=None, hw=None, detail=False):
     dt, t_end = 0.002, rig["test_seconds"]
     w = energy = peak = t95 = 0.0
     p_prev, reached = 0.0, False
+    trace = [(0.0, 0.0, 0.0)]                       # time s, speed rpm, brake power hp
     for i in range(int(round(t_end / dt))):
         k1 = accel(w); k2 = accel(w + 0.5 * dt * k1); k3 = accel(w + 0.5 * dt * k2); k4 = accel(w + dt * k3)
         w = max(w + dt * (k1 + 2 * k2 + 2 * k3 + k4) / 6, 0.0)
@@ -210,6 +211,8 @@ def evaluate(design, rig=None, coef=None, hw=None, detail=False):
         peak = max(peak, p)
         if not reached and w >= 0.95 * w_ss:
             t95, reached = (i + 1) * dt, True
+        if detail and i % 50 == 49:
+            trace.append(((i + 1) * dt, w * 30 / math.pi, p / HP))
     w_end = w
 
     # Free-running speed with no brake (bisection on net torque).
@@ -251,6 +254,12 @@ def evaluate(design, rig=None, coef=None, hw=None, detail=False):
         "g_expansion": 0.45 / expansion,
         "g_cup_span": (g["bucket_width"] / 2) / 0.40,
         "g_web": d["web_thickness"] / (g["rotor_width"] - 0.02),
+        # bearing, rotor and bearing must fit on the standard shoulder with a little boss
+        "g_stack": (g["rotor_width"] + hw["min_hub_boss"]) / (
+            hw["shoulder_length"] + hw["clamp_gap"] - 2 * hw["bearing_width"]),
+        "g_runaway": stress(w_free) * hw["free_run_safety"] / (hw["strength_psi"] * PSI),
+        "g_count": hw["bucket_margin"] * (2 * math.pi / max(
+            2 * phi - 2 * (w_end * r_t / v_j) * math.sin(phi), 1e-6)) / n,
     })
     if detail:
         out.update({
@@ -278,10 +287,15 @@ def evaluate(design, rig=None, coef=None, hw=None, detail=False):
                 2 * math.pi / max(2 * phi - 2 * (w_end * r_t / v_j) * math.sin(phi), 1e-6),
         })
         out.update({k: v for k, v in g.items()})
+        out["trace"] = trace
+        # the turbine's own curve: speed rpm, shaft torque in lbf, shaft power hp (no brake)
+        out["curve"] = [(i * w_max / 80 * 30 / math.pi, t_net(i * w_max / 80) / IN_LBF,
+                         t_net(i * w_max / 80) * i * w_max / 80 / HP) for i in range(81)]
     return out
 
 
 if __name__ == "__main__":
     r = evaluate({}, detail=True)
     for k, v in r.items():
-        print("%-34s %s" % (k, ("%.4g" % v) if isinstance(v, float) else v))
+        if k not in ("trace", "curve"):
+            print("%-34s %s" % (k, ("%.4g" % v) if isinstance(v, float) else v))

@@ -8,6 +8,7 @@ runs the analytical model once and stores the geometry it implies (bucket width,
 exit diameter) together with the predicted performance, so the notebook, the drawing and
 the report all read the same file.
 """
+import itertools
 import json
 import math
 import os
@@ -43,10 +44,34 @@ def build(design):
     d["exit_angle"] = round(d["exit_angle"], 1)
     d["speed_ratio"] = round(d["speed_ratio"], 3)
     first = turbine.evaluate(d, detail=True)
-    width = round(d["width_ratio"] * first["jet_dia_in"], 2)        # bucket width, 0.01 in
-    d["width_ratio"] = width / first["jet_dia_in"]
-    perf = turbine.evaluate(d, detail=True)
+    width0 = round(d["width_ratio"] * first["jet_dia_in"], 2)        # bucket width, 0.01 in
+
+    # Rounding to sizes that can be made moves the design a little off the optimum, and a
+    # limit that was exactly met can end up slightly broken. Try the rounded design first,
+    # then its nearest neighbours on the 0.01 in grid, and keep the first that meets
+    # every limit.
+    def attempt(d_web, d_width, d_radius):
+        t = dict(d)
+        t["web_thickness"] = round(d["web_thickness"] + d_web, 2)
+        t["pitch_radius"] = round(d["pitch_radius"] + d_radius, 2)
+        w = round(width0 + d_width, 2)
+        t["width_ratio"] = w / first["jet_dia_in"]
+        return t, w, turbine.evaluate(t, detail=True)
+
+    steps = sorted(itertools.product((0, 0.01, -0.01, 0.02, -0.02), (0, 0.01, -0.01), (0, 0.01, 0.02)),
+                   key=lambda c: sum(abs(v) for v in c))
+    for step in steps:
+        d2, width, perf = attempt(*step)
+        if max(v for k, v in perf.items() if k.startswith("g_")) <= 1.0:
+            break
+    else:
+        raise SystemExit("no design near the optimum meets every limit after rounding")
+    d = d2
     hw = params.HW
+    # Feed bore: the next drill at or above feed_ratio throats. Nose: the next 1/16 in
+    # that leaves 0.07 in of wall around it.
+    feed = min(s for s in DRILLS + [0.2188, 0.2344, 0.25, 0.2656, 0.2812] if s >= hw["feed_ratio"] * d["throat_dia"] - 1e-6)
+    snout = math.ceil((feed + 0.14) * 16 - 1e-9) / 16
     out = {
         "design": d,
         "performance": perf,
@@ -56,6 +81,7 @@ def build(design):
             "bucket_width": width, "exit_angle": d["exit_angle"],
             "web_thickness": d["web_thickness"],
             "throat_dia": d["throat_dia"], "exit_dia": exit_dia,
+            "feed_bore": feed, "snout_size": snout,
             "cup_depth_ratio": hw["cup_depth_ratio"], "cup_length_ratio": hw["cup_length_ratio"],
             "lip_thickness": hw["lip_thickness"], "bucket_back": hw["bucket_back"],
             "rim_thickness": hw["rim_thickness"], "hub_radius": hw["hub_radius"],

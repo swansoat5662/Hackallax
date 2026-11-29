@@ -94,7 +94,24 @@ def absorption(f, holes, ln, c, mach, spl_db=None):
 
 
 def size(design_doc):
-    ln = dict(params.LINER)
+    """Pick the cell size and the two hole sizes for the design's bucket passing frequency."""
+    target = design_doc["performance"]["bucket_pass_hz"]
+    c = math.sqrt(1.4 * 287.05 * ((params.LINER["exhaust_temp_F"] - 32) / 1.8 + 273.15))
+    chosen = None
+    for cell in params.LINER["cell_sizes"]:
+        ln = dict(params.LINER, unit_cell=cell)
+        g = geometry(ln)
+        chosen = cell
+        # the smallest hole gives the lowest note this cell can be tuned to
+        if resonance(ln["min_hole"], g["exo_fraction"], ln, c) <= target:
+            break
+    return size_for_cell(design_doc, chosen)
+
+
+def size_for_cell(design_doc, cell):
+    ln = dict(params.LINER, unit_cell=cell)
+    ln["cells_across"] = int(round(ln["duct_width"] / cell))
+    ln["cells_along"] = int(round(ln["liner_length"] / cell))
     perf = design_doc["performance"]
     c = math.sqrt(1.4 * 287.05 * ((ln["exhaust_temp_F"] - 32) / 1.8 + 273.15))
     g = geometry(ln)
@@ -125,7 +142,7 @@ def size(design_doc):
 
     db, alpha = duct_db(target)
     db_loud, alpha_loud = duct_db(target, ln["duct_sound_level_db"])
-    out = dict(ln)
+    out = {k: v for k, v in ln.items() if k != "cell_sizes"}
     out.update(g)
     out.update({
         "duct_width": width, "liner_length": length, "core_depth": ln["unit_cell"],

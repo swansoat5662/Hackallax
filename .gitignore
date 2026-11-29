@@ -11,3 +11,13 @@ dakota/work/
 dakota/*.rst
 dakota/*.log
 *.autosave.ntop
+# Dakota: keep the inputs, the result tables and the chosen design; drop the bulky logs
+dakota/*.out
+dakota/discards.dat
+dakota/finaldata*.dat
+# notebook as it was before the colours were written into it
+*.before_recolor.ntop
+ntop/build/build_out.txt
+ntop/build/render_out.txt
+ntop/build/render.log
+dakota/moga_free.dat

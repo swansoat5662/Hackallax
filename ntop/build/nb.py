@@ -183,7 +183,10 @@ def emit(e):
         bid = nb.add_block(func, STATE["section"])["id"]
         _hide(bid)
         names, ret = sig(func, bid)
-        for (name, typ), (a, (cid, ctype)) in zip(names, made):
+        # Field operands go in first: a real wired into an empty field block makes nTop
+        # ask for the real overload, but it is accepted once a field is already there.
+        pairs = list(zip(names, made))
+        for (name, typ), (a, (cid, ctype)) in sorted(pairs, key=lambda p: p[1][1][1] != "real_field"):
             _feed(bid, name, typ, a, cid)
         STATE["count"] += 1
         return bid, ret

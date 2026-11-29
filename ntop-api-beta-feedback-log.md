@@ -33,3 +33,53 @@ sharing any of it; sharing is optional.
 - **Workaround:** recipe JSON, because there is no setter for enum inputs: a one-variable recipe holding a `message_type_enum` is imported and wired into `Message Type`.
 - **Impact:** slowed
 - **Confidence:** medium
+
+## 2026-11-29 · Surprising · connect_block_property
+- **Version:** 6.4.3
+- **Where:** `connect_block_property` into `subtract<real_field,real_field>` (any two-operand field block)
+- **Expected:** A `real` variable connects into either operand of a field block by scalar-to-field promotion, in any order.
+- **Happened:** Wiring a real variable into `Operand A` while `Operand B` was still empty raised `Block "<id>" only fits parameter "Operand A" of block "<id>" if that block is switched to the "subtract<real,real>" overload, which this call does not do.` Wiring the field operand first and the real second was accepted, and the block built `e_OK`.
+- **Repro:** add `subtract<real_field,real_field>`; connect a length `core.var<real>` into `Operand A`; it raises. Connect a field into `Operand B` first, then the real into `Operand A`; it succeeds.
+- **Workaround:** connect the field-typed operands of a field block before the real-typed ones.
+- **Impact:** slowed
+- **Confidence:** medium
+
+## 2026-11-29 · Missing · body colour
+- **Version:** 6.4.3
+- **Where:** `notebook` object: no call to read or set a body's colour (`set_block_visibility` exists, a colour call does not)
+- **Expected:** A way to colour bodies from the console, since `view.screenshot` renders them.
+- **Happened:** `dir(notebook)` has nothing for colour or transparency. `create_color<real,real,real,real>` makes a colour value but no block applies it to a body.
+- **Repro:** `[m for m in dir(notebook) if 'col' in m.lower()]` returns an empty list.
+- **Workaround:** save the notebook, switch nTop to a new notebook, rewrite the `color` attribute of the body's entry in the saved file's `view` JSON chunk, reopen. Entries match bodies by the integer `id` shared with the `fn` chunk's `code` list.
+- **Impact:** slowed
+- **Confidence:** high
+
+## 2026-11-29 · Worked · ntop-view-state colour edit
+- **Version:** 6.4.3
+- **Where:** `ntop-view-state` › references/edits.md › "Visibility / colour / transparency"
+- **Expected:** The skill marks its write recipes as an unverified hypothesis.
+- **Happened:** Changing only the `color` attribute values in the `view` chunk, fixing that chunk's size field and shifting the later table offsets by the length change, gave a file nTop reopened with every block `e_OK` and the new colours shown, for 45 bodies in a notebook of about 1,000 blocks. Round trip repeated three times.
+- **Repro:** n/a
+- **Workaround:** n/a
+- **Impact:** positive
+- **Confidence:** medium
+
+## 2026-11-29 · Missing · graphics memory while rendering
+- **Version:** 6.4.3
+- **Where:** `ntop-view-api` › Screenshots; `set_block_visibility`
+- **Expected:** Hiding bodies again after a screenshot returns the graphics memory they used.
+- **Happened:** Graphics memory only rose while one notebook stayed open: a batch of 15 screenshots that showed different sets of implicit bodies went from 3.7 GB to over 14 GB on a 24 GB card, about 3 GB for each new section view of seven detailed bodies. `open_notebook` on the same file brought it back to 3.7 GB in about a second, and `new_notebook` to 0.5 GB.
+- **Repro:** show a set of implicit bodies, screenshot, hide them, show another set, screenshot; watch `nvidia-smi --query-gpu=memory.used`.
+- **Workaround:** between screenshots, when memory passes a threshold, call `open_notebook` on the saved file again; Python names in the console survive it.
+- **Impact:** slowed
+- **Confidence:** medium
+
+## 2026-11-29 · Surprising · add_block in a large notebook
+- **Version:** 6.4.3
+- **Where:** `add_block`, `connect_block_property` inside `paused_updates()`
+- **Expected:** With updates paused, the cost of adding a block stays roughly constant.
+- **Happened:** Building one notebook live inside a single `paused_updates()`: the first 100 blocks took about 4 s, blocks 600 to 830 took about 150 s, and the whole 1,035 blocks (263 top-level variables) took 500 s. Every block built `e_OK`; only the time grew.
+- **Repro:** add several hundred nested arithmetic blocks in one `paused_updates()` and time each hundred.
+- **Workaround:** none found; kept the top level to named variables and nested everything else.
+- **Impact:** slowed
+- **Confidence:** medium

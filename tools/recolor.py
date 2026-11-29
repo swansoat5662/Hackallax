@@ -1,0 +1,85 @@
+"""Give the bodies in a saved .ntop file their colours from the nTop palette.
+
+    python tools/recolor.py ntop/Hackallax_Air_Motor.ntop
+
+The Notebook API can show and hide a body but cannot colour it, so the colour is written
+into the saved file's view state (see ntopfile.py). Run it with the notebook closed in
+nTop (open a new notebook first), then reopen the file. A copy of the file as it was is
+kept next to it as <name>.before_recolor.ntop until the recoloured file has been checked.
+
+Palette: Field Blue 900 and 500, white, off-white and three greys. No black parts, and
+neighbouring parts never share a colour.
+"""
+import os
+import shutil
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ntopfile as nf   # noqa: E402
+
+PALETTE = {
+    "field_blue_900": "#16489D", "field_blue_500": "#1D70FF", "white": "#FFFFFF",
+    "off_white": "#F6F2EF", "light_gray": "#C8C4BF", "med_light_gray": "#9A9A9A",
+    "medium_gray": "#6D6C6A",
+}
+# colour group -> palette colour, and the bodies that belong to it
+GROUPS = {
+    "Housing Body": ("off_white", ["Housing Body"]),
+    "Cover": ("light_gray", ["Housing Cover"]),
+    "Rotor": ("field_blue_500", ["Rotor"]),
+    "Liner Stand": ("med_light_gray", ["Liner Stand", "Stand Solid", "Liner Core"]),
+    "Nozzle": ("field_blue_900", ["Nozzle"]),
+    # the shaft parts share the stand's grey: they never touch the stand
+    "Shaft and Bearings": ("med_light_gray", ["Bearing A", "Bearing B", "Bearings", "Shaft Screw", "Shaft Washer",
+                                           "Coupling Nut", "Bearing Races", "Bearing Balls", "Bearing Shields"]),
+    "Fasteners": ("white", ["Fasteners", "Lower Bolts", "Upper Bolts", "Bolt Set", "Upper Bolt Set", "Bolt",
+                            "Bolt Washers", "Bolt Nut"]),
+}
+
+
+def colour_map():
+    out = {}
+    for group, (colour, bodies) in GROUPS.items():
+        for name in bodies + ["View " + group, "Section " + group, "Exploded " + group]:
+            out[name] = PALETTE[colour]
+    return out
+
+
+def rgba(hex_colour):
+    h = hex_colour.lstrip("#")
+    return [int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4)] + [1.0]
+
+
+def recolor(path):
+    data = nf.read(path)
+    (view_chunk, view), = nf.json_chunks(data, "view")
+    names = {}
+    for _, fn in nf.json_chunks(data, "fn"):
+        for c in fn.get("code", []):
+            names.setdefault(c["id"], c["name"])
+    wanted, done = colour_map(), []
+    for entry in view:
+        name = names.get(entry["id"])
+        if name in wanted:
+            for a in entry["attributes"]:
+                if a["name"] == "color":
+                    a["value"] = rgba(wanted[name])
+                    done.append(name)
+    backup = path[:-5] + ".before_recolor.ntop"
+    shutil.copyfile(path, backup)
+    with open(path, "wb") as f:
+        f.write(nf.replace_payload(data, view_chunk, view))
+    # read it back: the container must still parse and hold the same chunks
+    check = nf.read(path)
+    assert [c["name"] for c in nf.scan(check)] == [c["name"] for c in nf.scan(data)]
+    (_, view2), = nf.json_chunks(check, "view")
+    assert len(view2) == len(view)
+    missing = sorted(set(wanted) - set(done))
+    print("recoloured %d bodies in %s" % (len(done), os.path.basename(path)))
+    if missing:
+        print("not found in the file:", ", ".join(missing))
+    return done
+
+
+if __name__ == "__main__":
+    recolor(sys.argv[1])

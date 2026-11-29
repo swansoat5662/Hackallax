@@ -33,18 +33,24 @@ HW = {
     "shaft_dia": 0.375,         # shoulder screw, 3/8 in shoulder, 5/16-18 thread
     "bearing_od": 0.875,        # R6-2Z: 3/8 x 7/8 x 9/32 in
     "bearing_width": 0.28125,
+    "shoulder_length": 1.25,    # standard shoulder screw length the stack is built on
+    "clamp_gap": 0.03,          # shoulder stops this far short of the outer face of bearing B
+    "min_hub_boss": 0.02,       # least hub boss that still clears the bearing outer ring
     "bearing_limit_rpm": 30000.0,   # 75% of the 40,000 rpm grease limit of an R6-2Z
     "density_lb_in3": 0.0459,   # PETG, printed solid (1.27 g/cm3)
     "strength_psi": 6500.0,     # PETG tensile strength in the layer plane (45 MPa)
     "modulus_psi": 300000.0,    # PETG tensile modulus (2.1 GPa)
     "poisson": 0.38,
     "burst_safety": 2.0,        # on stress at the running speed (1.41 on speed)
+    "free_run_safety": 1.25,    # on stress if the brake lets go and the rotor runs away
+    "bucket_margin": 1.4,       # buckets over the fewest that catch the whole jet
+    "feed_ratio": 1.6,          # nozzle feed bore / throat diameter
     "min_wall": 0.032,          # two 0.4 mm extrusion widths
     "lip_thickness": 0.035,     # bucket lip and splitter edge
     "bucket_back": 0.060,       # wall behind the cup
     "cup_depth_ratio": 1.25,    # cup semi-axis along the jet / semi-axis across it
     "cup_length_ratio": 1.60,   # cup semi-axis along the radius / semi-axis across it
-    "rim_thickness": 0.12,      # full-width ring under the buckets
+    "rim_thickness": 0.20,      # full-width ring under the buckets; keeps the cups out of the dish
     "hub_radius": 0.45,
     "tip_clearance": 0.10,      # rotor to chamber wall, radial
     "side_clearance": 0.08,     # rotor to chamber wall, each side
@@ -53,9 +59,11 @@ HW = {
 
 # --- Exhaust liner in the stand (Schwarz P core behind a perforated facesheet) ------
 LINER = {
-    "unit_cell": 0.25,          # cubic Schwarz P cell; the core is one cell deep
-    "cells_across": 10,         # duct width = 10 cells = 2.5 in
-    "cells_along": 12,          # lined length = 12 cells = 3.0 in
+    # Cubic Schwarz P cell; the core is one cell deep. liner.py picks the smallest of
+    # these sizes whose corner-hole network can be tuned to the bucket passing frequency.
+    "cell_sizes": [0.25, 0.28125, 0.3125, 0.34375, 0.375, 0.4375, 0.5],
+    "duct_width": 2.5,          # nominal; rounded to a whole number of cells
+    "liner_length": 3.0,        # nominal; rounded to a whole number of cells
     "tpms_wall": 0.032,         # two 0.4 mm extrusion widths
     "levelset": 0.0,            # equal air volume in the two channel networks
     "facesheet": 0.040,
@@ -68,7 +76,9 @@ LINER = {
 
 # --- Design variables: name -> (default, low, high, units, meaning) ------------------
 DESIGN = {
-    "throat_dia":    (0.125, 0.090, 0.190, "in",  "nozzle throat diameter"),
+    # Upper bound on the throat: 5/32 in is the largest that still leaves a feed bore of
+    # 1.6 throats inside the nozzle nose and keeps the 1/4 NPT fitting from choking first.
+    "throat_dia":    (0.125, 0.090, 0.156, "in",  "nozzle throat diameter"),
     "area_ratio":    (1.45,  1.00,  1.90,  "-",   "nozzle exit area / throat area"),
     "pitch_radius":  (1.90,  1.25,  2.75,  "in",  "rotor radius at the jet centreline"),
     "bucket_count":  (20,    12,    30,    "-",   "number of buckets"),

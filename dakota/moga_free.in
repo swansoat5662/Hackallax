@@ -1,0 +1,54 @@
+# Multi-objective optimisation of peak power and 30 s energy. Written by run_study.py.
+environment
+  tabular_data
+    tabular_data_file = 'moga_free.dat'
+
+method
+  moga
+    seed = 20261205
+    population_size = 300
+    max_function_evaluations = 30000
+    initialization_type flat_file = 'moga_init.dat'
+    crossover_type shuffle_random
+      num_offspring = 2
+      num_parents = 2
+      crossover_rate = 0.8
+    mutation_type replace_uniform
+      mutation_rate = 0.15
+    fitness_type domination_count
+    replacement_type below_limit = 6
+      shrinkage_fraction = 0.9
+    niching_type distance = 0.01 0.01
+    convergence_type metric_tracker
+      percent_change = 0.001
+      num_generations = 60
+
+variables
+  continuous_design = 7
+    descriptors    'throat_dia' 'area_ratio' 'pitch_radius' 'width_ratio' 'exit_angle' 'web_thickness' 'speed_ratio'
+    lower_bounds   0.09 1 1.25 2.6 20 0.15 0.12
+    upper_bounds   0.156 1.9 2.75 4 35 0.45 0.5
+    initial_point  0.125 1.45 1.9 3.3 20 0.22 0.27
+  discrete_design_range = 1
+    descriptors    'bucket_count'
+    lower_bounds   12
+    upper_bounds   30
+    initial_point  20
+
+interface
+  analysis_drivers = 'C:/Users/andrewswanson/AppData/Local/Python/pythoncore-3.14-64/python.exe -B driver.py'
+    fork
+      parameters_file = 'work/params.in'
+      results_file = 'work/results.out'
+      file_tag
+  asynchronous
+    evaluation_concurrency = 10
+
+responses
+  objective_functions = 2
+    sense = 'maximize' 'maximize'
+  nonlinear_inequality_constraints = 9
+    upper_bounds = 1 1 1 1 1 1 1 1e+09 1
+  descriptors 'peak_power_hp' 'energy_ft_lbf' 'g_stress' 'g_bearing' 'g_spacing' 'g_expansion' 'g_cup_span' 'g_web' 'g_count' 'g_runaway' 'g_stack'
+  no_gradients
+  no_hessians

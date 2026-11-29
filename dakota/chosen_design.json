@@ -1,0 +1,58 @@
+{
+ "design": {
+  "throat_dia": 0.15554578,
+  "area_ratio": 1.502035585,
+  "pitch_radius": 2.6304289,
+  "bucket_count": 17,
+  "width_ratio": 3.060542619,
+  "exit_angle": 20.13687551,
+  "web_thickness": 0.2698453,
+  "speed_ratio": 0.2369792779
+ },
+ "pareto": [
+  {
+   "throat_dia": 0.15554578,
+   "area_ratio": 1.502035585,
+   "pitch_radius": 2.6304289,
+   "bucket_count": 17.0,
+   "width_ratio": 3.060542619,
+   "exit_angle": 20.13687551,
+   "web_thickness": 0.2698453,
+   "speed_ratio": 0.2369792779,
+   "peak_power_hp": 1.074484121,
+   "energy_ft_lbf": 16911.32025,
+   "g_stress": 0.4954277078,
+   "g_bearing": 0.5317402971,
+   "g_spacing": 0.2997885484,
+   "g_expansion": 0.4481707767,
+   "g_cup_span": 0.7534122784,
+   "g_web": 0.4134104045,
+   "g_count": 0.9903848762,
+   "g_runaway": 0.9992435195,
+   "g_stack": 0.9654771048
+  },
+  {
+   "throat_dia": 0.15554578,
+   "area_ratio": 1.502035585,
+   "pitch_radius": 2.6304289,
+   "bucket_count": 17.0,
+   "width_ratio": 3.060542619,
+   "exit_angle": 20.13687551,
+   "web_thickness": 0.2698453,
+   "speed_ratio": 0.2330594806,
+   "peak_power_hp": 1.07416218,
+   "energy_ft_lbf": 16917.39416,
+   "g_stress": 0.4791733682,
+   "g_bearing": 0.5229446982,
+   "g_spacing": 0.2997885484,
+   "g_expansion": 0.4481707767,
+   "g_cup_span": 0.7534122784,
+   "g_web": 0.4134104045,
+   "g_count": 0.9847653899,
+   "g_runaway": 0.9992435195,
+   "g_stack": 0.9654771048
+  }
+ ],
+ "evaluations": 2877,
+ "feasible_evaluations": 1706
+}
