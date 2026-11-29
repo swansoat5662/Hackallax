@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Rebuild the air motor from the model to the documents.
+#
+#   bash run_all.sh                    every stage, in order
+#   bash run_all.sh study              Dakota: Latin hypercube, optimisation, robustness (about 10 min)
+#   bash run_all.sh notebook           build the nTop notebook, colour it, probe the clearances (about 12 min)
+#   bash run_all.sh pictures           render the report and assembly pictures (about 1 min)
+#   bash run_all.sh docs               drawing, bill of materials, instructions, report, PDFs
+#
+# The notebook and pictures stages need nTop running with a notebook open and the Python
+# Console panel open (Ctrl+` in nTop). They replace whatever notebook is open in nTop.
+# Each stage stops at the first error.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+PY="${PYTHON:-C:/Users/andrewswanson/AppData/Local/Python/pythoncore-3.14-64/python.exe}"
+EDGE="${EDGE:-C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe}"
+HERE="$(pwd -W 2>/dev/null || pwd)"
+NOTEBOOK="$HERE/ntop/Hackallax_Air_Motor.ntop"
+STAGES="${*:-study notebook pictures docs}"
+ntc() { "$PY" -B tools/ntc.py "$@"; }
+
+for stage in $STAGES; do
+  echo "== $stage"
+  case "$stage" in
+    study)
+      "$PY" -B dakota/run_study.py
+      "$PY" -B model/make_design.py dakota/chosen_design.json
+      ;;
+    notebook)
+      ntc -f ntop/build/nb.py -l "DETAIL=True" -f ntop/build/build.py -t 3000
+      ntc -f ntop/build/finalize.py -t 300                 # orthographic camera, save, let go of the file
+      "$PY" -B tools/recolor.py ntop/Hackallax_Air_Motor.ntop
+      ntc -l "notebook.open_notebook(r'$NOTEBOOK'); print('reopened', notebook.get_block_input('All Design Checks Pass', 'Input'))" -t 600
+      ntc -f ntop/build/verify.py -t 900
+      "$PY" -B -c "import json,sys; v=json.load(open('ntop/build/verify.json')); sys.exit(0 if v['all_clear'] else 'clearance probes failed: see ntop/build/verify.json')"
+      ;;
+    pictures)
+      ntc -l "notebook.open_notebook(r'$NOTEBOOK')" -f ntop/build/views.py -l "ONLY=None" -f ntop/build/render.py -t 3000
+      ;;
+    docs)
+      "$PY" -B docs/make_drawing.py
+      "$PY" -B docs/make_docs.py
+      if [ -x "$EDGE" ]; then
+        for name in report assembly_instructions; do
+          "$EDGE" --headless=new --disable-gpu --no-pdf-header-footer \
+            --print-to-pdf="$HERE/docs/${name}.pdf" "file:///$HERE/docs/${name}.html" >/dev/null 2>&1
+          echo "docs/${name}.pdf"
+        done
+      fi
+      ;;
+    *)
+      echo "unknown stage: $stage (use study, notebook, pictures or docs)" >&2
+      exit 1
+      ;;
+  esac
+done

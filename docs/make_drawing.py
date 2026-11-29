@@ -1,0 +1,271 @@
+"""Draw the toleranced drawing of the machined nozzle: docs/nozzle_drawing.pdf, .svg, .png.
+
+    python docs/make_drawing.py
+
+Every dimension is read from ntop/build/notebook_values.json, which the notebook build
+writes from the values nTop holds, so the drawing cannot drift from the model.
+Inch units, ASME Y14.5 style: datums A (back face), B (bottom face), C (shoulder) are the
+three faces that locate the nozzle in the printed housing; D is the throat axis.
+"""
+import json
+import math
+import os
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.patches import Arc, Polygon, Rectangle
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(HERE, "..", "ntop", "build", "notebook_values.json")) as f:
+    V = json.load(f)["values"]
+
+INK, DIM, HATCH, BLUE, PAPER = "#0D0C0B", "#323232", "#9A9A9A", "#16489D", "#FFFFFF"
+PM, DEG, DIA = "±", "°", "Ø"
+bar, block_len, nose, nose_len = V["Nozzle Bar Size"], V["Nozzle Block Length"], V["Snout Size"], V["Snout Length"]
+d_t, d_e, d_f, d_tap = V["Throat Diameter"], V["Exit Diameter"], V["Feed Bore Diameter"], V["Tap Drill Diameter"]
+x0 = V["Nozzle Exit X"]
+u_thr0, u_thr1, u_feed = V["Throat Start X"] - x0, V["Throat End X"] - x0, V["Feed Start X"] - x0
+u_plen, total, u_notch = V["Plenum Start X"] - x0, V["Nozzle Inlet X"] - x0, V["Bolt X"] - x0
+r_notch = V["Bolt Hole Diameter"] / 2
+thread_len, plenum_depth, land = V["Inlet Thread Length"], V["Plenum Depth"], V["Throat Land"]
+div_half = 7.0
+u_plen_cone = u_plen - (d_tap - d_f) / (2 * math.tan(math.radians(59)))
+
+
+def fmt(v, places=3):
+    s = ("%." + str(places) + "f") % v
+    return s[1:] if s.startswith("0.") else s
+
+
+fig = plt.figure(figsize=(17, 11))
+ax = fig.add_axes([0, 0, 1, 1])
+ax.set_xlim(0, 17), ax.set_ylim(0, 11), ax.axis("off")
+ax.add_patch(Rectangle((0, 0), 17, 11, fc=PAPER, ec="none"))
+ax.add_patch(Rectangle((0.35, 0.35), 16.3, 10.3, fc="none", ec=INK, lw=1.2))
+
+
+def line(pts, lw=1.1, color=INK, ls="-", z=3):
+    xs, ys = zip(*pts)
+    ax.plot(xs, ys, color=color, lw=lw, ls=ls, solid_capstyle="round", zorder=z)
+
+
+def text(x, y, s, size=8.5, ha="center", va="center", color=DIM, weight="normal", rot=0):
+    ax.text(x, y, s, fontsize=size, ha=ha, va=va, color=color, weight=weight, rotation=rot,
+            family="DejaVu Sans", zorder=6)
+
+
+def arrow(p, q, color=DIM):
+    ax.annotate("", xy=q, xytext=p, arrowprops=dict(arrowstyle="-|>", color=color, lw=0.6,
+                                                    shrinkA=0, shrinkB=0, mutation_scale=7), zorder=5)
+
+
+def dim_h(xa, xb, y, label, ext_from, above=True, size=8.5):
+    """Horizontal dimension between xa and xb at height y; extension lines from ext_from."""
+    up = y > ext_from
+    for x in (xa, xb):
+        line([(x, ext_from + (0.05 if up else -0.05)), (x, y + (0.07 if up else -0.07))], 0.5, DIM)
+    arrow(((xa + xb) / 2, y), (xa, y)), arrow(((xa + xb) / 2, y), (xb, y))
+    text((xa + xb) / 2, y + (0.11 if above else -0.12), label, size)
+
+
+def dim_v(ya, yb, x, label, ext_from, left=True, size=8.5):
+    out = x > ext_from
+    for y in (ya, yb):
+        line([(ext_from + (0.05 if out else -0.05), y), (x + (0.07 if out else -0.07), y)], 0.5, DIM)
+    arrow((x, (ya + yb) / 2), (x, ya)), arrow((x, (ya + yb) / 2), (x, yb))
+    text(x - 0.1 if left else x + 0.1, (ya + yb) / 2, label, size, rot=90)
+
+
+def leader(tip, elbow, label, ha="left", size=8.5):
+    arrow(elbow, tip)
+    end = (elbow[0] + (0.25 if ha == "left" else -0.25), elbow[1])
+    line([elbow, end], 0.6, DIM)
+    text(end[0] + (0.05 if ha == "left" else -0.05), end[1], label, size, ha=ha)
+
+
+def glyph(kind, x, y, s=0.085):
+    """Geometric characteristic symbol drawn as line work, centred on (x, y)."""
+    c = BLUE
+    if kind == "position":
+        ax.add_patch(plt.Circle((x, y), s * 0.75, fc="none", ec=c, lw=0.9, zorder=6))
+        line([(x - s * 1.2, y), (x + s * 1.2, y)], 0.9, c, z=6), line([(x, y - s * 1.2), (x, y + s * 1.2)], 0.9, c, z=6)
+    elif kind == "flatness":
+        ax.add_patch(Polygon([(x - s * 1.2, y - s * 0.6), (x + s * 0.6, y - s * 0.6), (x + s * 1.2, y + s * 0.6), (x - s * 0.6, y + s * 0.6)],
+                             closed=True, fc="none", ec=c, lw=0.9, zorder=6))
+    elif kind == "perpendicular":
+        line([(x - s, y - s * 0.8), (x + s, y - s * 0.8)], 0.9, c, z=6), line([(x, y - s * 0.8), (x, y + s)], 0.9, c, z=6)
+    elif kind == "runout":
+        ax.annotate("", xy=(x + s, y + s), xytext=(x - s, y - s),
+                    arrowprops=dict(arrowstyle="-|>", color=c, lw=0.9, mutation_scale=7), zorder=6)
+
+
+def fcf(x, y, kind, tol, datums=()):
+    """Feature control frame with its lower-left corner at (x, y). Returns its width."""
+    h, cells = 0.26, [0.30, 0.16 + 0.075 * len(tol)] + [0.24] * len(datums)
+    cx = x
+    for i, w in enumerate(cells):
+        ax.add_patch(Rectangle((cx, y), w, h, fc=PAPER, ec=BLUE, lw=0.9, zorder=5))
+        if i == 0:
+            glyph(kind, cx + w / 2, y + h / 2)
+        else:
+            text(cx + w / 2, y + h / 2, tol if i == 1 else datums[i - 2], 8.5, color=INK)
+        cx += w
+    return cx - x
+
+
+def boxed(x, y, letter):
+    ax.add_patch(Rectangle((x, y), 0.26, 0.26, fc=PAPER, ec=BLUE, lw=0.9, zorder=6))
+    text(x + 0.13, y + 0.13, letter, 9, color=INK, weight="bold")
+
+
+def datum(x, y, letter, direction="down"):
+    """Datum feature symbol: a filled triangle on the surface at (x, y) and a boxed letter."""
+    dx, dy = {"down": (0, -1), "up": (0, 1), "left": (-1, 0), "right": (1, 0)}[direction]
+    t = 0.09
+    tri = [(x - t, y), (x + t, y), (x, y + dy * t * 1.6)] if dx == 0 else [(x, y - t), (x, y + t), (x + dx * t * 1.6, y)]
+    ax.add_patch(Polygon(tri, closed=True, fc=BLUE, ec=BLUE, zorder=6))
+    stem = (x + dx * 0.38, y + dy * 0.38)
+    line([(x + dx * t * 1.6, y + dy * t * 1.6), stem], 0.9, BLUE, z=6)
+    boxed(stem[0] - 0.13 + dx * 0.13, stem[1] - 0.13 + dy * 0.13, letter)
+
+
+def centre(pts):
+    line(pts, 0.5, BLUE, ls=(0, (12, 3, 2, 3)), z=2)
+
+
+def hatched(pts):
+    ax.add_patch(Polygon(pts, closed=True, fc="none", ec=INK, lw=1.2, hatch="////", zorder=3))
+    ax.patches[-1]._hatch_color = matplotlib.colors.to_rgba(HATCH)
+
+
+# Upper half of the air passage, exit to inlet: (distance from the exit face, radius)
+prof = [(0, d_e / 2), (u_thr0, d_t / 2), (u_thr1, d_t / 2), (u_feed, d_f / 2),
+        (u_plen_cone, d_f / 2), (u_plen, d_tap / 2), (total, d_tap / 2)]
+
+# ---- Section A-A (front view): to the right is toward the inlet, Z up -------------------
+S, ox, oy = 2.3, 2.6, 5.0                     # view scale, and where the exit centre sits on the sheet
+P = lambda u, z: (ox + S * u, oy + S * z)     # noqa: E731
+bottom, topf = oy - S * bar / 2, oy + S * bar / 2
+notch = [(u_notch + r_notch * math.cos(math.pi * i / 24), bar / 2 - r_notch * math.sin(math.pi * i / 24)) for i in range(25)]
+top_edge = [(total, bar / 2)] + notch + [(nose_len, bar / 2), (nose_len, nose / 2), (0, nose / 2)]
+low_edge = [(0, -nose / 2), (nose_len, -nose / 2), (nose_len, -bar / 2), (total, -bar / 2)]
+hatched([P(u, z) for u, z in top_edge] + [P(u, r) for u, r in prof])
+hatched([P(u, z) for u, z in low_edge] + [P(u, -r) for u, r in reversed(prof)])
+for u, r in prof[:-1]:                         # bore steps seen beyond the cut
+    line([P(u, r), P(u, -r)], 0.7)
+for i in range(1, 8):                          # the pipe thread, shown as fine lines
+    u = total - thread_len * i / 8
+    line([P(u, d_tap / 2), P(u, d_tap / 2 + 0.035)], 0.5, DIM), line([P(u, -d_tap / 2), P(u, -d_tap / 2 - 0.035)], 0.5, DIM)
+centre([P(-0.25, 0), P(total + 0.25, 0)])
+text(ox + S * total / 2, bottom - 1.28, "SECTION A-A", 10, color=INK, weight="bold")
+dim_h(P(0, 0)[0], P(nose_len, 0)[0], bottom - 0.42, "%s %s.003" % (fmt(nose_len), PM), oy - S * nose / 2, above=False)
+dim_h(P(nose_len, 0)[0], P(total, 0)[0], bottom - 0.42, "%s %s.010" % (fmt(block_len), PM), bottom, above=False)
+dim_h(P(0, 0)[0], P(total, 0)[0], bottom - 0.86, "(%s)" % fmt(total), bottom, above=False)
+dim_h(P(nose_len, 0)[0], P(u_notch, 0)[0], topf + 0.45, "%s %s.005" % (fmt(u_notch - nose_len), PM), topf)
+dim_h(P(total - plenum_depth, 0)[0], P(total, 0)[0], topf + 0.45, fmt(plenum_depth, 2), topf)
+dim_v(P(0, -nose / 2)[1], P(0, nose / 2)[1], ox - 0.5, "%s %s.003" % (fmt(nose), PM), ox)
+leader(P(u_notch - r_notch * 0.7, bar / 2 - r_notch * 0.7), (P(u_notch, 0)[0] - 0.75, topf + 1.0),
+       "R%s NOTCH (%s%s BOLT)" % (fmt(r_notch), DIA, fmt(2 * r_notch)), ha="right")
+leader(P(total - 0.2, -d_tap / 2), (P(total, 0)[0] + 0.3, bottom + 0.25), "%s%s TAP DRILL" % (DIA, fmt(d_tap, 4)))
+datum(P((nose_len + total) / 2 + 0.3, 0)[0], bottom, "B", "down")
+datum(P(nose_len, 0)[0], oy - S * (bar / 2 + nose / 2) / 2, "C", "left")
+ax.add_patch(plt.Circle(P(u_feed / 2 + 0.02, 0), S * 0.2, fc="none", ec=BLUE, lw=0.8, ls=(0, (6, 3)), zorder=4))
+text(P(u_feed / 2 + 0.02, 0)[0] - S * 0.2 - 0.12, oy - S * 0.2 - 0.12, "F", 10, color=INK, weight="bold")
+
+# ---- Top view, above the section ---------------------------------------------------------
+ty = topf + 2.55 + S * bar / 2
+T = lambda u, y: (ox + S * u, ty + S * y)     # noqa: E731
+line([T(0, -nose / 2), T(nose_len, -nose / 2), T(nose_len, -bar / 2), T(total, -bar / 2), T(total, bar / 2),
+      T(nose_len, bar / 2), T(nose_len, nose / 2), T(0, nose / 2), T(0, -nose / 2)], 1.2)
+for du in (-r_notch, r_notch):
+    line([T(u_notch + du, -bar / 2), T(u_notch + du, bar / 2)], 0.9)
+for sgn in (1, -1):                            # hidden outline of the air passage
+    line([T(u, sgn * r) for u, r in prof], 0.6, DIM, ls=(0, (5, 3)))
+centre([T(-0.25, 0), T(total + 0.25, 0)])
+centre([T(u_notch, -bar / 2 - 0.12), T(u_notch, bar / 2 + 0.12)])
+for u in (-0.42, total + 0.42):                # cutting plane A-A
+    line([T(u, 0), T(u, -0.02)], 1.6, BLUE)
+    arrow(T(u, 0), T(u, 0.22), BLUE)
+    text(T(u, 0)[0], T(0, 0.33)[1], "A", 10, color=INK, weight="bold")
+dim_v(T(0, -bar / 2)[1], T(0, bar / 2)[1], T(total, 0)[0] + 1.05, "%s STOCK" % fmt(bar), T(total, 0)[0], left=False)
+ax_x = T((nose_len + total) / 2 + 0.3, 0)[0]
+datum(ax_x, ty - S * bar / 2, "A", "down")
+fcf(ax_x + 0.3, ty - S * bar / 2 - 0.64, "flatness", ".003")
+fx, fy = 0.75, ty - S * bar / 2 - 0.02          # shoulder squareness, called out on the top view
+w = fcf(fx, fy, "perpendicular", ".003", ("A", "B"))
+arrow((fx + w, fy + 0.13), T(nose_len, -nose / 2 - 0.1))
+text(fx, fy - 0.14, "SHOULDER (DATUM C)", 7.5, ha="left")
+text(ox + S * total / 2 + 0.9, ty + S * bar / 2 + 0.3, "TOP VIEW", 10, color=INK, weight="bold")
+
+# ---- Inlet end view, lower right ---------------------------------------------------------
+ex, ey = 9.9, 3.62
+E = lambda y, z: (ex + S * y, ey + S * z)     # noqa: E731
+ax.add_patch(Rectangle(E(-bar / 2, -bar / 2), S * bar, S * bar, fc="none", ec=INK, lw=1.2, zorder=3))
+ax.add_patch(plt.Circle((ex, ey), S * d_tap / 2, fc="none", ec=INK, lw=1.1, zorder=3))
+ax.add_patch(Arc((ex, ey), S * 0.54, S * 0.54, theta1=20, theta2=290, ec=INK, lw=0.6, zorder=3))
+ax.add_patch(plt.Circle((ex, ey), S * d_f / 2, fc="none", ec=INK, lw=0.9, zorder=3))
+ax.add_patch(plt.Circle((ex, ey), S * d_t / 2, fc="none", ec=INK, lw=0.9, zorder=3))
+ax.add_patch(Rectangle(E(-nose / 2, -nose / 2), S * nose, S * nose, fc="none", ec=DIM, lw=0.6, ls=(0, (5, 3)), zorder=3))
+line([E(-bar / 2, bar / 2 - r_notch), E(bar / 2, bar / 2 - r_notch)], 0.6, DIM, ls=(0, (5, 3)))
+centre([E(-bar / 2 - 0.15, 0), E(bar / 2 + 0.15, 0)]), centre([E(0, -bar / 2 - 0.15), E(0, bar / 2 + 0.15)])
+dim_h(E(-bar / 2, 0)[0], E(0, 0)[0], ey - S * bar / 2 - 0.42, fmt(bar / 2), ey - S * bar / 2, above=False)
+dim_v(E(0, -bar / 2)[1], E(0, 0)[1], ex + S * bar / 2 + 0.42, fmt(bar / 2), ex + S * bar / 2, left=False)
+text(ex, ey - S * bar / 2 - 0.95, "INLET END VIEW", 10, color=INK, weight="bold")
+leader(E(0.19, 0.19), (ex + 1.05, ey + S * bar / 2 + 0.45), "1/4-18 NPT, %s EFFECTIVE THREAD" % fmt(thread_len, 2))
+fcf(ex + 1.35, ey + S * bar / 2 + 0.62, "position", DIA + ".015", ("A", "B"))
+leader(E(-d_f / 2 * 0.7, -d_f / 2 * 0.7), (ex - 1.0, ey - S * bar / 2 - 0.18), "%s%s DRILL" % (DIA, fmt(d_f)), ha="right")
+
+# ---- Detail F: the throat, enlarged -------------------------------------------------------
+K, bx, by = 8.0, 10.5, 7.72
+B = lambda u, z: (bx + K * u, by + K * z)     # noqa: E731
+span, hh = u_feed + 0.06, 0.19
+for sgn in (1, -1):
+    hatched([B(u, sgn * r) for u, r in prof if u <= u_feed] + [B(span, sgn * d_f / 2), B(span, sgn * hh), B(0, sgn * hh)])
+centre([B(-0.05, 0), B(span + 0.03, 0)])
+right, mid_thr = bx + K * span, (u_thr0 + u_thr1) / 2
+dim_v(B(0, -d_e / 2)[1], B(0, d_e / 2)[1], bx - 0.45, "%s%s +.002/-.000" % (DIA, fmt(d_e, 4)), bx)
+arrow(B(mid_thr, 0), B(mid_thr, d_t / 2)), arrow(B(mid_thr, 0), B(mid_thr, -d_t / 2))
+leader(B(mid_thr, d_t / 2), (right + 0.35, by + 1.05), "%s%s +.001/-.000 THROAT" % (DIA, fmt(d_t, 4)))
+w = fcf(right + 0.65, by + 0.62, "position", DIA + ".004", ("A", "B", "C"))
+boxed(right + 0.65 + w + 0.12, by + 0.62, "D")
+fcf(right + 0.65, by + 0.1, "runout", ".002", ("D",))
+text(right + 1.78, by + 0.23, "EXIT CONE", 8, ha="left")
+fcf(right + 0.65, by - 0.25, "perpendicular", ".002", ("D",))
+text(right + 1.78, by - 0.12, "EXIT FACE", 8, ha="left")
+dim_h(B(u_thr0, 0)[0], B(u_thr1, 0)[0], by - K * hh - 0.3, fmt(land), by - K * hh, above=False)
+dim_h(B(0, 0)[0], B(u_thr0, 0)[0], by - K * hh - 0.3, "(%s)" % fmt(u_thr0), by - K * hh, above=False)
+leader(B(u_thr0 / 2, (d_e + d_t) / 4), (bx - 0.75, by + K * hh + 0.3), "%d%s INCLUDED CONE" % (2 * div_half, DEG), ha="right")
+leader(B((u_thr1 + u_feed) / 2, -(d_t + d_f) / 4), (right + 0.35, by - 0.95), "118%s DRILL POINT" % DEG)
+text(bx + K * span / 2, by + K * hh + 0.75, "DETAIL F   SCALE %g : 1" % K, 10, color=INK, weight="bold")
+
+# ---- Notes and title block ---------------------------------------------------------------
+notes = [
+    "NOTES",
+    "1. MATERIAL: 6061-T6 ALUMINUM, FROM %s IN SQUARE BAR. BAR FACES MAY STAY AS STOCK." % fmt(bar),
+    "2. DIMENSIONS ARE IN INCHES. INTERPRET PER ASME Y14.5-2018. THIRD ANGLE PROJECTION.",
+    "3. DATUMS A, B AND C ARE THE THREE FACES THAT SEAT IN THE PRINTED HOUSING. D IS THE THROAT AXIS.",
+    "4. THROAT, CONES AND EXIT BORE: 32 MICROINCH Ra OR BETTER. ALL OTHER MACHINED SURFACES 125.",
+    "5. EXIT EDGE SHARP AND BURR FREE: NO CHAMFER. BREAK ALL OTHER EDGES .010 MAX.",
+    "6. DIVERGING CONE: 7 DEGREE PER SIDE TAPERED END MILL FROM THE EXIT FACE, OR HELICAL INTERPOLATION.",
+    "7. THREE SETUPS ON A 3 AXIS MILL: NOSE AND NOTCH FROM THE TOP; THROAT AND CONE FROM THE EXIT END;",
+    "   TAP DRILL, FEED BORE AND NPT TAP FROM THE INLET END. PIPE TAP TO L1 GAUGE.",
+    "8. BLOW OUT THE BORE AND CHECK THE THROAT WITH A PIN GAUGE BEFORE USE.",
+]
+for i, n in enumerate(notes):
+    text(0.6, 2.42 - 0.2 * i, n, 7.6, ha="left", color=INK, weight="bold" if i == 0 else "normal")
+tb = [("UNLESS NOTED", ".XX %s.01    .XXX %s.005    ANGLES %s1%s" % (PM, PM, PM, DEG)),
+      ("SCALE", "%.1f : 1  (DETAIL F %g : 1)" % (S, K)),
+      ("PART", "NOZZLE, AIR MOTOR"), ("DRAWING", "HACKALLAX-AM-005  REV A"), ("QUANTITY", "1")]
+ax.add_patch(Rectangle((11.1, 0.35), 5.55, 1.75, fc=PAPER, ec=INK, lw=1.0, zorder=4))
+for i, (k, v) in enumerate(tb):
+    y = 0.35 + 1.75 - 0.35 * (i + 1)
+    if i < len(tb) - 1:
+        line([(11.1, y), (16.65, y)], 0.6, INK, z=5)
+    text(11.2, y + 0.175, k, 7, ha="left")
+    text(12.45, y + 0.175, v, 8.5, ha="left", color=INK, weight="bold" if k == "PART" else "normal")
+line([(12.35, 0.35), (12.35, 2.1)], 0.6, INK, z=5)
+
+for ext in ("pdf", "svg", "png"):
+    fig.savefig(os.path.join(HERE, "nozzle_drawing." + ext), dpi=150, facecolor=PAPER)
+print("nozzle drawing written: length %s, nose %s x %s, throat %s, exit %s" % (fmt(total), fmt(nose), fmt(nose_len), fmt(d_t, 4), fmt(d_e, 4)))

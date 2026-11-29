@@ -4,9 +4,39 @@ A single-jet Pelton air turbine for the Hackallax 30 second test (peak power, mo
 energy, best engineering). Four printed parts, one machined nozzle and standard inch
 hardware. Inch-pound-second units throughout.
 
-Nothing here has been built or tested, and the event has published no rig details, so
+**Nothing here has been built or tested.** The event has published no rig details, so
 the supply pressure, the air line and the brake are stated assumptions in
-`model/params.py`.
+`model/params.py`. Every performance number is a model prediction.
+
+| | |
+| --- | --- |
+| Peak brake power | 1.08 hp (806 W) |
+| Energy in 30 s, from rest | 17,000 ft lbf (23.1 kJ) |
+| Running speed | 16,000 rpm, reached in 2.7 s |
+| Air | 32 SCFM at 90 psig supply, 1/4 NPT inlet |
+| Size | 7.25 x 4 x 10.9 in on its stand; rotor 5.8 in diameter, 17 buckets |
+
+## Deliverables
+
+| File | What it is |
+| --- | --- |
+| `ntop/Hackallax_Air_Motor.ntop` | The notebook: implicit, parametric, 10 sections from `00 Params` to `09 Visualization`. |
+| `docs/BOM.md`, `docs/BOM.csv` | Bill of materials: description, size and quantity of each part. |
+| `docs/assembly_instructions.html` (and `.pdf`) | Six steps with a picture each, print settings and running notes. |
+| `docs/nozzle_drawing.pdf` (and `.svg`, `.png`) | Toleranced drawing of the machined nozzle. |
+| `docs/report.html` (and `.pdf`) | Three page design report. |
+
+## How it is put together
+
+- **Shaft:** a 3/8 in shoulder screw. Its coupling nut clamps bearing, rotor and bearing
+  against the screw head. The nut's 1/2 in hex is the output.
+- **Housing:** a body and a flat cover on four identical 1/4-20 bolts. Bearing, rotor and
+  nozzle drop into the body from one side.
+- **Nozzle:** machined from 3/4 in square bar, 1/4-18 NPT inlet. One housing bolt passes
+  through a notch in it and keys it in place.
+- **Stand:** clamps the housing with the lower two bolts. The exhaust duct inside it is
+  lined with a Schwarz P acoustic liner whose facesheet holes are built from the same
+  cell coordinates as the lattice, so every hole opens into a channel.
 
 ## Layout
 
@@ -14,19 +44,45 @@ the supply pressure, the air line and the brake are stated assumptions in
 | --- | --- |
 | `model/params.py` | Rig assumptions, fixed hardware and the design variables. The single source of truth. |
 | `model/turbine.py` | Analytical model: nozzle, bucket forces, windage, rotor inertia and the 30 s spin-up. |
-| `model/liner.py` | Sizing of the Schwarz P exhaust liner. |
-| `model/make_design.py` | Writes `ntop/build/design.json`, which the notebook is built from. |
-| `dakota/` | Latin hypercube study and multi-objective optimisation. |
-| `ntop/build/` | Scripts that build the notebook through the nTop Notebook API. |
-| `ntop/Hackallax_Air_Motor.ntop` | The notebook. |
-| `tools/` | Console client for nTop and the `.ntop` file reader used for colours. |
-| `docs/` | Bill of materials, assembly instructions, nozzle drawing and report. |
+| `model/liner.py` | Sizing of the exhaust liner. |
+| `model/make_design.py` | Rounds the optimum to sizes that can be made and writes `ntop/build/design.json`. |
+| `dakota/run_study.py` | Latin hypercube sampling, multi-objective optimisation and a robustness sample. |
+| `ntop/build/nb.py` | Small expression builder on top of the nTop Notebook API. |
+| `ntop/build/build.py` | Builds the notebook from `design.json`. |
+| `ntop/build/verify.py` | Probes the built model for a clear jet path and running clearances. |
+| `ntop/build/render.py` | Renders the pictures (orthographic). |
+| `tools/ntc.py` | Console client for nTop. |
+| `tools/recolor.py`, `tools/ntopfile.py` | Write the nTop palette colours into the saved notebook. |
+| `docs/make_drawing.py`, `docs/make_docs.py` | Generate the drawing, the bill of materials, the instructions and the report. |
 
-## Rebuilding the notebook
+## Rebuilding
 
-nTop must be running with a notebook open and the Python Console panel open.
+Everything is generated, so a change to an assumption flows through to the notebook and
+the documents:
 
 ```
-python model/make_design.py
-python tools/ntc.py -f ntop/build/nb.py -f ntop/build/build.py -t 1800
+bash run_all.sh            # study, notebook, pictures, docs (about 25 minutes)
+bash run_all.sh docs       # one stage
 ```
+
+The `notebook` and `pictures` stages need nTop running with a notebook open and its
+Python Console panel open, and they replace whatever notebook is open. Dakota is
+expected at `C:\Program Files\dakota-6.23.0-public-windows.Windows.x64-gui_cli`.
+
+When the real rig is known, change `RIG` in `model/params.py` and run the script again
+before the nozzle is machined: the throat and exit diameters come from the optimisation.
+
+## What is checked and what is not
+
+- Checked: every block in the notebook builds; the eleven design checks in section 08 pass;
+  field probes confirm a clear jet path and the running clearances; the printed parts
+  need no support by construction.
+- Not checked: nothing is printed, machined or run. No CFD or FEA was run: the loss
+  coefficients and the stress formula are textbook estimates, and the robustness sample
+  (peak power 0.65 to 1.46 hp, 5% to 95%) is the honest size of that uncertainty.
+- **Do not run the motor without the brake coupled.** Unloaded it reaches about
+  28,600 rpm. The rotor was sized to survive that with a 1.25 margin on stress, but it
+  is a printed part.
+
+`ntop-api-beta-feedback-log.md` holds notes on the nTop Notebook API written while
+building this. It stays local unless you choose to share it.

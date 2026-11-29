@@ -9,7 +9,7 @@ def show_set(prefix, only=None, hide=()):
     hide the other two. `only` limits it to some groups, `hide` leaves some out."""
     for p in ("View", "Section", "Exploded"):
         for g in GROUPS:
-            on = (p == prefix) and (only is None or g in only) and g not in hide
+            on = (prefix is not None and p == prefix) and (only is None or g in only) and g not in hide
             if notebook.get_block_visibility("%s %s" % (p, g)) != on:
                 notebook.set_block_visibility("%s %s" % (p, g), on)
 
