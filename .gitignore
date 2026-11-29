@@ -1,0 +1,13 @@
+# the nTop API skills are their own repository
+ntop-api-skills/
+# scratch, probes and the user's example file exports
+ntop/ref/
+ntop/build/progress.log
+ntop/build/enum_seed.json
+__pycache__/
+*.pyc
+# Dakota run files
+dakota/work/
+dakota/*.rst
+dakota/*.log
+*.autosave.ntop
