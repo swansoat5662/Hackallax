@@ -11,6 +11,7 @@ Scene units are centimetres, Z up. A part's geometry is stored where it sits in 
 assembled motor (nTop's axes: shaft along Y, jet along -X, wheel centre at the origin), so a
 part with no offset is assembled. The edit (shots and timing) is in timeline.py.
 """
+import glob
 import json
 import math
 import os
@@ -78,32 +79,65 @@ def put_mesh(stage, path, m):
     return prim
 
 
+# Triangles: a part with more than the first number is written as pieces of about the second
+# (about 40 MB each), so no file in the repository passes the size at which git hosts object.
+SPLIT_OVER, PIECE = 2_000_000, 1_500_000
+
+
+def write_geo(path, meshes):
+    """One geometry file: /Geo with the given meshes under it. Returns its size in bytes."""
+    if os.path.exists(path):
+        os.remove(path)
+    stage = Usd.Stage.CreateNew(path)
+    UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
+    UsdGeom.SetStageMetersPerUnit(stage, 0.01)
+    root = UsdGeom.Xform.Define(stage, "/Geo")
+    stage.SetDefaultPrim(root.GetPrim())
+    for path_in in sorted(meshes):
+        parts = path_in.split("/")
+        for k in range(1, len(parts)):
+            UsdGeom.Scope.Define(stage, "/Geo/" + "/".join(parts[:k]))
+        put_mesh(stage, "/Geo/" + path_in, meshes[path_in])
+    stage.GetRootLayer().Save()
+    return os.path.getsize(path)
+
+
 def geo_file(name, sources, make):
     """Write scene/geo/<name>.usdc unless it is newer than its STL sources. make() returns
-    ({prim path under /Geo: Mesh}, info dict). Returns the info dict (cached beside the file)."""
+    ({prim path under /Geo: Mesh}, info dict). Returns the info dict (cached beside the file).
+    A large part becomes <name>_part0.usdc, _part1 ... and <name>.usdc only stacks them."""
     out, side = os.path.join(GEO, name + ".usdc"), os.path.join(GEO, name + ".json")
     src = [os.path.join(MESH, s + ".stl") for s in sources] + [os.path.join(HERE, "geometry.py")]
     if not FORCE and os.path.exists(out) and os.path.exists(side) and os.path.getmtime(out) > max(os.path.getmtime(s) for s in src):
         return json.load(open(side))
     t = time.time()
     meshes, info = make()
-    if os.path.exists(out):
-        os.remove(out)
-    stage = Usd.Stage.CreateNew(out)
-    UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
-    UsdGeom.SetStageMetersPerUnit(stage, 0.01)
-    root = UsdGeom.Xform.Define(stage, "/Geo")
-    stage.SetDefaultPrim(root.GetPrim())
-    for path in sorted(meshes):
-        parts = path.split("/")
-        for k in range(1, len(parts)):
-            UsdGeom.Scope.Define(stage, "/Geo/" + "/".join(parts[:k]))
-        put_mesh(stage, "/Geo/" + path, meshes[path])
-    stage.GetRootLayer().Save()
-    info["triangles"] = int(sum(len(m) for m in meshes.values()))
-    info["megabytes"] = round(os.path.getsize(out) / 1e6, 1)
+    for old in glob.glob(os.path.join(GEO, name + "_part*.usdc")):
+        os.remove(old)
+    total = int(sum(len(m) for m in meshes.values()))
+    if total <= SPLIT_OVER:
+        size, pieces = write_geo(out, meshes), 1
+    else:
+        groups, count = [{}], 0
+        for path_in in sorted(meshes):
+            if count and count + len(meshes[path_in]) > PIECE:
+                groups.append({})
+                count = 0
+            groups[-1][path_in] = meshes[path_in]
+            count += len(meshes[path_in])
+        size = sum(write_geo(os.path.join(GEO, "%s_part%d.usdc" % (name, k)), group) for k, group in enumerate(groups))
+        if os.path.exists(out):
+            os.remove(out)
+        stack = Usd.Stage.CreateNew(out)                      # the file the scene references: the pieces, stacked
+        stack.GetRootLayer().subLayerPaths = ["./%s_part%d.usdc" % (name, k) for k in range(len(groups))]
+        UsdGeom.SetStageUpAxis(stack, UsdGeom.Tokens.z)
+        UsdGeom.SetStageMetersPerUnit(stack, 0.01)
+        stack.SetDefaultPrim(stack.GetPrimAtPath("/Geo"))
+        stack.GetRootLayer().Save()
+        size, pieces = size + os.path.getsize(out), len(groups)
+    info["triangles"], info["megabytes"], info["files"] = total, round(size / 1e6, 1), pieces
     json.dump(info, open(side, "w"), indent=1)
-    print("  %-18s %8d triangles %6.1f MB  %5.1f s" % (name, info["triangles"], info["megabytes"], time.time() - t))
+    print("  %-18s %8d triangles %6.1f MB in %d file%s  %5.1f s" % (name, total, info["megabytes"], pieces, "" if pieces == 1 else "s", time.time() - t))
     return info
 
 

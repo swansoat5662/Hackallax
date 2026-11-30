@@ -101,8 +101,12 @@ cp -rL "$LOCALAPPDATA/ov/data/kit/render/1.0/exts/3/." .venv-ov/kit-exts/
 ```
 
 `kit.sh` runs Kit from that copy with the online registry off. Both environments are kept
-out of git, as are the meshes (750 MB of STL), the rendered frames and the scene's geometry
-files in `scene/geo` (about 500 MB), all of which `make_video.sh` rebuilds.
+out of git, as are the meshes (750 MB of STL) and the rendered frames, which
+`make_video.sh` rebuilds.
+
+The scene's geometry in `scene/geo` (466 MB) is in git, with no file over 50 MB: a part of
+more than two million triangles is written in pieces, so the liner is ten files
+(`exhaust_liner_part0.usdc` to `_part9`) that `exhaust_liner.usdc` stacks.
 
 ## Settings worth knowing
 
