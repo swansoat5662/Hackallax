@@ -1,0 +1,28 @@
+{
+ "density_lb_in3": 0.0459,
+ "seconds": 8.7,
+ "parts": {
+  "Rotor": {
+   "volume_in3": 6.879,
+   "weight_lb": 0.3158,
+   "weight_g": 143.2
+  },
+  "Housing Body": {
+   "volume_in3": 26.042,
+   "weight_lb": 1.1953,
+   "weight_g": 542.2
+  },
+  "Housing Cover": {
+   "volume_in3": 15.365,
+   "weight_lb": 0.7052,
+   "weight_g": 319.9
+  },
+  "Liner Stand": {
+   "volume_in3": 55.473,
+   "weight_lb": 2.5462,
+   "weight_g": 1154.9
+  }
+ },
+ "total_in3": 103.759,
+ "total_g": 2160.2
+}

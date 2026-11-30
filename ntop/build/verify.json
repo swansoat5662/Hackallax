@@ -1,24 +1,30 @@
 {
  "all_clear": true,
- "probes": 63,
- "seconds": 54.7,
+ "probes": 79,
+ "seconds": 68.6,
  "required": {
   "jet path": 0.05,
   "tip": 0.095,
   "side A": 0.075,
   "side B": 0.075,
-  "exhaust": 0.1
+  "exhaust": 0.08,
+  "liner holes": 0.005,
+  "thread left": 0.0
  },
+ "inside": [
+  "facesheet",
+  "thread right"
+ ],
  "checks": {
   "jet path": {
    "points": 45,
    "min": 0.12000000000000022,
-   "max": 0.42000000000000043
+   "max": 0.42000000000000004
   },
   "tip": {
    "points": 8,
    "min": 0.10000000000000003,
-   "max": 0.42000000000000043
+   "max": 0.10000000000000003
   },
   "side A": {
    "points": 4,
@@ -31,9 +37,29 @@
    "max": 0.08000000000000003
   },
   "exhaust": {
-   "points": 2,
-   "min": 0.175,
-   "max": 0.175
+   "points": 7,
+   "min": 0.12499999999999935,
+   "max": 0.17327723451163435
+  },
+  "liner holes": {
+   "points": 4,
+   "min": 0.029999999999999884,
+   "max": 0.04999999999999995
+  },
+  "facesheet": {
+   "points": 1,
+   "min": -0.019999999999999993,
+   "max": -0.019999999999999993
+  },
+  "thread right": {
+   "points": 3,
+   "min": -0.008333333333333333,
+   "max": -0.0055555555555554985
+  },
+  "thread left": {
+   "points": 3,
+   "min": 0.007835000000000094,
+   "max": 0.016666666666666462
   }
  }
 }

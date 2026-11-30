@@ -2,28 +2,31 @@
 
 Runs inside nTop's Python console, after nb.py:
 
-    python tools/ntc.py -f ntop/build/nb.py -l "DETAIL=False" -f ntop/build/build.py -t 900
+    python tools/ntc.py -f ntop/build/nb.py -f ntop/build/build.py -t 3000
+    python tools/ntc.py -f ntop/build/nb.py -l "BUILD_DETAIL=False; BUILD_OUT=r'C:/temp/simple.ntop'" -f ntop/build/build.py -t 900
 
-DETAIL=False builds the simple working assembly (plain rods and rings for hardware, a
-solid liner). DETAIL=True (default) adds threads, bearing balls and races, crush ribs,
-the hex socket and the Schwarz P liner with its aligned perforations.
+BUILD_DETAIL=False builds the simple working assembly (plain rods and rings for hardware,
+a solid liner). The default adds threads, bearing balls and races, crush ribs, the hex
+socket and the Schwarz P liner with its aligned perforations. BUILD_OUT is where the
+notebook is saved. Both are read once and forgotten, so a later run starts from the
+defaults again.
 
 Coordinates: the shaft is the Y axis, Z is up. The jet runs in -X along the bottom of
 the rotor (z = -Pitch Radius), so the nozzle enters from the +X side and the rotor turns
-about +Y. The housing body is on the -Y side, the cover and the output on the +Y side.
+about +Y. The housing is round. Its body is on the -Y side (the back) and carries the
+skids; the cover and the output are on the +Y side (the front). The exhaust liner is a
+round panel bolted to the back of the body by the same four bolts.
 """
 import json
 import math
 import os
 
 ROOT = "C:/Users/andrewswanson/Desktop/Hackallax"
-OUT = globals().get("OUT", ROOT + "/ntop/Hackallax_Air_Motor.ntop")
-DETAIL = globals().get("DETAIL", True)
+OUT = globals().pop("BUILD_OUT", ROOT + "/ntop/Hackallax_Air_Motor.ntop")
+DETAIL = globals().pop("BUILD_DETAIL", True)
 with open(ROOT + "/ntop/build/design.json") as _f:
     DOC = json.load(_f)
 N, LN, PERF = DOC["notebook"], DOC["liner"], DOC["performance"]
-# base plate: the housing width (tip radius + clearance + wall, both sides) plus 0.5 in
-BASE_LENGTH = math.ceil((2 * (PERF["tip_radius"] + N["tip_clearance"] + N["wall"]) + 0.5) * 4) / 4
 
 CYL, BOXC, SPH = "cylinder<point,point,real>", "box_from_corners<point,point>", "sphere<point,real>"
 CONE, TORUS = "cone<point,point,real,real>", "torus<point,vector,real,real>"
@@ -91,8 +94,8 @@ _recipe = {
     "body": [{"contents": {"type": "message_type_enum", "value": {"enum": 1}}, "id": "inst1",
               "metadata": {"description": "Severity shown by the Check blocks: Error."},
               "name": "Check Message Type", "type": "message_type_enum", "variable": True}],
-    "description": "Single-jet Pelton air motor for the Hackallax 30 second test: printed housing, "
-                   "cover, rotor and silencer stand, one machined nozzle and off the shelf hardware. "
+    "description": "Single-jet Pelton air motor for the Hackallax 30 second test: a round printed housing "
+                   "on two skids, cover, rotor and exhaust liner, one machined nozzle and off the shelf hardware. "
                    "Implicit model in inches; every design value is in section 00 Params and section "
                    "08 checks that the parts still fit together.",
     "displayname": "Hackallax Air Motor", "inputs": [], "namespaces": [],
@@ -153,7 +156,7 @@ with nb.paused_updates():
         # --- fits between parts ---
         ("Shaft Bore Clearance", 0.002, "in", "Rotor bore over the shoulder, on diameter. Print the bore undersize and ream it with a standard 3/8 in reamer for a sliding fit on the 0.372 to 0.374 in shoulder.", "0.001 to 0.004"),
         ("Bearing Seat Clearance", 0.006, "in", "Printed bearing seat over the bearing, on diameter. The crush ribs take this up.", "0.004 to 0.010"),
-        ("Crush Rib Interference", 0.006, "in", "How far the crush ribs stand inside the bearing diameter, on diameter. They yield as the bearing is pressed in, so the fit is snug whatever the printer does.", "0.004 to 0.010"),
+        ("Crush Rib Interference", 0.006, "in", "How far the crush ribs stand inside the bearing diameter, on diameter. They yield as the bearing is pressed in, so the fit is snug whatever the printer does. The nozzle slot has the same ribs.", "0.004 to 0.010"),
         ("Crush Rib Radius", 0.03, "in", "Radius of each crush rib.", "0.02 to 0.04"),
         ("Crush Rib Count", 6, "", "Crush ribs in each bearing seat.", "3 to 8"),
         ("Print Clearance", 0.008, "in", "Gap left on each side between mating printed faces (0.2 mm).", "0.006 to 0.012"),
@@ -161,14 +164,24 @@ with nb.paused_updates():
         ("Clamp Gap", 0.03, "in", "How far the shoulder stops short of the outer face of bearing B, so the coupling nut clamps the stack and not the shoulder.", "0.02 to 0.05"),
         # --- housing (printed) ---
         ("Tip Clearance", N["tip_clearance"], "in", "Radial gap between bucket tips and the chamber wall. Small keeps windage down.", "0.06 to 0.15"),
-        ("Side Clearance", N["side_clearance"], "in", "Gap between each rotor face and the chamber wall.", "0.06 to 0.12"),
-        ("Wall Thickness", N["wall"], "in", "Printed wall around the chamber. It is also the rotor containment.", "0.25 to 0.40"),
-        ("Bearing Lip Thickness", 0.10, "in", "Printed lip behind each bearing outer ring.", "0.08 to 0.15"),
+        ("Side Clearance", N["side_clearance"], "in", "Gap between each rotor face and the casing beside the rim and the buckets. Small keeps windage down.", "0.06 to 0.12"),
+        ("Wall Thickness", N["wall"], "in", "Printed ring around the chamber. It is the shield if a bucket breaks off, so it is not thinned further to save plastic.", "0.12 to 0.40"),
+        ("End Wall Thickness", N["end_wall"], "in", "Flat end walls of the body and the cover (2 mm). Each is also the lip behind a bearing outer ring.", "0.064 to 0.15"),
+        ("Bearing Boss Wall", 0.12, "in", "Printed wall around each bearing seat.", "0.10 to 0.20"),
         ("Shaft Opening Diameter", 0.76, "in", "Hole through each lip for the screw head and the coupling nut. Larger than the washer, smaller than the bearing.", "0.72 to 0.80"),
+        ("Nozzle Boss Wall", 0.10, "in", "Printed wall around the nozzle slot.", "0.08 to 0.15"),
+        ("Ground Clearance", 0.20, "in", "Gap between the round housing and the ground. It lifts the air fitting clear of the floor.", "0.15 to 0.50"),
+        ("Skid Offset", 1.90, "in", "Distance of each skid from the shaft, along X. Wider is harder to tip.", "1.2 to 2.4"),
+        ("Skid Width", 0.70, "in", "Width of each skid.", "0.5 to 1.0"),
+        ("Skid Thickness", 0.13, "in", "Thickness of each skid, and of the rear foot under the liner.", "0.10 to 0.20"),
+        ("Skid Web Thickness", 0.16, "in", "Thickness of the web that joins each skid to the housing.", "0.10 to 0.25"),
+        ("Skid Front Extension", 0.50, "in", "How far the skids reach forward of the cover. Each has a hold-down hole there.", "0.4 to 1.0"),
+        ("Foot Hole Diameter", 0.281, "in", "Hole in the front of each skid for a 1/4 in hold-down screw.", "0.20 to 0.344"),
+        ("Printer Bed Size", 10.0, "in", "Shortest side of the printer bed every printed part must fit: 256 mm (10.08 in) on a Bambu Lab X1, P1 or A1.", "7.0 to 14.0"),
         # --- housing bolts (purchased, 1/4-20) ---
-        ("Bolt Diameter", 0.25, "in", "Housing bolts: 1/4-20 UNC hex head cap screws. One size and one 7/16 in wrench for the whole housing.", "0.25"),
+        ("Bolt Diameter", 0.25, "in", "Housing bolts: 1/4-20 UNC hex head cap screws. One size and one 7/16 in wrench for the whole motor.", "0.25"),
         ("Bolt Threads per Inch", 20.0, "", "Threads per inch of the housing bolts.", "20"),
-        ("Bolt Length", 2.5, "in", "Length under the head. Section 08 checks it reaches through the nut.", "2.25 to 3.00"),
+        ("Bolt Length", 2.5, "in", "Length under the head. Section 08 checks it reaches through cover, body, liner and nut.", "2.25 to 3.00"),
         ("Bolt Thread Length", 0.75, "in", "Threaded length of the bolt.", "0.75 to 1.00"),
         ("Bolt Head Width", 0.4375, "in", "Width across flats of bolt head and nut (7/16 in).", "0.4375"),
         ("Bolt Head Height", 0.163, "in", "Height of the bolt head.", "0.163"),
@@ -176,7 +189,7 @@ with nb.paused_updates():
         ("Washer Outer Diameter", 0.625, "in", "Outside diameter of the 1/4 SAE flat washer.", "0.625 to 0.75"),
         ("Washer Thickness", 0.065, "in", "Thickness of the flat washer.", "0.05 to 0.08"),
         ("Bolt Hole Diameter", 0.281, "in", "Clearance hole for the housing bolts (9/32 in). The slack lets the bearings line the cover up before the bolts are tightened.", "0.266 to 0.297"),
-        ("Bolt Boss Radius", 0.36, "in", "Radius of the bosses on the cover under the upper bolts.", "0.32 to 0.45"),
+        ("Bolt Boss Radius", 0.32, "in", "Radius of the round lobes the bolts pass through on the body, the cover and the liner. Just over the washer radius.", "0.32 to 0.45"),
         # --- nozzle (machined, 6061 from 3/4 in square bar) ---
         ("Throat Diameter", N["throat_dia"], "in", "Nozzle throat: sets the air flow. A standard drill size. From the optimisation.", "0.090 to 0.190"),
         ("Exit Diameter", N["exit_dia"], "in", "Nozzle exit: sets how far the jet expands inside the nozzle. A standard drill size. From the optimisation.", "throat to 1.4 x throat"),
@@ -184,7 +197,7 @@ with nb.paused_updates():
         ("Throat Land", 0.03, "in", "Straight length at the throat.", "0.02 to 0.06"),
         ("Feed Bore Diameter", N["feed_bore"], "in", "Bore from the inlet plenum to the throat: the next drill size at or above 1.6 throats, so the air is still slow when it reaches the throat.", "1.5 to 2.0 x throat"),
         ("Drill Point Half Angle", 59.0, "deg", "Half angle of the converging cones, left by a 118 degree drill point.", "59"),
-        ("Nozzle Bar Size", 0.75, "in", "Square bar the nozzle is cut from. A 3/4 in wrench holds it while the air fitting is tightened.", "0.75 to 1.00"),
+        ("Nozzle Bar Size", 0.75, "in", "Square bar the nozzle is cut from. A 3/4 in wrench holds it while the air fitting is tightened. It must stay narrower than the chamber so the flat cover closes its slot.", "0.625 to 0.75"),
         ("Nozzle Block Length", 1.20, "in", "Length of the full-size block.", "1.00 to 1.60"),
         ("Snout Size", N["snout_size"], "in", "Width and height of the reduced nose that reaches in to the bucket tips. Leaves 0.07 in or more of wall around the feed bore.", "0.375 to 0.50"),
         ("Snout Length", 0.40, "in", "Length of the nose.", "0.35 to 0.70"),
@@ -195,31 +208,26 @@ with nb.paused_updates():
         ("Inlet Threads per Inch", 18.0, "", "Threads per inch of 1/4 NPT.", "18"),
         ("Inlet Thread Length", 0.40, "in", "Effective thread length of 1/4 NPT.", "0.40"),
         ("Inlet Taper", 0.03125, "", "NPT taper on radius: 1 in 32 (3/4 in per foot on diameter).", "0.03125"),
-        # --- silencer stand: exhaust duct lined with a Schwarz P acoustic liner (printed) ---
+        # --- exhaust liner: a round Schwarz P acoustic liner on the back of the housing (printed) ---
         ("Unit Cell Size", LN["unit_cell"], "in", "Schwarz P unit cell, cubic. The core is one cell deep. Smaller cells raise the tuned frequency; below 0.25 in the channels get too small to print clean.", "0.25 to 0.50"),
-        ("Cells Across Duct", int(LN["cells_across"]), "", "Whole cells across the duct. Duct width is this times the cell size, so holes and cells always line up.", "6 to 12"),
-        ("Cells Along Duct", int(LN["cells_along"]), "", "Whole cells along the flow. Lined length is this times the cell size.", "8 to 16"),
         ("TPMS Wall Thickness", LN["tpms_wall"], "in", "Wall of the Schwarz P sheet: two 0.4 mm extrusion widths.", "0.032 to 0.050"),
         ("TPMS Levelset", float(LN["levelset"]), "", "Iso-value of cos u + cos w + cos d. Zero splits the air equally between the endo and exo channel networks; positive enlarges the endo necks.", "-0.15 to 0.30"),
-        ("Facesheet Thickness", LN["facesheet"], "in", "Perforated sheet between the duct and the core.", "0.032 to 0.060"),
-        ("Duct Gap", LN["duct_gap"], "in", "Gap between the two facesheets. Narrower attenuates more per inch but raises back pressure (0.08 psi at the default).", "0.25 to 0.75"),
-        ("Endo Hole Diameter", LN["endo_hole"], "in", "Hole over each cell centre, into the endo network. The largest that fits its neck.", "0.060 to 0.075"),
+        ("Facesheet Thickness", LN["facesheet"], "in", "Perforated sheet between the exhaust gap and the core.", "0.032 to 0.060"),
+        ("Backplate Thickness", LN["backplate"], "in", "Solid back of the liner. Two walls thick so it is airtight.", "0.064 to 0.10"),
+        ("Liner Rim Thickness", LN["rim"], "in", "Wall round the edge of the liner. It closes the cut cells and spaces the facesheet off the housing.", "0.064 to 0.12"),
+        ("Duct Gap", LN["duct_gap"], "in", "Gap between the back wall of the housing and the facesheet, which the exhaust runs up. Narrower attenuates more per inch but raises back pressure (%.2f psi at the default)." % PERF["back_pressure_psi"], "0.22 to 0.50"),
+        ("Outlet Width", LN["outlet_width"], "in", "Width of the opening at the top of the liner where the exhaust leaves. Outlet Width x Duct Gap is the smallest area in the exhaust path.", "2.5 to 3.8"),
+        ("Exhaust Window Height", LN["window_height"], "in", "Height of the exhaust window at the bottom of the housing back wall, measured up from the chamber wall.", "0.40 to 0.80"),
+        ("Endo Hole Diameter", LN["endo_hole"], "in", "Hole over each cell centre, into the endo network. The largest that fits its neck.", "0.060 to 0.090"),
         ("Exo Hole Diameter", LN["exo_hole"], "in", "Hole over each cell corner, into the exo network. Sized so that network resonates at the bucket passing frequency.", "0.060 to 0.190"),
         ("Hole Edge Clearance", LN["hole_clearance"], "in", "Smallest gap allowed between a hole edge and the lattice wall behind it.", "0.003 to 0.010"),
         ("Gradient Floor", 0.3, "", "Lower limit on the lattice field gradient, which keeps the wall thickness finite at the saddle points.", "0.2 to 0.5"),
-        ("Liner Top Margin", 0.15, "in", "Solid cap between the top of the liner and the top of the stand.", "0.10 to 0.30"),
-        ("Outlet Height", 0.80, "in", "Height of the two exhaust outlets at the bottom of the duct.", "0.60 to 1.20"),
-        ("Base Length", BASE_LENGTH, "in", "Length of the base plate along X: the housing width plus about 0.5 in, rounded up to 1/4 in.", "housing width to 10"),
-        ("Base Width", 4.0, "in", "Width of the base plate along Y. Sets how hard the motor is to tip.", "3.0 to 5.0"),
-        ("Base Thickness", 0.25, "in", "Thickness of the base plate.", "0.20 to 0.40"),
-        ("Cheek Thickness", 0.20, "in", "Thickness of the two cheeks that clamp the housing.", "0.16 to 0.30"),
-        ("Cheek Bolt Margin", 0.40, "in", "Cheek height above the lower bolts.", "0.35 to 0.60"),
-        ("Foot Hole Diameter", 0.281, "in", "Four holes in the base for bolting or clamping the stand down.", "0.266 to 0.344"),
-        ("Foot Hole Inset", 0.40, "in", "Distance of the foot holes from the base edges.", "0.35 to 0.60"),
+        ("Rear Foot Width", 0.80, "in", "Width of the tab under the liner that stops the motor tipping backward.", "0.5 to 1.5"),
+        ("Rear Foot Gap", 0.02, "in", "How far the rear foot stops short of the ground, so the motor stands on its skids and the foot only touches if it tips.", "0.01 to 0.05"),
         ("Minimum Printable Wall", 0.032, "in", "Thinnest wall the printer makes: two 0.4 mm extrusion widths.", "0.032 to 0.048"),
         ("Minimum Printable Hole", 0.060, "in", "Smallest hole that prints round (the thesis used 1/16 in).", "0.050 to 0.070"),
         # --- views ---
-        ("Section Offset", 0.0, "in", "Position of the section plane along Y. Zero cuts through the jet and the middle of the rotor.", "-1.0 to 1.0"),
+        ("Section Offset", 0.0, "in", "Position of the section plane along Y. Zero cuts through the jet and the middle of the rotor.", "-1.3 to 1.0"),
         ("Explode Distance", 1.25, "in", "Spacing between parts in the exploded view.", "0.5 to 3.0"),
     ]
     for _name, _val, _units, _text, _rng in P:
@@ -247,8 +255,8 @@ with nb.paused_updates():
     section("02 Derived Dimensions",
             "02 DERIVED DIMENSIONS. Everything computed from section 00, so the model stays consistent when "
             "a parameter changes. Do not edit these.")
-    hw, hc, Yo, Ys, S = "Half Rotor Width", "Chamber Half Width", "Housing Half Thickness", "Stand Half Thickness", "Housing Half Size"
-    BW = "Bearing Width"
+    hw, hc, BW = "Half Rotor Width", "Chamber Half Width", "Bearing Width"
+    back, Ro, Rc, Rl = "Back Face Offset", "Housing Outer Radius", "Chamber Radius", "Liner Radius"
     var("Lip Parameter", atan(mul("Cup Depth Ratio", tan("Bucket Exit Angle"))), "Position on the cup ellipse where the lip is cut, so the air leaves at Bucket Exit Angle.")
     var("Cup Semi Axis Across", div("Bucket Width", mul(cos("Lip Parameter"), 4.0)), "Cup ellipsoid semi-axis along the shaft.")
     var("Cup Semi Axis Deep", mul("Cup Depth Ratio", "Cup Semi Axis Across"), "Cup ellipsoid semi-axis along the jet.")
@@ -271,13 +279,15 @@ with nb.paused_updates():
     var("Bearing B Inner Y", add(hw, "Hub Boss Height"), "Inner face of bearing B.")
     var("Bearing B Outer Y", add("Bearing B Inner Y", BW), "Outer face of bearing B.")
     var("Bearing B Floor Y", add("Bearing B Outer Y", "Bearing End Float"), "Floor of the bearing B seat.")
-    var(Yo, add("Bearing B Floor Y", "Bearing Lip Thickness"), "Half the housing thickness: both outer faces are this far from the rotor mid-plane.")
-    var(Ys, add(add(Yo, "Print Clearance"), "Cheek Thickness"), "Half the stand thickness, to the outside of the cheeks.")
-    var(S, add("Chamber Radius", "Wall Thickness"), "Half the square housing outline.")
+    var(back, add("Bearing A Offset", "End Wall Thickness"), "The back face of the housing body is at -this: bearing A plus the end wall, which is its lip. The body prints on this face.")
+    var("Cover Front Y", add(hc, "End Wall Thickness"), "Front face of the cover plate, where the bolt heads sit.")
+    var("Cover Boss Y", add("Bearing B Floor Y", "End Wall Thickness"), "Front of the bearing boss on the cover: the foremost printed face.")
+    var(Ro, add("Chamber Radius", "Wall Thickness"), "Outside radius of the round housing, the cover and the liner.")
     var("Seat Radius", half(add("Bearing Outer Diameter", "Bearing Seat Clearance")), "Radius of the printed bearing seats.")
+    var("Bearing Boss Radius", add("Seat Radius", "Bearing Boss Wall"), "Outside radius of the boss around each bearing seat.")
     var("Bearing Pitch Radius", mul(add("Shaft Diameter", "Bearing Outer Diameter"), 0.25), "Radius of the ball centres.")
     var("Shoulder End Y", sub("Shoulder Length", "Bearing A Offset"), "Where the shoulder of the shaft screw ends.")
-    var("Bolt Z", sub("Pitch Radius", half("Nozzle Bar Size")), "Half the bolt spacing along Z. It puts the lower bolts on the top face of the nozzle bar.")
+    var("Bolt Z", sub("Pitch Radius", half("Nozzle Bar Size")), "Half the bolt spacing along Z. It puts the lower bolts on the top face of the nozzle bar, and all four close to 45 degrees round the housing.")
     var("Nozzle Exit X", sqrt(sub(sq(add("Tip Radius", "Snout Clearance")), sq(sub("Pitch Radius", half("Snout Size"))))), "X of the nozzle exit: as close as the nose can get to the bucket tips.")
     var("Nozzle Shoulder X", add("Nozzle Exit X", "Snout Length"), "X of the step from nose to block. This face seats on the housing and sets the nozzle position.")
     var("Nozzle Inlet X", add("Nozzle Shoulder X", "Nozzle Block Length"), "X of the inlet face.")
@@ -286,18 +296,26 @@ with nb.paused_updates():
     var("Feed Start X", add("Throat End X", div(sub("Feed Bore Diameter", "Throat Diameter"), mul(tan("Drill Point Half Angle"), 2.0))), "X where the converging cone meets the feed bore.")
     var("Plenum Start X", sub("Nozzle Inlet X", "Plenum Depth"), "X of the bottom of the tap drill hole.")
     var("Bolt X", add("Nozzle Shoulder X", half(sub("Nozzle Block Length", "Plenum Depth"))), "Half the bolt spacing along X. It centres the lower +X bolt on the feed bore section of the nozzle, where the bolt passes through a notch in the bar and keys the nozzle in place.")
-    var("Duct Width", mul("Unit Cell Size", R("Cells Across Duct", "scalar")), "Width of the exhaust duct along X: a whole number of cells.")
-    var("Liner Length", mul("Unit Cell Size", R("Cells Along Duct", "scalar")), "Lined length along the flow: a whole number of cells.")
-    var("Core Inner Y", add(half("Duct Gap"), "Facesheet Thickness"), "Back of the facesheet, where the core starts.")
-    var("Core Outer Y", add("Core Inner Y", "Unit Cell Size"), "Back of the core: one cell deep.")
-    var("Stand Top Z", neg(S), "Top of the stand, where the housing sits.")
-    var("Liner Top Z", sub("Stand Top Z", "Liner Top Margin"), "Top of the liner.")
-    var("Liner Bottom Z", sub("Liner Top Z", "Liner Length"), "Bottom of the liner.")
-    var("Duct Floor Z", sub("Liner Bottom Z", "Outlet Height"), "Floor of the duct and top of the base plate.")
-    var("Ground Z", sub("Duct Floor Z", "Base Thickness"), "The ground.")
-    var("Cheek Top Z", sub("Cheek Bolt Margin", "Bolt Z"), "Top of the cheeks.")
-    var("Bolt Head Seat Y", add(Ys, "Washer Thickness"), "Under-head face of the lower bolts, and the nut face on the other side.")
-    var("Upper Bolt Shift", add("Print Clearance", "Cheek Thickness"), "The upper bolts sit this much further toward +Y: they bear on the housing body and on cover bosses, not on the cheeks.")
+    var("Bar Slot Half Size", add(half("Nozzle Bar Size"), "Print Clearance"), "Half the width of the slot the nozzle bar sits in.")
+    var("Nose Slot Half Size", add(half("Snout Size"), "Print Clearance"), "Half the width of the tunnel the nozzle nose sits in.")
+    var("Nozzle Boss Start X", sub(sqrt(sub(sq("Chamber Radius"), sq(add("Pitch Radius", "Nose Slot Half Size")))), "Nozzle Boss Wall"),
+        "Where the boss around the nozzle nose starts: just before the nose tunnel is wholly inside the chamber.")
+    var("Nozzle Boss End X", add("Bolt X", "Bolt Boss Radius"), "Outer end of the nozzle boss. The bar sticks out past it so a 3/4 in wrench can hold it.")
+    var("Ground Z", mul(add(Ro, "Ground Clearance"), -1.0), "The ground.")
+    var("Skid Web Top Z", mul(sub(sqrt(sub(sq(Ro), sq("Skid Offset"))), half("Wall Thickness")), -1.0), "Top of each skid web: half way into the housing wall above it.")
+    var("Skid Front Y", add("Cover Boss Y", "Skid Front Extension"), "Front end of the skids.")
+    var("Duct Back Y", add(back, "Duct Gap"), "The front face of the liner facesheet is at -this.")
+    var("Core Front Y", add("Duct Back Y", "Facesheet Thickness"), "The back of the facesheet, where the core starts, is at -this.")
+    var("Core Back Y", add("Core Front Y", "Unit Cell Size"), "The back of the core is at -this: one cell deep.")
+    var("Liner Back Y", add("Core Back Y", "Backplate Thickness"), "The back face of the liner is at -this. The liner prints on this face.")
+    var(Rl, sub(Ro, "Liner Rim Thickness"), "Radius of the lined area, inside the rim.")
+    var("Perforated Radius", sub(Rl, half("Unit Cell Size")), "Holes are kept on cells and corners whose centre is inside this radius, so every hole is whole.")
+    var("Exhaust Window Z", sub("Chamber Radius", "Exhaust Window Height"), "The exhaust window is the part of the chamber circle below -this.")
+    var("Bolt Head Seat Y", add("Cover Front Y", "Washer Thickness"), "Under-head face of the housing bolts, on the front of the cover.")
+    var("Bolt Nut Seat Y", add("Liner Back Y", "Washer Thickness"), "The nut face is at -this, behind the liner.")
+    var("Bolt Grip", add("Bolt Head Seat Y", "Bolt Nut Seat Y"), "Clamped length between bolt head and nut: cover, body, liner and two washers.")
+    var("Largest Print Size", fmax(add(twice(Ro), "Ground Clearance"), add(Ro, "Nozzle Boss End X")),
+        "Longest side of the largest printed part, the housing body, as it lies on the bed.")
     log("derived")
 
     # ------------------------------------------------------------------------------------
@@ -330,33 +348,55 @@ with nb.paused_updates():
 
     # ------------------------------------------------------------------------------------
     section("04 Housing",
-            "04 HOUSING. Two printed parts: a body that holds the chamber and bearing A, and a flat cover that "
-            "holds bearing B. Both print flat with no support. Everything drops into the body from the cover "
-            "side: bearing, rotor, nozzle; the cover closes it and four bolts clamp it.")
-    var("Bolt Holes", F(ARRAY, ycyl(neg("Bolt X"), neg("Bolt Z"), NBIG, BIG, half("Bolt Hole Diameter")),
-                        Q((2, 1, 2)), vec(twice("Bolt X"), Z0, twice("Bolt Z"))),
-        "The four bolt holes, through body, cover and stand cheeks. The lower +X one also cuts the key notch in the nozzle.")
-    nb_half = add(half("Nozzle Bar Size"), "Print Clearance")
-    sn_half = add(half("Snout Size"), "Print Clearance")
+            "04 HOUSING. Two printed parts. The body is a round ring with a flat back wall: it holds bearing A, "
+            "the nozzle slot, the exhaust window and the two skids the motor stands on, and it prints on its "
+            "back face with no support. The cover is a flat disc that holds bearing B and prints on its inner "
+            "face. Both walls sit close to the rim and the buckets and step away over the web, where a thin "
+            "wall is enough. Bearing, rotor and nozzle drop into the body from the front; the cover closes it.")
+    span = vec(twice("Bolt X"), Z0, twice("Bolt Z"))
+    var("Bolt Holes", F(ARRAY, ycyl(neg("Bolt X"), neg("Bolt Z"), NBIG, BIG, half("Bolt Hole Diameter")), Q((2, 1, 2)), span),
+        "The four bolt holes, through cover, body and liner. The lower +X one also cuts the key notch in the nozzle.")
+    var("Bolt Lobes", F(ARRAY, ycyl(neg("Bolt X"), neg("Bolt Z"), NBIG, BIG, "Bolt Boss Radius"), Q((2, 1, 2)), vec(twice("Bolt X"), Z0, twice("Bolt Z"))),
+        "Round lobes about the four bolt axes, unbounded along the shaft. The body, the cover and the liner each keep the slice they need.")
+    nb_half, sn_half = "Bar Slot Half Size", "Nose Slot Half Size"
 
-    def nozzle_tool(y_top):
-        return uni(box("Nozzle Shoulder X", neg(nb_half), sub(zj, nb_half), BIG, y_top, add(zj, nb_half)),
-                   # the nose tunnel runs on to the wheel centre line, so the jet always has an open
-                   # path into the chamber however far back the nose sits in the wall
-                   box(Z0, neg(sn_half), sub(zj, sn_half), add("Nozzle Shoulder X", EPS), y_top if y_top is BIG else sn_half, add(zj, sn_half)))
-    var("Nozzle Slot", nozzle_tool(BIG), "Slot the nozzle drops into from the cover side: the bar, and a tunnel for the nose into the chamber.")
-    var("Nozzle Recess", nozzle_tool(nb_half), "The same shape, only as deep as the nozzle: relieves the cover if the bar is wider than the chamber.")
+    def slab(y1, y2):
+        """Everything between two Y planes."""
+        return box(NBIG, y1, NBIG, BIG, y2, BIG)
+
+    def nozzle_boss(y1, y2):
+        """Outline of the nozzle boss between two Y planes: a block round the bar and a smaller one round the nose."""
+        bar_out, nose_out = add(nb_half, "Nozzle Boss Wall"), add(sn_half, "Nozzle Boss Wall")
+        return uni(box(sub("Nozzle Shoulder X", "Nozzle Boss Wall"), y1, sub(zj, bar_out), "Nozzle Boss End X", y2, add(zj, bar_out)),
+                   box("Nozzle Boss Start X", y1, sub(zj, nose_out), "Nozzle Shoulder X", y2, add(zj, nose_out)))
+
+    var("Nozzle Slot", uni(box("Nozzle Shoulder X", neg(nb_half), sub(zj, nb_half), BIG, BIG, add(zj, nb_half)),
+                           # the nose tunnel runs on to the wheel centre line, so the jet always has an open
+                           # path into the chamber however far back the nose sits in the wall
+                           box(Z0, neg(sn_half), sub(zj, sn_half), add("Nozzle Shoulder X", EPS), BIG, add(zj, sn_half))),
+        "Slot the nozzle drops into from the front: the bar, and a tunnel for the nose into the chamber. The cover closes it.")
+    sx = "Skid Offset"
+    hole_y = add("Cover Boss Y", half("Skid Front Extension"))
+    var("Skids", F(ARRAY, subt(uni(box(mul(add(sx, half("Skid Width")), -1.0), neg(back), "Ground Z",
+                                       mul(sub(sx, half("Skid Width")), -1.0), "Skid Front Y", add("Ground Z", "Skid Thickness")),
+                                   box(mul(add(sx, half("Skid Web Thickness")), -1.0), neg(back), "Ground Z",
+                                       mul(sub(sx, half("Skid Web Thickness")), -1.0), hc, "Skid Web Top Z")),
+                               F(CYL, pt(neg(sx), hole_y, sub("Ground Z", EPS)), pt(neg(sx), hole_y, add("Ground Z", add("Skid Thickness", EPS))), half("Foot Hole Diameter"))),
+                   Q((2, 1, 1)), vec(twice(sx), Z0, Z0)),
+        "The stand: two flat skids on the ground, each joined to the housing by one web and reaching forward of the cover, with a hold-down hole in the front.")
+    var("Exhaust Window", inter(ycyl(Z0, Z0, NBIG, mul(sub(hc, EPS), -1.0), Rc), box(NBIG, NBIG, NBIG, BIG, BIG, neg("Exhaust Window Z"))),
+        "The exhaust window: the bottom segment of the chamber circle, cut through the back wall beside the buckets the jet has just filled.")
     seat_a = ycyl(Z0, Z0, neg("Bearing A Offset"), Z0, "Seat Radius")
     seat_b = ycyl(Z0, Z0, Z0, "Bearing B Floor Y", "Seat Radius")
     opening = ycyl(Z0, Z0, NBIG, BIG, half("Shaft Opening Diameter"))
-    body = subt(box(neg(S), neg(Yo), neg(S), S, hc, S),
-                ycyl(Z0, Z0, neg(hc), BIG, "Chamber Radius"),
-                box(neg(half("Duct Width")), neg(hc), NBIG, half("Duct Width"), BIG, mul("Pitch Radius", -0.9)),
-                "Nozzle Slot", "Bolt Holes", seat_a, opening)
-    cover = subt(uni(box(neg(S), hc, neg(S), S, Yo, S),
-                     F(ARRAY, ycyl(neg("Bolt X"), "Bolt Z", hc, add(Yo, twice("Upper Bolt Shift")), "Bolt Boss Radius"),
-                       Q((2, 1, 1)), vec(twice("Bolt X"), Z0, Z0))),
-                 "Nozzle Recess", "Bolt Holes", seat_b, opening)
+    body = subt(uni(ycyl(Z0, Z0, neg(back), hc, Ro), inter("Bolt Lobes", slab(neg(back), hc)), nozzle_boss(neg(back), hc), "Skids"),
+                ycyl(Z0, Z0, neg(hc), BIG, Rc),
+                # the back wall steps away from the web, leaving a boss round bearing A
+                subt(ycyl(Z0, Z0, neg("Bearing A Offset"), BIG, "Web Radius"), ycyl(Z0, Z0, NBIG, neg(hc), "Bearing Boss Radius")),
+                "Exhaust Window", "Nozzle Slot", "Bolt Holes", seat_a, opening)
+    cover = subt(uni(ycyl(Z0, Z0, hc, "Cover Front Y", Ro), ycyl(Z0, Z0, hc, "Cover Boss Y", "Bearing Boss Radius"),
+                     inter("Bolt Lobes", slab(hc, "Cover Front Y")), nozzle_boss(hc, "Cover Front Y")),
+                 "Bolt Holes", seat_b, opening)
     if DETAIL:
         rib_r = sub(add("Seat Radius", "Crush Rib Radius"), half(add("Bearing Seat Clearance", "Crush Rib Interference")))
         rib_angle = div("Full Turn", R("Crush Rib Count", "scalar"))
@@ -364,9 +404,15 @@ with nb.paused_updates():
             "Crush ribs in the bearing A seat. They stand inside the bearing diameter and yield when it is pressed in.")
         var("Seat Ribs B", F(POLAR, ycyl(rib_r, Z0, hc, "Bearing B Floor Y", "Crush Rib Radius"), rib_angle, "Crush Rib Count", "Shaft Axis"),
             "Crush ribs in the bearing B seat.")
-        body, cover = uni(body, "Seat Ribs A"), uni(cover, "Seat Ribs B")
-    var("Housing Body", body, "PRINTED PART 2. Housing body: square block, chamber, exhaust port in the floor, nozzle slot, bearing A seat. Prints on its outer face.")
-    var("Housing Cover", cover, "PRINTED PART 3. Cover: plate with the bearing B seat and two bosses that make all four bolts the same length. Prints on its inner face.")
+        var("Slot Rib Offset", sub(add(nb_half, "Crush Rib Radius"), add("Print Clearance", half("Crush Rib Interference"))),
+            "Distance of the nozzle slot rib centres from the jet axis: each rib stands half the interference inside the bar.")
+        var("Slot Ribs", uni(*[ycyl(x, z, neg(nb_half), hc, "Crush Rib Radius")
+                               for x in (add("Nozzle Shoulder X", L(0.12)), sub("Nozzle Boss End X", L(0.10)))
+                               for z in (add(zj, "Slot Rib Offset"), sub(zj, "Slot Rib Offset"))]),
+            "Four crush ribs on the upper and lower walls of the nozzle slot. The bar presses in against them and seats on the slot floor, which centres the jet on the buckets.")
+        body, cover = uni(body, "Seat Ribs A", "Slot Ribs"), uni(cover, "Seat Ribs B")
+    var("Housing Body", body, "PRINTED PART 2. Housing body: round ring and back wall, bearing A boss, exhaust window, nozzle slot, four bolt lobes and the two skids. Prints on its back face.")
+    var("Housing Cover", cover, "PRINTED PART 3. Cover: a flat disc with the bearing B boss, four bolt lobes and an ear that closes the nozzle slot. Prints on its inner face.")
     log("housing")
 
     # ------------------------------------------------------------------------------------
@@ -394,13 +440,13 @@ with nb.paused_updates():
         var("Inlet Pitch", div(L(1.0), "Inlet Threads per Inch"), "Pitch of the NPT inlet thread.")
         depth = sub("Nozzle Inlet X", "X")                      # distance in from the inlet face
         r_n = sqrt(add(sq("Y"), sq(dz)))
-        phase = sub(mul(depth, div("Full Turn", "Inlet Pitch")), atan2(dz, "Y"))
+        phase = add(mul(depth, div("Full Turn", "Inlet Pitch")), atan2(dz, "Y"))    # + makes it right-handed
         r_pitch = sub(half("Inlet Pitch Diameter"), mul(depth, "Inlet Taper"))
         surf = F(CLAMP, add(r_pitch, mul(asin(cos(phase)), div(mul("Inlet Pitch", 0.4330127), "Quarter Turn"))),
                  sub(sub(half("Inlet Pitch Diameter"), mul(depth, "Inlet Taper")), mul("Inlet Pitch", 0.4)),
                  add(sub(half("Inlet Pitch Diameter"), mul(depth, "Inlet Taper")), mul("Inlet Pitch", 0.4)))
         var("Inlet Thread Field", mul(sub(r_n, surf), "Half"),
-            "1/4-18 NPT internal thread as a field: a 60 degree helix on a 1 in 32 taper, crests and roots cut flat.")
+            "1/4-18 NPT internal thread as a field: a right-hand 60 degree helix on a 1 in 32 taper, crests and roots cut flat.")
         var("Inlet Thread", R("Inlet Thread Field", "body"), "The thread space, as an unbounded body.")
         var("Inlet Thread Cut", inter("Inlet Thread", xcyl(sub("Nozzle Inlet X", "Inlet Thread Length"), add("Nozzle Inlet X", L(0.25)), L(0.34), zj)),
             "The thread space over the threaded length only.")
@@ -409,59 +455,62 @@ with nb.paused_updates():
     log("nozzle")
 
     # ------------------------------------------------------------------------------------
-    section("06 Liner Stand",
-            "06 LINER STAND. One printed part that is both the stand and the exhaust silencer. The exhaust "
-            "drops out of the housing floor into a duct whose two long walls are acoustic liners: a perforated "
-            "facesheet over a one-cell-deep Schwarz P core with a solid back. Two cheeks clamp the housing with "
-            "the lower bolts. Prints upright on its base with no support.")
-    var("Stand Solid", subt(uni(box(neg(S), neg(Ys), "Duct Floor Z", S, Ys, "Cheek Top Z"),
-                                box(neg(half("Base Length")), neg(half("Base Width")), "Ground Z", half("Base Length"), half("Base Width"), add("Duct Floor Z", EPS))),
-                            box(NBIG, neg(add(Yo, "Print Clearance")), "Stand Top Z", BIG, add(Yo, "Print Clearance"), BIG),
-                            box(neg(half("Duct Width")), neg(half("Duct Gap")), "Duct Floor Z", half("Duct Width"), half("Duct Gap"), BIG),
-                            box(NBIG, neg(half("Duct Gap")), "Duct Floor Z", BIG, half("Duct Gap"), add("Duct Floor Z", "Outlet Height")),
-                            "Bolt Holes",
-                            F(ARRAY, F(CYL, pt(sub("Foot Hole Inset", half("Base Length")), sub("Foot Hole Inset", half("Base Width")), NBIG),
-                                       pt(sub("Foot Hole Inset", half("Base Length")), sub("Foot Hole Inset", half("Base Width")), BIG), half("Foot Hole Diameter")),
-                              Q((2, 2, 1)), vec(sub("Base Length", twice("Foot Hole Inset")), sub("Base Width", twice("Foot Hole Inset")), Z0))),
-        "Stand before the liner is cut in: column and base, the slot the housing sits in, the duct, the two side outlets, bolt holes and foot holes.")
+    section("06 Exhaust Liner",
+            "06 EXHAUST LINER. One printed part: a round acoustic liner bolted to the back of the housing. The "
+            "exhaust comes through the window low in the housing back wall, runs up the gap between that wall "
+            "and the liner, and leaves at the top. The liner is a perforated facesheet over a one-cell-deep "
+            "Schwarz P core with a solid back, trimmed round and closed by a rim. Prints on its back face with "
+            "no support.")
+    var("Liner Solid", subt(uni(ycyl(Z0, Z0, neg("Liner Back Y"), neg(back), Ro),
+                                inter("Bolt Lobes", slab(neg("Liner Back Y"), neg(back))),
+                                box(mul(half("Rear Foot Width"), -1.0), neg("Liner Back Y"), add("Ground Z", "Rear Foot Gap"),
+                                    half("Rear Foot Width"), sub("Skid Thickness", "Liner Back Y"), neg(Rl))),
+                            ycyl(Z0, Z0, neg("Duct Back Y"), BIG, Rl),
+                            box(mul(half("Outlet Width"), -1.0), neg("Duct Back Y"), Z0, half("Outlet Width"), BIG, BIG),
+                            "Bolt Holes"),
+        "Liner before the lattice is cut in: a round slab with four bolt lobes and the rear foot, the exhaust gap sunk into its front and the outlet cut through the rim at the top.")
     if DETAIL:
-        var("Liner Core Region", subt(box(neg(half("Duct Width")), neg("Core Outer Y"), "Liner Bottom Z", half("Duct Width"), "Core Outer Y", "Liner Top Z"),
-                                      box(NBIG, neg("Core Inner Y"), NBIG, BIG, "Core Inner Y", BIG)),
-            "The two slabs behind the facesheets that the lattice fills.")
+        var("Liner Core Region", ycyl(Z0, Z0, neg("Core Back Y"), neg("Core Front Y"), Rl), "The disc behind the facesheet that the lattice fills.")
         var("Cell Phase Rate", div("Full Turn", "Unit Cell Size"), "Lattice phase per inch.")
-        var("Phase U", mul(add("X", half("Duct Width")), "Cell Phase Rate"), "Lattice phase across the duct. Zero on a cell boundary at the duct edge.")
-        var("Phase W", mul(sub("Z", "Liner Bottom Z"), "Cell Phase Rate"), "Lattice phase along the flow. Zero at the bottom of the liner.")
-        var("Phase D", mul(sub(fabs("Y"), "Core Inner Y"), "Cell Phase Rate"), "Lattice phase through the depth, measured from the back of each facesheet. Using |Y| makes both liners at once.")
+        var("Cell Origin Offset", mul("Unit Cell Size", 16.5), "Shift that puts a cell centre on the shaft axis and keeps the cell coordinate positive across the liner.")
+        var("Corner Origin Offset", mul("Unit Cell Size", 16.0), "The same shift for the cell corners, half a cell away.")
+        var("Phase U", mul(add("X", half("Unit Cell Size")), "Cell Phase Rate"), "Lattice phase along X. Half a turn at the shaft axis, which is a cell centre.")
+        var("Phase W", mul(add("Z", half("Unit Cell Size")), "Cell Phase Rate"), "Lattice phase along Z.")
+        var("Phase D", mul(sub(neg("Y"), "Core Front Y"), "Cell Phase Rate"), "Lattice phase through the depth, measured back from the facesheet.")
         var("Schwarz P Field", sub(add(add(cos("Phase U"), cos("Phase W")), cos("Phase D")), "TPMS Levelset"),
             "cos u + cos w + cos d - levelset. Negative in the endo network (cell centres), positive in the exo network (cell corners).")
         var("Schwarz P Wall Field", sub(mul(fabs(div("Schwarz P Field", fmax(sqrt(add(add(sq(sin("Phase U")), sq(sin("Phase W"))), sq(sin("Phase D")))), "Gradient Floor"))),
                                             div("Unit Cell Size", 6.2831853)), half("TPMS Wall Thickness")),
             "Distance to the lattice sheet: the field over its gradient, less half the wall. Negative inside the wall.")
         var("Schwarz P Lattice", R("Schwarz P Wall Field", "body"), "The unbounded lattice sheet.")
-        var("Liner Core", inter("Schwarz P Lattice", "Liner Core Region"), "The lattice trimmed to the two core slabs.")
-        var("Cell Local U", sub(mod(add("X", half("Duct Width")), "Unit Cell Size"), half("Unit Cell Size")), "Across-duct distance from the centre of the cell a point is in.")
-        var("Cell Local W", sub(mod(sub("Z", "Liner Bottom Z"), "Unit Cell Size"), half("Unit Cell Size")), "Along-flow distance from the centre of the cell a point is in.")
-        var("Perforation Field", fmin(sub(sqrt(add(sq("Cell Local U"), sq("Cell Local W"))), half("Endo Hole Diameter")),
-                                      sub(sqrt(add(sq(sub(half("Unit Cell Size"), fabs("Cell Local U"))), sq(sub(half("Unit Cell Size"), fabs("Cell Local W"))))), half("Exo Hole Diameter"))),
-            "Distance to the nearest hole edge: an endo hole on every cell centre and an exo hole on every cell corner. Built from the same cell coordinates as the lattice, so every hole opens into its own channel.")
+        var("Liner Core", inter("Schwarz P Lattice", "Liner Core Region"), "The lattice trimmed to the round core. The rim closes the cells it cuts.")
+        var("Cell Local U", sub(mod(add("X", "Cell Origin Offset"), "Unit Cell Size"), half("Unit Cell Size")), "X distance from the centre of the cell a point is in.")
+        var("Cell Local W", sub(mod(add("Z", "Cell Origin Offset"), "Unit Cell Size"), half("Unit Cell Size")), "Z distance from the centre of the cell a point is in.")
+        var("Corner Local U", sub(mod(add("X", "Corner Origin Offset"), "Unit Cell Size"), half("Unit Cell Size")), "X distance from the nearest cell corner.")
+        var("Corner Local W", sub(mod(add("Z", "Corner Origin Offset"), "Unit Cell Size"), half("Unit Cell Size")), "Z distance from the nearest cell corner.")
+        var("Endo Hole Field", fmax(sub(sqrt(add(sq("Cell Local U"), sq("Cell Local W"))), half("Endo Hole Diameter")),
+                                    sub(sqrt(add(sq(sub("X", "Cell Local U")), sq(sub("Z", "Cell Local W")))), "Perforated Radius")),
+            "An endo hole on every cell centre that lies inside Perforated Radius. X minus the local coordinate is the cell centre, so a cell keeps or loses its whole hole.")
+        var("Exo Hole Field", fmax(sub(sqrt(add(sq("Corner Local U"), sq("Corner Local W"))), half("Exo Hole Diameter")),
+                                   sub(sqrt(add(sq(sub("X", "Corner Local U")), sq(sub("Z", "Corner Local W")))), "Perforated Radius")),
+            "An exo hole on every cell corner that lies inside Perforated Radius.")
+        var("Perforation Field", fmin("Endo Hole Field", "Exo Hole Field"),
+            "Distance to the nearest hole edge. Built from the same cell coordinates as the lattice, so every hole opens into its own channel and none lands on a wall.")
         var("Perforation Pattern", R("Perforation Field", "body"), "The unbounded hole pattern.")
-        q = mul("Unit Cell Size", 0.25)
-        var("Perforations", inter("Perforation Pattern",
-                                  subt(box(add(neg(half("Duct Width")), q), neg(add("Core Inner Y", EPS)), add("Liner Bottom Z", q),
-                                           sub(half("Duct Width"), q), add("Core Inner Y", EPS), sub("Liner Top Z", q)),
-                                       box(NBIG, neg(sub(half("Duct Gap"), EPS)), NBIG, BIG, sub(half("Duct Gap"), EPS), BIG))),
-            "The holes, cut only through the two facesheets and kept a quarter cell inside the lined area.")
-        var("Liner Stand", subt(uni(subt("Stand Solid", "Liner Core Region"), "Liner Core"), "Perforations"),
-            "PRINTED PART 4. Silencer stand with the Schwarz P cores and the perforated facesheets.")
+        var("Perforations", inter("Perforation Pattern", ycyl(Z0, Z0, mul(add("Core Front Y", EPS), -1.0), mul(sub("Duct Back Y", EPS), -1.0), Rl)),
+            "The holes, cut only through the facesheet.")
+        var("Exhaust Liner", subt(uni(subt("Liner Solid", "Liner Core Region"), "Liner Core"), "Perforations"),
+            "PRINTED PART 4. Exhaust liner with the Schwarz P core and the perforated facesheet.")
     else:
-        var("Liner Stand", R("Stand Solid"), "PRINTED PART 4. Silencer stand (liner not cut in at this detail level).")
-    log("stand")
+        var("Exhaust Liner", R("Liner Solid"), "PRINTED PART 4. Exhaust liner (lattice not cut in at this detail level).")
+    log("liner")
 
     # ------------------------------------------------------------------------------------
     section("07 Hardware",
             "07 HARDWARE. Purchased parts, modelled so fits and wrench access can be checked: two R6-2Z ball "
             "bearings, the 3/8 shoulder screw that is the shaft with its washer and coupling nut, and four "
-            "1/4-20 bolts with washers and nuts. One bolt is modelled and patterned.")
+            "1/4-20 bolts with washers and nuts that clamp cover, body and liner together. One bolt is "
+            "modelled and patterned.")
     bax = "Bearing A Offset"
     bore_cut = ycyl(Z0, Z0, NBIG, BIG, half("Shaft Diameter"))
     if DETAIL:
@@ -487,11 +536,11 @@ with nb.paused_updates():
         """External unified thread about an axis parallel to Y, as a named field."""
         var(name + " Pitch", div(L(1.0), tpi), "Pitch of the %s." % what)
         p = name + " Pitch"
-        phase = sub(mul(axial, div("Full Turn", p)), atan2(v, u))
+        phase = add(mul(axial, div("Full Turn", p)), atan2(v, u))      # + makes it right-handed
         surf = F(CLAMP, add(sub(half(dia), mul(p, 0.3247595)), mul(asin(cos(phase)), div(mul(p, 0.4330127), "Quarter Turn"))),
                  sub(half(dia), mul(p, 0.6134)), half(dia))
         var(name + " Field", mul(sub(sqrt(add(sq(u), sq(v))), surf), "Half"),
-            "The %s as a field: a 60 degree helix with the crest and root cut flat (unified thread form). Negative inside the screw." % what)
+            "The %s as a field: a right-hand 60 degree helix with the crest and root cut flat (unified thread form). Negative inside the screw." % what)
         var(name + " Space", R(name + " Field", "body"), "That thread as an unbounded body: the screw is cut from it and the nut is cut by it.")
         return name + " Space"
 
@@ -521,33 +570,30 @@ with nb.paused_updates():
         "PURCHASED. 5/16-18 coupling nut. It clamps bearing, rotor and bearing against the screw head, and its 1/2 in hex is the output.")
 
     bx, bz = neg("Bolt X"), neg("Bolt Z")
-    seat = "Bolt Head Seat Y"
+    head_seat, nut_seat = "Bolt Head Seat Y", "Bolt Nut Seat Y"
     u_b, v_b = add("X", "Bolt X"), add("Z", "Bolt Z")
     var("Bolt Hex Radius", fmax(fabs(u_b), add(mul(fabs(u_b), "Half"), mul(fabs(v_b), "Hex Factor"))),
         "Hexagon distance about the axis of the first bolt (lower, -X).")
     var("Bolt Hex Prism", B(sub("Bolt Hex Radius", half("Bolt Head Width"))), "Unbounded 7/16 in hex prism on the first bolt axis: the bolt head and the nut are cut from it.")
-    bolt_end = sub("Bolt Length", seat)
-    shank = ycyl(bx, bz, sub(neg(seat), EPS), sub(bolt_end, "Bolt Thread Length") if DETAIL else bolt_end, half("Bolt Diameter"))
-    bolt_parts = [inter("Bolt Hex Prism", ycyl(bx, bz, neg(add(seat, "Bolt Head Height")), neg(seat), "Bolt Head Width")), shank]
+    var("Bolt End Y", sub(head_seat, "Bolt Length"), "Y of the threaded end of the bolts, behind the nut.")
+    thread_start = add("Bolt End Y", "Bolt Thread Length")
+    shank = ycyl(bx, bz, thread_start if DETAIL else "Bolt End Y", add(head_seat, EPS), half("Bolt Diameter"))
+    bolt_parts = [inter("Bolt Hex Prism", ycyl(bx, bz, head_seat, add(head_seat, "Bolt Head Height"), "Bolt Head Width")), shank]
     if DETAIL:
         bt = un_thread(u_b, v_b, "Y", "Bolt Threads per Inch", "Bolt Diameter", "Bolt Thread", "1/4-20 bolt thread")
-        bolt_parts.append(inter(bt, ycyl(bx, bz, sub(sub(bolt_end, "Bolt Thread Length"), EPS), bolt_end, half("Bolt Diameter"))))
+        bolt_parts.append(inter(bt, ycyl(bx, bz, "Bolt End Y", add(thread_start, EPS), half("Bolt Diameter"))))
         hole = bt
     else:
         hole = ycyl(bx, bz, NBIG, BIG, half("Bolt Diameter"))
     washer = lambda y1, y2: subt(ycyl(bx, bz, y1, y2, half("Washer Outer Diameter")), ycyl(bx, bz, NBIG, BIG, add(half("Bolt Diameter"), L(0.016))))
-    var("Bolt", uni(*bolt_parts), "PURCHASED. One 1/4-20 x 2-1/2 hex head cap screw: head on the -Y side, thread on the +Y side.")
-    var("Bolt Washers", uni(washer(neg(seat), neg(Ys)), washer(Ys, seat)), "PURCHASED. The two 1/4 SAE flat washers of one bolt: under the head and under the nut.")
-    var("Bolt Nut", subt(inter("Bolt Hex Prism", ycyl(bx, bz, seat, add(seat, "Nut Height"), "Bolt Head Width")), hole),
-        "PURCHASED. One 1/4-20 hex nut.")
+    var("Bolt", uni(*bolt_parts), "PURCHASED. One 1/4-20 x 2-1/2 hex head cap screw: head on the front of the cover, thread behind the liner.")
+    var("Bolt Washers", uni(washer("Cover Front Y", head_seat), washer(neg(nut_seat), neg("Liner Back Y"))),
+        "PURCHASED. The two 1/4 SAE flat washers of one bolt: under the head and under the nut.")
+    var("Bolt Nut", subt(inter("Bolt Hex Prism", ycyl(bx, bz, mul(add(nut_seat, "Nut Height"), -1.0), neg(nut_seat), "Bolt Head Width")), hole),
+        "PURCHASED. One 1/4-20 hex nut, on the flat back of the liner where a wrench or socket reaches it.")
     var("Bolt Set", uni("Bolt", "Bolt Washers", "Bolt Nut"), "One bolt with its washers and nut, at the lower -X position.")
-    var("Upper Bolt Set", F(MOVE, "Bolt Set", vec(Z0, "Upper Bolt Shift", twice("Bolt Z"))), "The same set moved to the upper -X position.")
-    TYPES["Upper Bolt Set"] = "implicit"
-    var("Lower Bolts", F(ARRAY, "Bolt Set", Q((2, 1, 1)), vec(twice("Bolt X"), Z0, Z0)),
-        "The two lower bolts, through the stand cheeks. The +X one keys the nozzle.")
-    var("Upper Bolts", F(ARRAY, "Upper Bolt Set", Q((2, 1, 1)), vec(twice("Bolt X"), Z0, Z0)),
-        "The two upper bolts, through the housing body and the cover bosses.")
-    var("Fasteners", uni("Lower Bolts", "Upper Bolts"), "All four bolts with their washers and nuts.")
+    var("Fasteners", F(ARRAY, "Bolt Set", Q((2, 1, 2)), vec(twice("Bolt X"), Z0, twice("Bolt Z"))),
+        "All four bolts with their washers and nuts. The lower +X one passes through the notch in the nozzle and keys it.")
     log("hardware")
 
     # ------------------------------------------------------------------------------------
@@ -560,26 +606,38 @@ with nb.paused_updates():
     checks = [
         ("Stack", lambda: ge("Hub Boss Height", L(0.02)),
          "The shoulder screw is too short for the rotor width. Raise Shoulder Length to the next standard length or lower Bucket Width."),
-        ("Bearing Seats", lambda: ge(sub(Yo, hc), add(sub(BW, "Side Clearance"), "Bearing Lip Thickness")),
-         "The housing wall is too thin to hold bearing A and its lip. Raise Bearing Lip Thickness or Shoulder Length."),
+        ("Nozzle Fits", lambda: le("Bar Slot Half Size", hc),
+         "The nozzle bar is wider than the chamber, so the flat cover cannot close its slot. Use a narrower bar or raise Side Clearance."),
         ("Bolt Clearance", lambda: ge(sqrt(add(sq("Bolt X"), sq("Bolt Z"))), add(add("Chamber Radius", half("Bolt Hole Diameter")), L(0.10))),
          "A bolt hole is closer than 0.10 in to the chamber. Raise Snout Length or Nozzle Block Length, which move the bolts outward."),
         ("Nozzle Key", lambda: ge(sub("Nozzle Block Length", "Plenum Depth"), L(0.55)),
          "The nozzle has less than 0.55 in of solid bar between its shoulder and the inlet plenum for the key notch. Raise Nozzle Block Length."),
-        ("Bolt Length", lambda: F(AND, ge("Bolt Length", add(add(twice(seat), "Nut Height"), L(0.08))), le(sub("Bolt Length", "Bolt Thread Length"), add(seat, Ys))),
-         "Bolt Length does not suit the clamped thickness: the bolt must pass the nut by two threads and its thread must start before the nut."),
+        ("Bolt Length", lambda: F(AND, ge("Bolt Length", add(add("Bolt Grip", "Nut Height"), L(0.10))), le(sub("Bolt Length", "Bolt Thread Length"), "Bolt Grip")),
+         "Bolt Length does not suit the clamped thickness of cover, body and liner: the bolt must pass the nut by two threads and its thread must start before the nut."),
         ("Nozzle Seat", lambda: ge("Nozzle Shoulder X", add(sqrt(sub(sq("Chamber Radius"), sq("Bolt Z"))), L(0.08))),
          "The nozzle shoulder has less than 0.08 in of housing wall to seat on. Raise Snout Length."),
-        ("Exhaust Port", lambda: le(half("Duct Width"), sub("Nozzle Exit X", L(0.08))),
-         "The exhaust duct runs into the nozzle nose. Lower Cells Across Duct or Unit Cell Size."),
+        ("Exhaust Window", lambda: le(sqrt(sub(sq(Rc), sq("Exhaust Window Z"))), sub(sub("Bolt X", "Bolt Boss Radius"), L(0.10))),
+         "The exhaust window reaches the lower bolt lobes. Lower Exhaust Window Height."),
+        ("Exhaust Area", lambda: ge(mul("Outlet Width", "Duct Gap"), mul(sq("Exit Diameter"), 15.708)),
+         "The liner outlet is smaller than 20 nozzle exit areas, which would raise the pressure in the casing and cost power. Raise Duct Gap or Outlet Width."),
+        ("Liner Outlet", lambda: le(half("Outlet Width"), sub(sub("Bolt X", "Bolt Boss Radius"), L(0.20))),
+         "The liner outlet runs into the upper bolt lobes. Lower Outlet Width."),
+        ("Head Clearance", lambda: ge(sub("Duct Gap", sub("Screw Head Height", "End Wall Thickness")), L(0.05)),
+         "The shaft screw head is closer than 0.05 in to the liner facesheet. Raise Duct Gap."),
+        ("Stand", lambda: F(AND, ge(add(Ro, "Ground Clearance"), add(add(add("Pitch Radius", "Bar Slot Half Size"), "Nozzle Boss Wall"), L(0.03))),
+                            le(add("Skid Offset", half("Skid Width")), Ro)),
+         "The nozzle boss reaches the ground, or a skid sticks out past the housing. Raise Ground Clearance or lower Skid Offset."),
+        ("Printer Fit", lambda: le("Largest Print Size", "Printer Bed Size"),
+         "The housing body is larger than the printer bed. Lower Pitch Radius or raise Printer Bed Size for a larger printer."),
         ("Rim", lambda: ge(sub(sub("Pitch Radius", "Cup Semi Axis Long"), "Web Radius"), "Minimum Printable Wall"),
          "The cups cut through the rim into the lightening dish. Raise Rim Thickness."),
         ("Bucket Spacing", lambda: le(add("Bucket Thickness", L(0.08)), mul(sub("Pitch Radius", "Bucket Half Length"), div(6.2831853, R("Bucket Count", "scalar")))),
          "Buckets are closer than 0.08 in at the root. Lower Bucket Count or raise Pitch Radius."),
         ("Printable Walls", lambda: all_of([ge("Bucket Lip Thickness", "Minimum Printable Wall"), ge("TPMS Wall Thickness", "Minimum Printable Wall"),
-                                            ge("Facesheet Thickness", "Minimum Printable Wall"), ge(sub(Ys, "Core Outer Y"), twice("Minimum Printable Wall")),
+                                            ge("Facesheet Thickness", "Minimum Printable Wall"), ge("Backplate Thickness", twice("Minimum Printable Wall")),
+                                            ge("End Wall Thickness", twice("Minimum Printable Wall")), ge("Liner Rim Thickness", twice("Minimum Printable Wall")),
                                             le("Web Thickness", "Rotor Width")]),
-         "A wall is thinner than Minimum Printable Wall (bucket lip, lattice wall, facesheet or liner back), or the web is thicker than the rotor."),
+         "A wall is thinner than the printer makes it (bucket lip, lattice wall, facesheet, liner back or rim, housing end wall), or the web is thicker than the rotor."),
         ("Liner Holes", lambda: all_of([ge("Endo Hole Diameter", "Minimum Printable Hole"), ge("Exo Hole Diameter", "Minimum Printable Hole"),
                                         ge("Endo Neck Clear Radius", add(half("Endo Hole Diameter"), "Hole Edge Clearance")),
                                         ge(sub(sub(mul("Unit Cell Size", 0.7071068), half("Endo Hole Diameter")), half("Exo Hole Diameter")), "Minimum Printable Wall")]),
@@ -597,13 +655,13 @@ with nb.paused_updates():
             "the same groups are cut by a section plane and spread into an exploded view. Show one set at a "
             "time. Construction bodies in the other sections stay hidden so the file stays light.")
     groups = [
-        ("Housing Body", R("Housing Body"), (0.0, -1.0, 0.0)),
+        ("Housing Body", R("Housing Body"), (0.0, 0.0, 0.0)),
         ("Cover", R("Housing Cover"), (0.0, 2.0, 0.0)),
         ("Rotor", R("Rotor"), (0.0, 1.0, 0.0)),
-        ("Liner Stand", R("Liner Stand"), (0.0, 0.0, -1.6)),
+        ("Exhaust Liner", R("Exhaust Liner"), (0.0, -1.3, 0.0)),
         ("Nozzle", R("Nozzle"), (1.2, 0.0, 0.0)),
-        ("Shaft and Bearings", uni("Bearings", "Shaft Screw", "Shaft Washer", "Coupling Nut"), (0.0, -2.2, 0.0)),
-        ("Fasteners", R("Fasteners"), (0.0, -3.4, 0.0)),
+        ("Shaft and Bearings", uni("Bearings", "Shaft Screw", "Shaft Washer", "Coupling Nut"), (0.0, -4.2, 0.0)),
+        ("Fasteners", R("Fasteners"), (0.0, 4.2, 0.0)),
     ]
     for g, expr, _ in groups:
         var("View " + g, expr, "Assembly view: %s." % g.lower(), show=True)
@@ -622,8 +680,8 @@ log("resumed")
 _bad = check()
 print("NOT OK:", _bad if _bad else "none")
 print("blocks", STATE["count"], "variables", STATE["vars"], "sections", [s["name"] for s in nb.list_sections()])
-for _n in ("Hub Boss Height", "Housing Half Thickness", "Stand Half Thickness", "Housing Half Size", "Bolt Z", "Nozzle Exit X",
-           "Nozzle Shoulder X", "Nozzle Inlet X", "Tip Radius", "Rotor Width", "Ground Z", "Cheek Top Z", "All Design Checks Pass"):
+for _n in ("Hub Boss Height", "Back Face Offset", "Cover Boss Y", "Housing Outer Radius", "Liner Back Y", "Bolt Grip", "Bolt Z", "Nozzle Exit X",
+           "Nozzle Shoulder X", "Nozzle Inlet X", "Tip Radius", "Rotor Width", "Ground Z", "Largest Print Size", "All Design Checks Pass"):
     print("  %-26s %s" % (_n, value(_n)))
 # Every scalar the notebook holds, read back from nTop, for the drawing, BOM and report.
 _vals = {}
@@ -634,7 +692,11 @@ for _s in nb.list_sections()[:3] + nb.list_sections()[7:8]:
                 _vals[_b["id"]] = nb.get_block_input(_b["id"], "Input")
             except Exception:
                 pass
-with open(ROOT + "/ntop/build/notebook_values.json", "w") as _f:
+# A trial build saved somewhere else writes its values beside its own notebook, so it
+# cannot replace the ones the documents are made from.
+_values_path = (ROOT + "/ntop/build/notebook_values.json" if OUT == ROOT + "/ntop/Hackallax_Air_Motor.ntop"
+                else os.path.splitext(OUT)[0] + "_values.json")
+with open(_values_path, "w") as _f:
     json.dump({"detail": DETAIL, "blocks": STATE["count"], "variables": STATE["vars"], "not_ok": _bad, "values": _vals}, _f, indent=1)
 if not _bad:
     nb.save_notebook_as(OUT)

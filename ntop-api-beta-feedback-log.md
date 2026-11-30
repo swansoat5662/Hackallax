@@ -83,3 +83,23 @@ sharing any of it; sharing is optional.
 - **Workaround:** none found; kept the top level to named variables and nested everything else.
 - **Impact:** slowed
 - **Confidence:** medium
+
+## 2026-11-29 · Surprising · density input of Mass Properties
+- **Version:** 6.4.3
+- **Where:** `mass_properties<implicit,real_field,real>[1.1.0]`; `add_real_variable`; `get_block_input_meta`
+- **Expected:** The unit that `get_block_input_meta` reports for the Density input (`lbm/in3`) can be used to make a variable to wire into it.
+- **Happened:** `add_real_variable("Density", 1.0, "lbm/in3")` raised `"lbm/in3" is not a unit this notebook knows`, as did `lb/in^3`, `g/cm^3` and `kg/m^3`. A unitless real wired through its `scalar field` property was accepted but left the block `e_DIRTY` for good, with no error.
+- **Repro:** add the block, wire a body, wire a unitless real's `scalar field` to Density, poll `block_state`.
+- **Workaround:** build the density from parts: a `lbm` variable divided three times by an `in` variable, then wire that result's `scalar field`. The block then builds at once.
+- **Impact:** slowed
+- **Confidence:** high
+
+## 2026-11-29 · Missing · reading a property value
+- **Version:** 6.4.3
+- **Where:** `get_block_input`; `core.var<real>` wired to a block property
+- **Expected:** A real variable wired to a property (the `volume` of a Mass Properties result) can be read with `get_block_input(name, "Input")`, like a variable that holds a math block.
+- **Happened:** `RuntimeError: Parameter "Input" of block "Volume Rotor" is not a real value`, although the variable was `e_OK`. `get_block_input_meta` returned `{'type': 'block', 'value': None, 'units': 'in3'}`.
+- **Repro:** wire `volume` of a built Mass Properties block into a `core.var<real>`, then read it.
+- **Workaround:** pass the property through a math block (multiply by a unitless 1), name that block as the variable, and read it.
+- **Impact:** slowed
+- **Confidence:** high

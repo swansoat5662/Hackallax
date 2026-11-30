@@ -1,8 +1,8 @@
 Item,Description,Size,Quantity,Source
-1,Housing body,6.62 x 6.62 x 1.19 in,1,"FDM print, PETG, no support, outer face on the bed"
-2,Housing cover,"6.62 x 6.62 x 0.35 in, two 0.42 in bosses",1,"FDM print, PETG, no support, inner face on the bed"
+1,Housing body with skids,6.34 in diameter x 1.12 in deep; skids 1.95 in long,1,"FDM print, PETG, no support, back face on the bed"
+2,Housing cover,"6.34 in diameter x 0.08 in, 0.25 in bearing boss",1,"FDM print, PETG, no support, inner face on the bed"
 3,"Rotor, 17 buckets",5.82 in diameter x 0.72 in,1,"FDM print, PETG, 100% infill, 0.1 mm layers, flat face on the bed"
-4,Silencer stand with Schwarz P liner,7.25 x 4.00 x 5.75 in,1,"FDM print, PETG, no support, base on the bed"
+4,"Exhaust liner, Schwarz P core",6.34 in diameter x 0.64 in,1,"FDM print, PETG, no support, back face on the bed"
 5,Nozzle,"3/4 in square x 1.60 in, 1/4-18 NPT inlet, 0.1562 in throat",1,"Machined, 6061-T6 bar, 3 axis mill, see nozzle_drawing.pdf"
 6,"Shoulder screw (the shaft), alloy steel","3/8 in shoulder x 1-1/4 in long, 5/16-18 thread",1,Purchased
 7,"Ball bearing R6-2Z, shielded",3/8 x 7/8 x 9/32 in,2,Purchased

@@ -86,7 +86,7 @@ def build(design):
             "lip_thickness": hw["lip_thickness"], "bucket_back": hw["bucket_back"],
             "rim_thickness": hw["rim_thickness"], "hub_radius": hw["hub_radius"],
             "tip_clearance": hw["tip_clearance"], "side_clearance": hw["side_clearance"],
-            "wall": hw["wall"],
+            "wall": hw["wall"], "end_wall": hw["end_wall"],
         },
     }
     out["liner"] = liner.size(out)

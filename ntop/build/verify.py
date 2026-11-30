@@ -8,12 +8,19 @@ outside, in inches, so a positive value is the clearance to that body at that po
 Nothing is saved: the notebook file keeps no probes.
 
 Checks:
-  jet path   points along and around the jet, from 0.12 in outside the nozzle exit to the
-             wheel centre line, must be outside every stationary part (body, cover,
-             stand, nozzle)
-  tip        points on the bucket tip circle must be Tip Clearance from the housing body
-  side A/B   points on the two rotor faces must be Side Clearance from body and cover
-  exhaust    points in the middle of the duct and of the outlet must be outside the stand
+  jet path     points along and around the jet, from 0.12 in outside the nozzle exit to
+               the wheel centre line, must be outside every stationary part (body, cover,
+               liner, nozzle)
+  tip          points on the bucket tip circle must be Tip Clearance from the housing body
+  side A/B     points on the two rotor faces, out at the rim, must be Side Clearance from
+               body and cover
+  exhaust      points in the exhaust window and up the gap behind the housing must be
+               outside body and liner
+  liner holes  the middle of an endo hole and of an exo hole, and the channel just behind
+               each, must be air (the hole opens into a cell)
+  facesheet    a point between holes must be solid
+  thread hand  one point on each thread that is metal only if the helix is right-handed,
+               and one that is metal only if it is left-handed
 """
 import json
 import math
@@ -24,8 +31,10 @@ V = json.load(open(ROOT + "/ntop/build/notebook_values.json"))["values"]
 rp, tip, hw = V["Pitch Radius"], V["Tip Radius"], V["Half Rotor Width"]
 jet_r = 0.5 * V["Exit Diameter"] * 1.05
 x_exit = V["Nozzle Exit X"]
+back, gap, cell = V["Back Face Offset"], V["Duct Gap"], V["Unit Cell Size"]
+rc, rl = V["Chamber Radius"], V["Liner Radius"]
 
-probes = []          # (check, body, point)
+probes = []          # (check, field or body, point)
 for i in range(9):   # along the jet, exit to the wheel centre line, on the axis and around it
     x = x_exit - 0.12 - i * (x_exit - 0.12) / 8.0     # starts 0.12 in clear of the exit face
     for dy, dz in ((0, 0), (jet_r, 0), (-jet_r, 0), (0, jet_r), (0, -jet_r)):
@@ -33,21 +42,45 @@ for i in range(9):   # along the jet, exit to the wheel centre line, on the axis
 for k in range(8):   # bucket tip circle against the housing body
     a = 2 * math.pi * k / 8 + 0.2
     probes.append(("tip", "Housing Body", (tip * math.cos(a), 0.0, tip * math.sin(a))))
-for k in range(4):   # rotor faces against body and cover
+for k in range(4):   # rotor faces at the rim against body and cover (clear of the window at the bottom)
     a = 2 * math.pi * k / 4 + 0.7
-    r = 0.6 * tip
+    r = 0.93 * tip
     probes.append(("side A", "Housing Body", (r * math.cos(a), -hw, r * math.sin(a))))
     probes.append(("side B", "Housing Cover", (r * math.cos(a), hw, r * math.sin(a))))
-probes.append(("exhaust", "Liner Stand", (0.0, 0.0, 0.5 * (V["Liner Top Z"] + V["Liner Bottom Z"]))))
-probes.append(("exhaust", "Liner Stand", (0.0, 0.0, V["Duct Floor Z"] + 0.5 * V["Outlet Height"])))
+y_gap = -(back + 0.5 * gap)
+y_win = -0.5 * (back + V["Chamber Half Width"])
+z_win = -(rc - 0.5 * V["Exhaust Window Height"])
+probes.append(("exhaust", "Verify Stationary", (0.0, y_win, z_win)))                    # in the window
+probes.append(("exhaust", "Verify Stationary", (0.0, y_gap, z_win)))                    # behind the window
+for x, z in ((1.5, 0.0), (-1.5, 1.2), (0.0, 2.0), (1.0, rl - 0.25), (0.0, rl + 0.2)):  # up the gap and out of the outlet
+    probes.append(("exhaust", "Verify Stationary", (x, y_gap, z)))
+# liner: cell centres are at whole multiples of the cell size, corners half a cell away
+y_face, y_core = -(V["Duct Back Y"] + 0.5 * V["Facesheet Thickness"]), -(V["Core Front Y"] + 0.05)
+cx, cz = 2 * cell, 3 * cell
+for y in (y_face, y_core):
+    probes.append(("liner holes", "Exhaust Liner", (cx, y, cz)))                                # endo hole and its cell
+    probes.append(("liner holes", "Exhaust Liner", (cx + 0.5 * cell, y, cz + 0.5 * cell)))      # exo hole and its channel
+probes.append(("facesheet", "Exhaust Liner", (cx + 0.5 * cell, y_face, cz)))                   # between holes
+# threads: a point a quarter pitch along and a quarter turn round from a crest, both ways
+p_s, p_b, p_n = V["Shaft Thread Pitch"], V["Bolt Thread Pitch"], 1.0 / V["Inlet Threads per Inch"]
+r_s, r_b = 0.5 * V["Shaft Thread Diameter"] - 0.3 * p_s, 0.5 * V["Bolt Diameter"] - 0.3 * p_b
+depth = 2.25 * p_n
+r_n = 0.5 * V["Inlet Pitch Diameter"] - depth * V["Inlet Taper"] + 0.2 * p_n
+for hand, s in (("thread right", 1.0), ("thread left", -1.0)):
+    probes.append((hand, "Shaft Thread Field", (0.0, 18 * p_s - 0.25 * p_s, s * r_s)))
+    probes.append((hand, "Bolt Thread Field", (-V["Bolt X"], -0.25 * p_b, -V["Bolt Z"] + s * r_b)))
+    probes.append((hand, "Inlet Thread Field", (V["Nozzle Inlet X"] - depth, 0.0, -rp - s * r_n)))
 
+for s in notebook.list_sections():                            # noqa: F821
+    if s["name"].startswith("99 "):
+        notebook.delete_section(s["id"])                      # noqa: F821
 t0 = time.time()
 sec = notebook.add_section("99 Verify (temporary)")["id"]     # noqa: F821
 names = []
 with notebook.paused_updates():                               # noqa: F821
     # one body that is the union of every stationary part: its field is the distance to the nearest of them
     u = notebook.add_block("boolean_union<blend_enum,real_field,list<implicit>>[5.44.0]", sec)["id"]   # noqa: F821
-    for body in ("Housing Body", "Housing Cover", "Liner Stand", "Nozzle"):
+    for body in ("Housing Body", "Housing Cover", "Exhaust Liner", "Nozzle"):
         notebook.append_to_list(body, u, "Bodies")            # noqa: F821
     notebook.add_variable("Verify Stationary", u)             # noqa: F821
     notebook.set_block_visibility("Verify Stationary", False)  # noqa: F821
@@ -68,11 +101,16 @@ for (check, body, point), v in zip(probes, values):
     s["points"] += 1
     s["min"] = v if s["min"] is None else min(s["min"], v)
     s["max"] = v if s["max"] is None else max(s["max"], v)
+# least clearance each check must show; "inside" checks must be negative everywhere instead
 need = {"jet path": 0.05, "tip": V["Tip Clearance"] - 0.005, "side A": V["Side Clearance"] - 0.005,
-        "side B": V["Side Clearance"] - 0.005, "exhaust": 0.1}
-ok = all(summary[k]["min"] is not None and summary[k]["min"] >= need[k] for k in need)
+        "side B": V["Side Clearance"] - 0.005, "exhaust": 0.08, "liner holes": 0.005, "thread left": 0.0}
+inside = ("facesheet", "thread right")
+ok = (all(summary[k]["min"] is not None and summary[k]["min"] >= need[k] for k in need)
+      and all(summary[k]["max"] is not None and summary[k]["max"] < 0 for k in inside))
 with open(ROOT + "/ntop/build/verify.json", "w") as f:
-    json.dump({"all_clear": ok, "probes": len(probes), "seconds": round(time.time() - t0, 1), "required": need, "checks": summary}, f, indent=1)
+    json.dump({"all_clear": ok, "probes": len(probes), "seconds": round(time.time() - t0, 1), "required": need,
+               "inside": list(inside), "checks": summary}, f, indent=1)
 for k, s in summary.items():
-    print("%-9s %3d points  clearance %.3f to %.3f in  (needs %.3f)" % (k, s["points"], s["min"], s["max"], need[k]))
-print("ALL CLEAR" if ok else "INTERFERENCE FOUND", "in", round(time.time() - t0, 1), "s; sections left:", len(notebook.list_sections()))  # noqa: F821
+    rule = "must be inside" if k in inside else "needs %.3f" % need[k]
+    print("%-12s %3d points  field %.3f to %.3f in  (%s)" % (k, s["points"], s["min"], s["max"], rule))
+print("ALL CLEAR" if ok else "PROBLEM FOUND", "in", round(time.time() - t0, 1), "s; sections left:", len(notebook.list_sections()))  # noqa: F821

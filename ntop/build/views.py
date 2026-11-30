@@ -1,7 +1,7 @@
 # View helpers for the open air motor notebook. Run inside nTop after the build.
 import os, time
 ROOT = "C:/Users/andrewswanson/Desktop/Hackallax"
-GROUPS = ["Housing Body", "Cover", "Rotor", "Liner Stand", "Nozzle", "Shaft and Bearings", "Fasteners"]
+GROUPS = ["Housing Body", "Cover", "Rotor", "Exhaust Liner", "Nozzle", "Shaft and Bearings", "Fasteners"]
 
 
 def show_set(prefix, only=None, hide=()):

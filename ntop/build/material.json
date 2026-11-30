@@ -1,0 +1,28 @@
+{
+ "density_lb_in3": 0.0459,
+ "seconds": 12.1,
+ "parts": {
+  "Rotor": {
+   "volume_in3": 6.879,
+   "weight_lb": 0.3158,
+   "weight_g": 143.2
+  },
+  "Housing Body": {
+   "volume_in3": 9.253,
+   "weight_lb": 0.4247,
+   "weight_g": 192.6
+  },
+  "Housing Cover": {
+   "volume_in3": 2.69,
+   "weight_lb": 0.1235,
+   "weight_g": 56.0
+  },
+  "Exhaust Liner": {
+   "volume_in3": 6.603,
+   "weight_lb": 0.3031,
+   "weight_g": 137.5
+  }
+ },
+ "total_in3": 25.425,
+ "total_g": 529.3
+}

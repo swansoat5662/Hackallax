@@ -1,5 +1,9 @@
 """Size the Schwarz P exhaust liner and estimate what it does.
 
+The liner is a round panel on the back of the housing. The exhaust comes through a
+window low in the housing's back wall, runs up the gap between that wall and the
+liner's facesheet, and leaves through an opening at the top: a duct lined on one side.
+
 The liner follows the thesis "A Method to Design and Develop Additively Manufactured
 Aircraft Acoustic Liners" (Swanson, Penn State, 2023): a perforated facesheet over a
 walled Schwarz P core with a solid backplate. The sheet lattice splits the air into two
@@ -110,9 +114,14 @@ def size(design_doc):
 
 def size_for_cell(design_doc, cell):
     ln = dict(params.LINER, unit_cell=cell)
-    ln["cells_across"] = int(round(ln["duct_width"] / cell))
-    ln["cells_along"] = int(round(ln["liner_length"] / cell))
-    perf = design_doc["performance"]
+    perf, nbk = design_doc["performance"], design_doc["notebook"]
+    # Layout of the round liner, from the same dimensions the notebook derives.
+    chamber_r = perf["tip_radius"] + nbk["tip_clearance"]
+    liner_r = chamber_r + nbk["wall"] - ln["rim"]                 # radius of the lined area
+    window_z = chamber_r - ln["window_height"]                   # the window is below -this
+    window_area = chamber_r ** 2 * math.acos(window_z / chamber_r) - window_z * math.sqrt(chamber_r ** 2 - window_z ** 2)
+    outlet_z = math.sqrt(liner_r ** 2 - (ln["outlet_width"] / 2) ** 2)
+    length = window_z + outlet_z                                 # lined run from window to outlet
     c = math.sqrt(1.4 * 287.05 * ((ln["exhaust_temp_F"] - 32) / 1.8 + 273.15))
     g = geometry(ln)
     target = perf["bucket_pass_hz"]
@@ -132,20 +141,22 @@ def size_for_cell(design_doc, cell):
         d_exo = 0.5 * (lo + hi)
     d_exo = math.floor(d_exo * 200) / 200
     holes = [(d_endo, g["endo_fraction"]), (d_exo, g["exo_fraction"])]
-    width, length = ln["unit_cell"] * ln["cells_across"], ln["unit_cell"] * ln["cells_along"]
     mach = perf["duct_speed_ft_s"] * 0.3048 / c
-    lined_perimeter_ft, area_ft2 = 2 * width / 12, width * ln["duct_gap"] / 144
 
     def duct_db(f, spl=None):
+        # Sabine: 12.6 a^1.4 P/S dB per foot (P in, S in2). One wall lined, so P/S = 1/gap.
         a = absorption(f, holes, ln, c, mach, spl)
-        return 1.05 * a ** 1.4 * lined_perimeter_ft / area_ft2 * (length / 12), a
+        return 1.05 * a ** 1.4 * length / ln["duct_gap"], a
 
     db, alpha = duct_db(target)
     db_loud, alpha_loud = duct_db(target, ln["duct_sound_level_db"])
     out = {k: v for k, v in ln.items() if k != "cell_sizes"}
     out.update(g)
     out.update({
-        "duct_width": width, "liner_length": length, "core_depth": ln["unit_cell"],
+        "liner_radius": liner_r, "liner_length": length, "core_depth": ln["unit_cell"],
+        "lined_area": math.pi * liner_r ** 2, "cell_count": int(math.pi * liner_r ** 2 / cell ** 2),
+        "window_area": window_area, "outlet_area": ln["outlet_width"] * ln["duct_gap"],
+        "depth": ln["duct_gap"] + ln["facesheet"] + ln["unit_cell"] + ln["backplate"],
         "endo_hole": d_endo, "exo_hole": d_exo, "exo_hole_max": d_max,
         "endo_resonance_hz": resonance(d_endo, g["endo_fraction"], ln, c),
         "exo_resonance_hz": resonance(d_exo, g["exo_fraction"], ln, c),
@@ -162,5 +173,6 @@ def size_for_cell(design_doc, cell):
 if __name__ == "__main__":
     import json
     import turbine
-    r = size({"performance": turbine.evaluate({}, detail=True)})
+    r = size({"performance": turbine.evaluate({}, detail=True),
+              "notebook": {"tip_clearance": params.HW["tip_clearance"], "wall": params.HW["wall"]}})
     print(json.dumps({k: v for k, v in r.items() if k != "spectrum"}, indent=1))

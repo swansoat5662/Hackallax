@@ -25,7 +25,7 @@ COEF = {
     "vent_coef": 0.045,         # bucket ventilation loss coefficient (Traupel form)
     "disc_cm": 0.0060,          # disc friction moment coefficient, both faces
     "bearing_drag_in_lbf": 0.020,  # running torque of two shielded R6 bearings
-    "exhaust_k": 3.0,           # exhaust loss in velocity heads: port, liner duct, turn, exit
+    "exhaust_k": 3.0,           # exhaust loss in velocity heads: window, turn, liner duct, outlet
 }
 
 # --- Fixed hardware and material ----------------------------------------------------
@@ -54,20 +54,26 @@ HW = {
     "hub_radius": 0.45,
     "tip_clearance": 0.10,      # rotor to chamber wall, radial
     "side_clearance": 0.08,     # rotor to chamber wall, each side
-    "wall": 0.30,               # printed housing wall
+    "wall": 0.16,               # printed ring around the chamber: stops a shed bucket, not a burst hub
+    "end_wall": 0.08,           # flat end walls of the body and the cover (2 mm)
 }
 
-# --- Exhaust liner in the stand (Schwarz P core behind a perforated facesheet) ------
+# --- Exhaust liner on the back of the housing (Schwarz P core behind a perforated
+# facesheet). The exhaust leaves through a window low in the back wall, runs up the gap
+# between that wall and the facesheet, and leaves at the top.
 LINER = {
     # Cubic Schwarz P cell; the core is one cell deep. liner.py picks the smallest of
     # these sizes whose corner-hole network can be tuned to the bucket passing frequency.
     "cell_sizes": [0.25, 0.28125, 0.3125, 0.34375, 0.375, 0.4375, 0.5],
-    "duct_width": 2.5,          # nominal; rounded to a whole number of cells
-    "liner_length": 3.0,        # nominal; rounded to a whole number of cells
     "tpms_wall": 0.032,         # two 0.4 mm extrusion widths
     "levelset": 0.0,            # equal air volume in the two channel networks
     "facesheet": 0.040,
-    "duct_gap": 0.35,           # between the two facesheets
+    "duct_gap": 0.25,           # between the back wall of the housing and the facesheet
+    "outlet_width": 3.5,        # opening at the top of the liner; its area (width x gap) is the
+                                # smallest in the exhaust path and sets the back pressure
+    "window_height": 0.56,      # height of the exhaust window at the bottom of the back wall
+    "backplate": 0.065,         # solid back of the liner (two walls thick, airtight)
+    "rim": 0.08,                # wall round the edge of the liner
     "duct_sound_level_db": 150.0,   # assumed sound level in the duct, for hole jetting loss
     "min_hole": 0.060,          # smallest hole FDM prints round (the thesis used 1/16 in)
     "hole_clearance": 0.005,    # hole edge to lattice wall

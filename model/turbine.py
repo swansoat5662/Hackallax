@@ -130,12 +130,13 @@ def evaluate(design, rig=None, coef=None, hw=None, detail=False):
         d_fe = math.sqrt(4 * mdot / (math.pi * rho_j * v))   # fully expanded jet diameter
         return v, t_j, d_fe
 
-    # Exhaust back pressure from the lined duct in the stand (sized off the first pass).
+    # Exhaust back pressure from the lined gap on the back of the housing: one velocity
+    # head at its smallest section (the outlet), times exhaust_k.
     v_j, t_j, d_fe = jet(p_amb)
     g = bucket_geometry(d, hw, d_fe / IN)
     ln = params.LINER
     t_case = (ln["exhaust_temp_F"] - 32) / 1.8 + 273.15       # mixed exhaust temperature, K
-    duct_area = ln["duct_gap"] * ln["duct_width"] * IN * IN
+    duct_area = ln["duct_gap"] * ln["outlet_width"] * IN * IN
     rho_c = p_amb / (R_AIR * t_case)
     v_duct = mdot / (rho_c * duct_area)
     dp_exh = cf["exhaust_k"] * 0.5 * rho_c * v_duct ** 2

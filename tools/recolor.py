@@ -24,16 +24,14 @@ PALETTE = {
 }
 # colour group -> palette colour, and the bodies that belong to it
 GROUPS = {
-    "Housing Body": ("off_white", ["Housing Body"]),
-    "Cover": ("light_gray", ["Housing Cover"]),
+    "Housing Body": ("light_gray", ["Housing Body"]),
+    "Cover": ("off_white", ["Housing Cover"]),
     "Rotor": ("field_blue_500", ["Rotor"]),
-    "Liner Stand": ("med_light_gray", ["Liner Stand", "Stand Solid", "Liner Core"]),
+    "Exhaust Liner": ("med_light_gray", ["Exhaust Liner", "Liner Solid", "Liner Core"]),
     "Nozzle": ("field_blue_900", ["Nozzle"]),
-    # the shaft parts share the stand's grey: they never touch the stand
-    "Shaft and Bearings": ("med_light_gray", ["Bearing A", "Bearing B", "Bearings", "Shaft Screw", "Shaft Washer",
+    "Shaft and Bearings": ("medium_gray", ["Bearing A", "Bearing B", "Bearings", "Shaft Screw", "Shaft Washer",
                                            "Coupling Nut", "Bearing Races", "Bearing Balls", "Bearing Shields"]),
-    "Fasteners": ("white", ["Fasteners", "Lower Bolts", "Upper Bolts", "Bolt Set", "Upper Bolt Set", "Bolt",
-                            "Bolt Washers", "Bolt Nut"]),
+    "Fasteners": ("white", ["Fasteners", "Bolt Set", "Bolt", "Bolt Washers", "Bolt Nut"]),
 }
 
 
