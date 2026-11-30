@@ -131,3 +131,40 @@ sharing any of it; sharing is optional.
 - **Happened:** It killed nTop, relaunched it on the saved notebook, opened the Python Console and had the SSH console answering in 22 s, first try.
 - **Impact:** positive
 - **Confidence:** high
+
+## 2026-11-30 · Surprising · Tolerance input of Mesh from Implicit by AT
+- **Version:** 6.4.3
+- **Where:** `set_block_input` on `mesh_by_adaptive_tets<implicit,real_field,bool,bool>[6.2.0]`, input `Tolerance ` (the name ends in a space)
+- **Expected:** `set_block_input(mesh, "Tolerance ", 0.3, "mm")` sets a 0.3 mm tolerance, as it does for a length input.
+- **Happened:** `RuntimeError: Parameter "Tolerance " of block "Mesh_0" has type "real_field", which carries no unit, so its value cannot be given in mm.` A bare number would have been read in whatever unit the session happens to be in.
+- **Repro:** add the block, call `set_block_input(block, "Tolerance ", 0.3, "mm")`.
+- **Workaround:** `add_real_variable("Tol", 0.3, "mm", section)` and `connect_block_property("Tol", "scalar field", block, "Tolerance ")`.
+- **Impact:** slowed
+- **Confidence:** high
+
+## 2026-11-30 · Surprising · triangle count against tolerance with Sharpen on
+- **Version:** 6.4.3
+- **Where:** `mesh_by_adaptive_tets<implicit,real_field,bool,bool>[6.2.0]`, Sharpen true, Remesh false
+- **Expected:** A coarser tolerance gives fewer triangles and a faster, lighter build.
+- **Happened:** The count hardly falls and can rise. Rotor (142 mm across): 727 k triangles at 0.3 mm, 519 k at 0.5, 386 k at 0.8, 433 k at 1.5. Liner shell (156 mm disc with 657 holes): 4.06 M at 0.2 mm, 3.27 M at 0.3, 3.06 M at 0.4, 5.84 M at 0.8, 7.67 M at 1.5, and the 1.5 mm build took four times as long as the 0.4 mm one. A 7/16 in nut: 394 k triangles at 0.05 mm, 140 k at 0.15, 76 k at 0.3. Every build finished `e_OK` and the meshes are closed.
+- **Repro:** mesh one body at several tolerances with Sharpen on and read the exported triangle counts.
+- **Workaround:** pick the tolerance for the feature size and accept the count; probe two or three values first on anything large.
+- **Impact:** slowed
+- **Confidence:** medium (counts are from exported STL sizes; the cause is not known)
+
+## 2026-11-30 · Bug · memory on a lattice body in Mesh from Implicit by AT
+- **Version:** 6.4.3
+- **Where:** `mesh_by_adaptive_tets<implicit,real_field,bool,bool>[6.2.0]` on a 156 mm disc holding a one-cell Schwarz P core (7.1 mm cells, 0.9 mm walls) under a facesheet with 657 holes, tolerance 0.5 mm, Sharpen true
+- **Expected:** A mesh, or an error on the block.
+- **Happened:** nTop's memory climbed past 46 GB over 20 minutes with the block still building and no way to stop it from the console. With Remesh true at 0.2 mm the same body reached 24 GB and was also still building when stopped. Meshed as two bodies (the shell with the holes, and the lattice core), the same geometry built in 26 s and 58 s at about 5 GB.
+- **Repro:** build the liner of `ntop/Hackallax_Air_Motor.ntop` and wire `Exhaust Liner` into the block at 0.5 mm with Sharpen on.
+- **Workaround:** split the body into simpler pieces and mesh each; watch the process memory from outside and kill nTop past a limit (`video/export_meshes.py`, `video/make_video.sh`).
+- **Impact:** blocked until split
+- **Confidence:** high for the behaviour, low for the cause
+
+## 2026-11-30 · Worked · Export Mesh from the console
+- **Version:** 6.4.3
+- **Where:** `export_mesh<file_path,mesh,unit_length_enum>`
+- **Happened:** As the skills describe: the path comes in through a connected `core.var<text>` and the unit through a one-variable recipe (`{"type": "unit_length_enum", "value": {"id": "mm"}}`). Fifteen meshes, 15.7 M triangles and 786 MB of binary STL exported in three minutes; deleting the export and mesh variables after each file kept memory flat.
+- **Impact:** positive
+- **Confidence:** high

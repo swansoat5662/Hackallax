@@ -1,0 +1,33 @@
+[package]
+title = "Hackallax Video Render"
+description = "Headless Omniverse Kit app that renders the air motor video with the RTX renderer."
+version = "1.0.0"
+
+[dependencies]
+"omni.usd" = {}
+"omni.hydra.rtx" = {}
+"omni.kit.viewport.window" = {}
+"omni.kit.viewport.utility" = {}
+"omni.timeline" = {}
+"omni.kit.renderer.capture" = {}
+
+[settings]
+app.window.title = "Hackallax video render"
+app.window.width = 1920
+app.window.height = 1080
+app.docks.disabled = true
+app.content.emptyStageOnStart = true
+app.viewport.defaults.fillViewport = false
+app.viewport.defaults.noTitleBar = true
+app.viewport.defaults.guide.grid.visible = false
+persistent.app.viewport.displayOptions = 0
+persistent.app.viewport.noPadding = true
+renderer.enabled = "rtx"
+renderer.active = "rtx"
+# one GPU, no asynchronous rendering: every captured frame shows the time it was asked for
+renderer.multiGpu.enabled = false
+app.asyncRendering = false
+app.hydraEngine.waitIdle = true
+# quiet start
+app.extensions.fastImporter.enabled = true
+exts."omni.kit.viewport.ready".activity_progress.enabled = false
