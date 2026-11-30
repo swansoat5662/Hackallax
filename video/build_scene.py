@@ -166,6 +166,39 @@ def make_printed(stems, thickness):
     return make
 
 
+# The cutaway's plane: one liner cell off the shaft axis, on the side away from the nozzle. It
+# passes through a row of facesheet holes and cell centres, and between the housing's ribs (on
+# the axis it would run along a rib and draw the thin walls as thick ones). The hair's breadth
+# more keeps it off the mesh points nTop puts exactly on round coordinates.
+CUT_X = -V["Unit Cell Size"] * 2.54 - 3e-4
+
+
+def make_section(stems, band=1_100_000):
+    """A part cut open on the plane X = CUT_X for the cutaway: the part behind the plane and
+    the cross-section on the plane, filled. A big piece is stored in bands along Z so no
+    single mesh is too large for one file."""
+    def make():
+        out, los, his = {}, [], []
+        for tag, stem in zip("AB", stems):
+            (half, _), (cap,) = g.layers(load(stem), 0, [CUT_X])
+            los.append(half.bounds[0]), his.append(half.bounds[1])
+            count = int(math.ceil(len(half) / band))
+            if count > 1:
+                z = half.v[half.fv].mean(1)[:, 2]
+                cuts = np.quantile(z, np.arange(1, count) / count)
+                pieces, _ = g.layers(half, 2, cuts, caps=False, min_span=1e9)      # whole triangles: nothing is cut
+            else:
+                pieces = [half]
+            for i, p in enumerate(pieces):
+                if len(p):
+                    out["Half/%s_%d" % (tag, i)] = p
+            if len(cap):
+                out["Cap/%s" % tag] = cap
+        return out, {"lo": np.min(los, axis=0).tolist(), "hi": np.max(his, axis=0).tolist(),
+                     "cap_triangles": int(sum(len(m) for k, m in out.items() if k.startswith("Cap/")))}
+    return make
+
+
 def make_single(stem, recentre=None):
     def make():
         m = load(stem)
@@ -330,8 +363,11 @@ def main():
         info[name] = geo_file(name, [name], make_single(name, recentre=BOLT_AXIS))
     info["bolt_washers"] = geo_file("bolt_washers", ["bolt_washers"], make_washers)
     info["nozzle_waste"] = geo_file("nozzle_waste", ["nozzle_waste"], make_waste)
+    for name in CUT_OPEN:
+        info[name + "_section"] = geo_file(name + "_section", PRINTED[name][0], make_section(PRINTED[name][0]))
 
     total = tl.END
+    q0, qc, q1 = tl.QUIET[0], tl.QUIET_CUT, tl.QUIET[1]          # the liner shot: cutaway, then the liner alone
     path = os.path.join(SCENE, NAME + ".usda")
     if os.path.exists(path):
         os.remove(path)
@@ -421,6 +457,19 @@ def main():
         sec = (f - tl.ASSEMBLY[0]) / tl.FPS
         rear_on.Set(float(0.85 * LIGHT["key"] * ease((sec - 13.2) / 1.4) * (1 - ease((sec - 17.5) / 1.6))), float(f))
 
+    # the liner shot looks at cut faces the key does not reach: one light for each of its two views
+    for name, source, level, (first, last) in (("SectionKey", (0.70, -0.55, 0.50), LIGHT["section"], (q0, qc)),
+                                               ("SideKey", (0.85, 0.25, 0.45), LIGHT["side"], (qc, q1))):
+        light = UsdLux.DistantLight.Define(stage, "/World/Env/" + name)
+        light.CreateAngleAttr(11.0)
+        back = np.array(source) / np.linalg.norm(source)
+        side = np.cross([0, 0, 1.0], back)
+        side /= np.linalg.norm(side)
+        UsdGeom.Xformable(light).AddTransformOp().Set(Gf.Matrix4d(*side, 0, *np.cross(back, side), 0, *back, 0, 0, 0, 0, 1))
+        on = light.CreateIntensityAttr()
+        for f, value in ((0, 0.0), (first - 1, 0.0), (first, level), (last - 1, level), (last, 0.0), (total - 1, 0.0)):
+            on.Set(float(value), float(f))
+
     # ---- frame-by-frame state ---------------------------------------------------------------
     a0 = tl.ASSEMBLY[0]
 
@@ -444,6 +493,27 @@ def main():
     def spin_angle(frame):
         """Degrees the shaft has turned by a frame of the run shot (drawn far slower than real)."""
         return SPIN[min(len(SPIN) - 1, max(0, int(round((frame - tl.RUN[0]) * tl.RUN_BLUR_SUBFRAMES))))]
+
+    def turned(frame):
+        """Degrees the shaft has turned by any frame: steady at the drawn running speed in the
+        cutaway, following the predicted speed in the run, still everywhere else."""
+        if q0 <= frame < qc:
+            return 360.0 * tl.SPIN_MAX_REV_S * (frame - q0) / tl.FPS
+        return float(spin_angle(frame)) if frame >= tl.RUN[0] else 0.0
+
+    def spin_keys(track):
+        """Sub-frame steps wherever the shaft turns, so averaged sub-frames blur it."""
+        for i in range(steps):
+            track.set(tl.RUN[0] + i / tl.RUN_BLUR_SUBFRAMES, float(SPIN[i]))
+        for i in range((qc - 1 - q0) * tl.RUN_BLUR_SUBFRAMES + 1):
+            track.set(q0 + i / tl.RUN_BLUR_SUBFRAMES, turned(q0 + i / tl.RUN_BLUR_SUBFRAMES))
+
+    def shown(name, frame):
+        """What the liner shot leaves in view: the cut-open parts stand in for the whole ones,
+        the nozzle and the two bolts in front of the cut are taken away, and then the liner is alone."""
+        if not q0 <= frame < q1:
+            return True
+        return frame < qc and name in CUT_KEEPS
 
     # rotor angle through the run, integrated at sub-frame steps from the predicted speed
     trace = np.array(json.load(open(os.path.join(ROOT, "ntop", "build", "design.json")))["performance"]["trace"])
@@ -475,7 +545,7 @@ def main():
             if off is None:
                 mv.key(f, t_print, rx=90.0)
             else:
-                mv.key(f, HOME + off, ry=spin_angle(f) if name == "rotor" and f >= tl.RUN[0] else 0.0)
+                mv.key(f, HOME + off, ry=turned(f) if name == "rotor" else 0.0, visible=shown(name, f))
         # layers appear as the print reaches them; a cap closes the top layer while it is the top
         when = []
         for i in range(n):
@@ -493,9 +563,14 @@ def main():
         info[name]["bed"] = bed.tolist()
         info[name]["height"] = float(height)
     # the rotor spins at sub-frame steps so averaged sub-frames blur it
-    rotor = movers["rotor"]
-    for i in range(steps):
-        rotor.ry.set(tl.RUN[0] + i / tl.RUN_BLUR_SUBFRAMES, float(SPIN[i]))
+    spin_keys(movers["rotor"].ry)
+
+    # the housing and the liner again, cut open, for the liner shot
+    cutaway = UsdGeom.Xform.Define(stage, "/World/Cutaway")
+    cutaway.AddTranslateOp().Set(Gf.Vec3d(*HOME))
+    for name in CUT_OPEN:
+        prim = ref("/World/Cutaway/" + name, name + "_section", look=PRINTED[name][2])
+        visible_between(prim, [(q0, q1 if name == "exhaust_liner" else qc)], total)
 
     # the cover again, see-through, for the run: the same geometry without the print caps
     ghost = ref("/World/Motor/cover_ghost", "housing_cover", look="CoverGhost")
@@ -522,10 +597,9 @@ def main():
             if off is None:
                 mv.key(f, HOME + offset, visible=False)
             else:
-                mv.key(f, HOME + offset + off, ry=angle + (spin_angle(f) if spins and f >= tl.RUN[0] else 0.0))
+                mv.key(f, HOME + offset + off, ry=angle + (turned(f) if spins else 0.0), visible=shown(path or name, f))
         if spins:
-            for i in range(steps):
-                mv.ry.set(tl.RUN[0] + i / tl.RUN_BLUR_SUBFRAMES, float(SPIN[i]))
+            spin_keys(mv.ry)
         return mv
 
     simple("bearing_a", "bearing_a", "Steel", "bearing_a")
@@ -565,7 +639,7 @@ def main():
             continue
         off, _ = fly("nozzle", f) if f >= a0 else (None, 0.0)
         if off is not None:
-            nz.key(f, HOME + off)
+            nz.key(f, HOME + off, visible=shown("nozzle", f))
             continue
         which = "nose" if f < tl.CNC_BORE[0] else "bore" if f < tl.CNC_NOTCH[0] else "notch"
         t, angles = setup_pose(which)
@@ -686,9 +760,14 @@ def main():
     n_jet = 160
     phase, r0, th = rng.random(n_jet), rng.random(n_jet) ** 0.5, rng.random(n_jet) * 2 * math.pi
     jet_r, x_end = V["Exit Diameter"] * IN / 2, -1.2
-    jet.CreateWidthsAttr(Vt.FloatArray([0.16] * n_jet))
     jet.SetWidthsInterpolation(UsdGeom.Tokens.vertex)
-    pts = jet.CreatePointsAttr()
+    pts, jet_w = jet.CreatePointsAttr(), jet.CreateWidthsAttr()
+    reach = {}                                        # the box each cloud of beads stays inside, over the whole video
+
+    def within(prim, points, margin):
+        lo, hi = points.min(0) - margin, points.max(0) + margin
+        old = reach.get(prim.GetPath())
+        reach[prim.GetPath()] = (lo, hi) if old is None else (np.minimum(old[0], lo), np.maximum(old[1], hi))
     exhaust = UsdGeom.Points.Define(stage, "/World/Air/Exhaust")
     n_ex = 60
     ph2, ex_x, ex_d = rng.random(n_ex), rng.uniform(-1, 1, n_ex), rng.uniform(-1, 1, n_ex)
@@ -703,16 +782,83 @@ def main():
         s = (phase + 2.6 * (f - tl.RUN[0]) / tl.FPS) % 1.0
         spread = jet_r * (1.0 + 0.9 * s)
         p = np.stack([x_exit + (x_end - x_exit) * s, r0 * spread * np.cos(th), -RP + r0 * spread * np.sin(th)], 1) + HOME
-        if on <= 0:
-            p[:] = HOME + (x_exit + 0.5, 0, -RP)         # inside the nozzle until the air is on
+        # Until the air is on the beads have no size. (They used to wait at one point inside the
+        # nozzle, and the renderer went on drawing only what fell inside the box they had when
+        # they first appeared, which was that point: the jet was never seen.)
         pts.Set(Vt.Vec3fArray.FromNumpy(p.astype(np.float32)), f)
+        jet_w.Set(Vt.FloatArray([float(0.16 * on)] * n_jet), f)
+        within(jet, p, 0.2)
         s2 = (ph2 + 0.55 * (f - tl.RUN[0]) / tl.FPS) % 1.0
         q = np.stack([ex_x * half_out * (0.75 + 0.5 * s2), y_gap + ex_d * 0.25 - 1.5 * s2 ** 2, z_out - 0.6 + 5.5 * s2], 1) + HOME
         ex_pts.Set(Vt.Vec3fArray.FromNumpy(q.astype(np.float32)), f)
+        within(exhaust, q, 0.2)
         ex_w.Set(Vt.FloatArray.FromNumpy((0.21 * on * np.sin(math.pi * np.clip(s2 * 1.05, 0, 1)) ** 0.7).astype(np.float32)), f)
     for prim in (jet, exhaust):
         bind(prim, "Flow")
         visible_between(prim.GetPrim(), [(tl.RUN_START, total)], total)
+
+    # ---- the liner shot's air -----------------------------------------------------------------
+    # 1. The exhaust's way out, seen in the cutaway: from the wheel through the window low in the
+    #    back wall, up the gap between that wall and the liner, and out of the slot at the top.
+    rng2 = np.random.default_rng(11)                  # its own stream: the run's beads stay as they were
+    y_wall, y_sheet = -V["Back Face Offset"] * IN, -V["Duct Back Y"] * IN
+    y_mid = 0.5 * (y_wall + y_sheet)
+    z_window = -0.5 * (V["Exhaust Window Z"] + V["Chamber Radius"]) * IN
+    way = np.array([[-0.95, z_window - 0.15], [-1.35, z_window - 0.1], [y_wall, z_window + 0.05], [y_mid + 0.06, z_window + 0.45],
+                    [y_mid, z_window + 1.2], [y_mid, z_out - 0.2], [y_mid - 0.15, z_out + 1.6], [y_mid - 0.5, z_out + 3.6]])
+    run = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(way, axis=0), axis=1))])
+    n_way = 120
+    ph3, across, deep = rng2.random(n_way), rng2.uniform(-1, 1, n_way), rng2.random(n_way)
+    way_prim = UsdGeom.Points.Define(stage, "/World/Air/Way")
+    way_prim.SetWidthsInterpolation(UsdGeom.Tokens.vertex)
+    way_pts, way_w = way_prim.CreatePointsAttr(), way_prim.CreateWidthsAttr()
+    for i in range((qc - 1 - q0) * sub + 1):
+        f = q0 + i / sub
+        s3 = (ph3 + 0.42 * (f - q0) / tl.FPS) % 1.0
+        at = s3 * run[-1]
+        yy, zz = np.interp(at, run, way[:, 0]), np.interp(at, run, way[:, 1])
+        free = np.clip((at - run[5]) / (run[-1] - run[5]), 0, 1)                 # 0 inside, growing once it is out of the slot
+        early = np.clip(1 - at / run[2], 0, 1)                                   # 1 at the wheel, 0 from the window on
+        xx = CUT_X - 0.08 - deep * (0.62 + 1.4 * free)
+        yy = yy + across * (0.19 + 0.55 * free - 0.05 * early)
+        way_pts.Set(Vt.Vec3fArray.FromNumpy((np.stack([xx, yy, zz], 1) + HOME).astype(np.float32)), f)
+        within(way_prim, np.stack([xx, yy, zz], 1) + HOME, 0.2)
+        way_w.Set(Vt.FloatArray.FromNumpy((0.19 * np.sin(math.pi * np.clip(s3 * 1.02, 0, 1)) ** 0.5).astype(np.float32)), f)
+    bind(way_prim, "Flow")
+    visible_between(way_prim.GetPrim(), [(q0, qc)], total)
+
+    # 2. The liner alone: a bead in every facesheet hole behind the cut, moving in and out as the
+    #    air in a hole does when the tone passes. Drawn with the tone's own wavelength in the cold
+    #    exhaust, travelling up the liner as the sound does, and slowed about two thousand times.
+    doc = json.load(open(os.path.join(ROOT, "ntop", "build", "design.json")))
+    wavelength = doc["liner"]["sound_speed_ft_s"] * 30.48 / doc["liner"]["target_hz"]          # cm
+    cell, r_perf = V["Unit Cell Size"] * IN, V["Perforated Radius"] * IN
+    count = int(V["Liner Radius"] / V["Unit Cell Size"]) + 2
+    ix, iz = np.meshgrid(np.arange(-count, count + 1), np.arange(-count, count + 1))
+    centres = np.stack([ix.ravel() * cell, iz.ravel() * cell], 1)
+    corners = centres + cell / 2
+    centre_holes = centres[(np.hypot(centres[:, 0], centres[:, 1]) <= r_perf) & (centres[:, 0] < CUT_X + 0.01)]
+    corner_holes = corners[(np.hypot(corners[:, 0], corners[:, 1]) <= r_perf) & (corners[:, 0] < CUT_X)]
+    holes = np.concatenate([centre_holes, corner_holes])
+    wide = np.concatenate([np.full(len(centre_holes), 0.78 * V["Endo Hole Diameter"] * IN), np.full(len(corner_holes), 0.78 * V["Exo Hole Diameter"] * IN)])
+    y_plug = y_sheet - 0.5 * V["Facesheet Thickness"] * IN
+    plugs = UsdGeom.Points.Define(stage, "/World/Air/Plugs")
+    plugs.SetWidthsInterpolation(UsdGeom.Tokens.vertex)
+    plugs.CreateWidthsAttr(Vt.FloatArray.FromNumpy(wide.astype(np.float32)))
+    plug_pts = plugs.CreatePointsAttr()
+    for f in range(qc, q1):
+        swing = 0.085 * np.sin(2 * math.pi * (tl.WAVE_HZ * (f - qc) / tl.FPS - holes[:, 1] / wavelength))
+        p = np.stack([holes[:, 0], y_plug + swing, holes[:, 1]], 1) + HOME
+        plug_pts.Set(Vt.Vec3fArray.FromNumpy(p.astype(np.float32)), float(f))
+        within(plugs, p, 0.2)
+    bind(plugs, "Flow")
+    visible_between(plugs.GetPrim(), [(qc, q1)], total)
+    for prim in (jet, exhaust, way_prim, plugs):          # say where each cloud can be, so nothing is culled as it moves
+        lo, hi = reach[prim.GetPath()]
+        prim.CreateExtentAttr(Vt.Vec3fArray([Gf.Vec3f(*map(float, lo)), Gf.Vec3f(*map(float, hi))]))
+    info["quiet"] = {"cut_x": CUT_X, "y_wall": y_wall, "y_sheet": y_sheet, "y_core": -V["Core Front Y"] * IN, "y_core_back": -V["Core Back Y"] * IN,
+                     "y_back": -V["Liner Back Y"] * IN, "z_window": z_window, "z_out": z_out, "cell": cell, "wavelength": wavelength,
+                     "home": HOME.tolist(), "plugs": int(len(holes)), "centre_holes": int(len(centre_holes)), "corner_holes": int(len(corner_holes))}
 
     # ---- camera ------------------------------------------------------------------------------
     cam = UsdGeom.Camera.Define(stage, "/World/Cameras/Main")
@@ -733,6 +879,8 @@ def main():
 
     stage.GetRootLayer().Save()
 
+    info["quiet"]["first"] = q0                                 # where the camera is in the liner shot: overlay.py pins labels to parts
+    info["quiet"]["views"] = views[q0:q1]
     info["frames"] = total
     info["scene"] = os.path.relpath(path, ROOT).replace("\\", "/")
     json.dump(info, open(os.path.join(SCENE, "scene_info.json" if NAME == "hackallax_air_motor_video" else NAME + ".json"), "w"), indent=1)
@@ -787,6 +935,20 @@ def camera(f, info):
         el = keyed([(0, 19), (13.0, 17), (15.0, 20), (17.3, 20), (20.0, 14)], s)
         dist = keyed([(0, 80), (13.0, 76), (15.0, 78), (17.3, 78), (20.0, 62)], s)
         return orbit(centre, az, el, dist), centre
+    if f < tl.QUIET_CUT:                                  # the motor cut open, from behind and to one side: the exhaust's way out
+        u = ease((f - tl.QUIET[0]) / (tl.QUIET_CUT - 1 - tl.QUIET[0]))
+        az, el, dist = lerp(*QUIET_VIEW["cut_az"], u), lerp(*QUIET_VIEW["cut_el"], u), lerp(*QUIET_VIEW["cut_dist"], u)
+        a = math.radians(az)
+        target = HOME + np.array([CUT_X, -1.2, lerp(*QUIET_VIEW["cut_z"], u)]) + QUIET_VIEW["cut_right"] * np.array([-math.cos(a), math.sin(a), 0.0])
+        return orbit(target, az, el, dist), target
+    if f < tl.QUIET[1]:                                   # the liner alone: in on the cut edge, where the holes meet the cells
+        s = (f - tl.QUIET_CUT) / (tl.QUIET[1] - 1 - tl.QUIET_CUT)
+        u = 0.94 * ease(s / 0.66) + 0.06 * s              # most of the way in two thirds of the shot, then a slow drift
+        az, el, dist = lerp(*QUIET_VIEW["liner_az"], u), lerp(*QUIET_VIEW["liner_el"], u), lerp(*QUIET_VIEW["liner_dist"], u)
+        a = math.radians(az)
+        right = lerp(*QUIET_VIEW["liner_right"], u)
+        target = HOME + np.array([CUT_X, -V["Core Front Y"] * IN, lerp(*QUIET_VIEW["liner_z"], u)]) + right * np.array([-math.cos(a), math.sin(a), 0.0])
+        return orbit(target, az, el, dist), target
     u = ease((f - tl.RUN[0]) / (tl.RUN[1] - tl.RUN[0]))
     az, el, dist = lerp(26, 20, u), lerp(14, 12, u), lerp(72, 67, u)
     a = math.radians(az)
@@ -796,8 +958,19 @@ def camera(f, info):
 
 # Intensities measured against the linear tone map: with these a floor or a face turned to the key
 # shows about its own colour, and a shadow keeps about a third of the light.
-LIGHT = {"dome": 205.0, "key": 640.0, "from": (0.35, 0.75, 0.60)}
+LIGHT = {"dome": 205.0, "key": 640.0, "from": (0.35, 0.75, 0.60), "section": 610.0, "side": 330.0}
 BOLT_AXIS = np.array([-BOLT[0], 0.0, -BOLT[2]])       # nTop's first bolt: the others are copies of it
+
+# ---- the liner shot --------------------------------------------------------------------------
+CUT_OPEN = ("housing_body", "housing_cover", "exhaust_liner")       # drawn cut open; the wheel and the shaft's parts stay whole
+CUT_KEEPS = {"rotor", "bearing_a", "bearing_b", "shaft_screw", "shaft_washer", "shaft_lock_washer", "coupling_nut",
+             "bolt_0", "bolt_2", "washer_front_0", "washer_front_2", "washer_back_0", "washer_back_2", "nut_0", "nut_2"}   # behind the cut
+# camera, (start, end) of each move: azimuth and elevation in degrees, distance, height of the
+# point looked at, and how far that point is pushed to the right so the subject sits left of the read-out
+QUIET_VIEW = {
+    "cut_az": (116.0, 128.0), "cut_el": (12.0, 15.0), "cut_dist": (66.0, 60.0), "cut_z": (1.2, 1.4), "cut_right": 5.0,
+    "liner_az": (50.0, 67.0), "liner_el": (12.0, 12.0), "liner_dist": (60.0, 13.5), "liner_z": (0.0, 1.43), "liner_right": (6.5, 1.2),
+}
 
 if __name__ == "__main__":
     main()

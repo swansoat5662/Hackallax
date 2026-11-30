@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Rebuild the video from the nTop notebook: meshes -> USD scene -> frames -> MP4.
 #
-#   bash video/make_video.sh                  everything (about an hour and a half)
+#   bash video/make_video.sh                  everything (about two hours)
 #   bash video/make_video.sh meshes           mesh every part in nTop and export it (about 5 min)
-#   bash video/make_video.sh scene            build the USD scene from the meshes (about 2 min)
-#   bash video/make_video.sh frames           render every frame in Omniverse Kit (about 80 min)
+#   bash video/make_video.sh scene            build the USD scene from the meshes (about 3 min)
+#   bash video/make_video.sh frames           render every frame in Omniverse Kit (about 95 min)
 #   bash video/make_video.sh video            captions, read-out and encoding (about 5 min)
 #
 # The meshes stage needs nTop running with its Python Console open, like run_all.sh. It
@@ -34,15 +34,14 @@ for stage in $STAGES; do
       "$USD" -B video/build_scene.py
       ;;
     frames)
-      run_first="$(edit 't.RUN[0]')"; last="$(edit 't.END - 1')"; sub="$(edit 't.RUN_BLUR_SUBFRAMES')"
+      last="$(edit 't.END - 1')"; blur="$(edit 't.BLUR_SETTING')"
       [ "${RESUME:-0}" = 1 ] || rm -rf video/frames        # RESUME=1 keeps the frames already there and renders the rest
-      # everything before the run: one image a frame
+      # wherever nothing spins: one image a frame
       bash video/kit.sh video/render_frames.py "--/hackallax/stage=$SCENE" "--/hackallax/out=$HERE/video/frames" \
-        --/hackallax/first=0 "--/hackallax/last=$((run_first - 1))" --/hackallax/spp=40 --/hackallax/skip=1
-      # the run: several sub-frames a frame, averaged into motion blur by overlay.py
+        --/hackallax/first=0 "--/hackallax/last=$last" --/hackallax/spp=40 "--/hackallax/blur=$blur" --/hackallax/only=single --/hackallax/skip=1
+      # the cutaway and the run: several sub-frames a frame, averaged into motion blur by overlay.py
       bash video/kit.sh video/render_frames.py "--/hackallax/stage=$SCENE" "--/hackallax/out=$HERE/video/frames" \
-        "--/hackallax/first=$run_first" "--/hackallax/last=$last" --/hackallax/spp=20 --/hackallax/settle=2 \
-        "--/hackallax/blur=$run_first-$last-$sub" --/hackallax/skip=1
+        --/hackallax/first=0 "--/hackallax/last=$last" --/hackallax/spp=20 --/hackallax/settle=2 "--/hackallax/blur=$blur" --/hackallax/only=blur --/hackallax/skip=1
       ;;
     video)
       "$USD" -B video/overlay.py

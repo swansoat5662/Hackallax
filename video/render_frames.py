@@ -15,6 +15,8 @@ Settings (all under /hackallax):
     blur        first-last-subframes (several joined with +): frames in such a range are rendered
                 as that many sub-frames spread over the frame's duration, which overlay.py
                 averages into motion blur
+    only        "single" renders just the frames outside the blur ranges, "blur" just the ones
+                inside (default "all"): the two kinds want different samples and settling
     skip        1 to leave frames that already exist on disk (resume)
 Progress is appended to <out>/render.log.
 """
@@ -111,7 +113,13 @@ async def main():
             spent[2] += time.time() - tc
 
         count = 0
+        only = str(opt("only", "all"))
         wanted = [int(x) for x in str(opt("frames", "")).split(",") if x.strip()] or range(first, last + 1, step)
+        wanted = [f for f in wanted if only == "all" or (only == "blur") == any(a <= f <= b for a, b, n in blur)]
+        if wanted:                                                   # the first time set after loading does not reach
+            timeline.set_current_time(wanted[0] / fps)               # every prim in three updates (point clouds lag)
+            for _ in range(12):
+                await app.next_update_async()
         for i, frame in enumerate(wanted):
             sub = next((int(n) for a, b, n in blur if a <= frame <= b), 1)
             t1 = time.time()

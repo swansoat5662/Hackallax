@@ -46,7 +46,7 @@ the supply pressure, the air line and the brake are stated assumptions in
 | `docs/assembly_instructions.html` (and `.pdf`) | Six steps with a picture each, print settings and running notes. |
 | `docs/nozzle_drawing.pdf` (and `.svg`, `.png`) | Toleranced drawing of the machined nozzle. |
 | `docs/report.html` (and `.pdf`) | Three page design report. |
-| `video/hackallax_air_motor.mp4` | 57 second video: the parts being printed and machined, the six assembly steps, and the motor running with its predicted performance on screen. |
+| `video/hackallax_air_motor.mp4` | 66 second video: the parts being printed and machined, the six assembly steps, the exhaust liner cut open with its predicted acoustics, and the motor running with its predicted performance on screen. |
 
 ## How it is put together
 
@@ -100,7 +100,7 @@ bash run_all.sh            # study, notebook, pictures, audit, docs (about 50 mi
 bash run_all.sh docs       # one stage
 ```
 
-The video has its own script, `bash video/make_video.sh` (about an hour and a half; it
+The video has its own script, `bash video/make_video.sh` (about two hours; it
 needs Omniverse Kit, see `video/README.md`).
 
 The `notebook`, `pictures` and `audit` stages need nTop running with a notebook open and

@@ -12,8 +12,13 @@ INTRO = (0, 90)
 PRINT = (90, 420)
 CNC = (420, 690)
 ASSEMBLY = (690, 1290)
-RUN = (1290, 1710)
-END = RUN[1]                      # 57 s
+QUIET = (1290, 1560)              # the exhaust liner: the motor cut open, then the liner on its own
+RUN = (1560, 1980)
+END = RUN[1]                      # 66 s
+
+# ---- the exhaust liner ------------------------------------------------------------------------
+QUIET_CUT = QUIET[0] + 120        # camera cut inside the shot: from the cutaway to the liner alone
+WAVE_HZ = 2.2                     # how fast the air in the liner's holes is drawn moving (the tone is 4.3 kHz)
 
 # ---- printing: fraction of every part's height printed at a frame --------------------------
 PRINT_KEYS = [(PRINT[0] + 6, 0.0), (200, 0.35), (310, 0.62), (PRINT[1] - 18, 1.0)]
@@ -57,6 +62,11 @@ RUN_SHOW = 12.0                   # seconds of video for the 30 s test
 RUN_START = RUN[0] + 15           # air on, half a second into the shot
 RUN_BLUR_SUBFRAMES = 4            # sub-frames per frame, averaged into motion blur
 SPIN_MAX_REV_S = 5.0              # how fast the rotor is drawn at the running speed (the real 252 rev/s would only alias)
+# Frames rendered as sub-frames (first, last): wherever the rotor turns. The frame before a
+# camera cut is left out: its sub-frames would fall between the two cameras.
+BLUR = [(QUIET[0], QUIET_CUT - 2), (RUN[0], END - 1)]
+BLUR_SETTING = "+".join("%d-%d-%d" % (a, b, RUN_BLUR_SUBFRAMES) for a, b in BLUR)      # as render_frames.py takes it
+FOCAL, APERTURE = 60.0, 36.0      # the camera's lens, mm (overlay.py places labels on parts with it)
 
 
 def test_time(frame):

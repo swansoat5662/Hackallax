@@ -25,7 +25,10 @@ import timeline as tl     # noqa: E402
 FRAMES = os.environ.get("HACKALLAX_FRAMES", os.path.join(HERE, "frames"))       # where render_frames.py wrote
 OUT = os.path.join(HERE, "hackallax_air_motor.mp4")
 W, H = tl.WIDTH, tl.HEIGHT
-P = json.load(open(os.path.join(ROOT, "ntop", "build", "design.json")))["performance"]
+DOC = json.load(open(os.path.join(ROOT, "ntop", "build", "design.json")))
+P, LN = DOC["performance"], DOC["liner"]           # the sizing model's run, and its liner estimates
+HOLES = json.load(open(os.path.join(ROOT, "ntop", "build", "liner_check.json")))
+QUIET = json.load(open(os.path.join(HERE, "scene", "scene_info.json")))["quiet"]      # the liner shot's cameras and key dimensions
 TRACE = np.array(P["trace"])                       # time s, speed rpm, brake power hp
 T, RPM, HP = TRACE[:, 0], TRACE[:, 1], TRACE[:, 2]
 ENERGY = np.concatenate([[0.0], np.cumsum(0.5 * (HP[1:] + HP[:-1]) * np.diff(T))]) * 550.0      # ft lbf
@@ -126,7 +129,7 @@ def readout(layer, frame):
     done = t >= tl.TEST_SECONDS - 1e-6
     x0, x1, y = 1180, 1824, 84
     layer.rect([x0, y + 4, x0 + 14, y + 18], BLUE, a)
-    layer.text((x0 + 28, y), "04 — RUNNING ON THE AIR JET", "mono", 24, LIGHT, a, spacing=2)
+    layer.text((x0 + 28, y), "05 — RUNNING ON THE AIR JET", "mono", 24, LIGHT, a, spacing=2)
     layer.text((x0, y + 40), "30 second test", "bold", 52, WHITE, a)
     # the label that says what these numbers are
     layer.rect([x0, y + 122, x0 + 150, y + 158], BLUE, a)
@@ -177,6 +180,123 @@ def readout(layer, frame):
     layer.text((x0, gy1 + 48), "The rotor is drawn slowed down: at speed it turns %.0f times a second." % (RPM.max() / 60.0), "text", 22, MIDLIGHT, a)
 
 
+def on_screen(frame, point):
+    """Where a point of the motor (cm from the wheel's centre, nTop's axes) is in the picture in
+    the liner shot, from the camera build_scene.py stored for that frame."""
+    views = QUIET["views"]
+    k = min(len(views) - 1, max(0, int(frame) - QUIET["first"]))
+    eye, target = np.array(views[k]["eye"]), np.array(views[k]["target"])
+    fwd = (target - eye) / np.linalg.norm(target - eye)
+    right = np.cross(fwd, [0.0, 0.0, 1.0])
+    right /= np.linalg.norm(right)
+    up = np.cross(right, fwd)
+    d = np.asarray(point, float) + QUIET["home"] - eye
+    scale = tl.FOCAL / tl.APERTURE * W / float(d @ fwd)
+    return W / 2 + scale * float(d @ right), H / 2 - scale * float(d @ up)
+
+
+def callout(layer, a, at, part, title, sub=""):
+    """A label at a fixed place with a line to the part it names."""
+    if a <= 0.003:
+        return
+    wide = layer.text(at, title, "bold", 28, WHITE, a)
+    if sub:
+        layer.text((at[0], at[1] + 38), sub, "text", 22, LIGHT, a)
+    layer.line([(at[0] + wide + 14, at[1] + 20), part], LIGHT, 2, a)
+    layer.dot(part, 5, WHITE, a, ring=GROUND)
+
+
+def liner(layer, frame):
+    """The exhaust liner: what it is tuned to and what the sizing model expects of it."""
+    q0, qc, q1 = tl.QUIET[0], tl.QUIET_CUT, tl.QUIET[1]
+    a = ramp(frame, q0 + 3, q1, fade=10)
+    if a <= 0:
+        return
+    sec = (frame - q0) / tl.FPS
+    x0, x1, y = 1180, 1824, 84
+    under = a * ramp(frame, qc, q1)                       # in the close view the liner runs on under the read-out:
+    layer.rect([x0 - 48, 0, W, H], GROUND, under)         # the read-out gets the ground colour behind it,
+    for i in range(12):                                   # with a soft edge so the floor shows no seam
+        layer.rect([x0 - 84 + 3 * i, 0, x0 - 82 + 3 * i, H], GROUND, under * (i + 1) / 13.0)
+    layer.rect([x0, y + 4, x0 + 14, y + 18], BLUE, a)
+    layer.text((x0 + 28, y), "04 — QUIETED", "mono", 24, LIGHT, a, spacing=2)
+    layer.text((x0, y + 40), "The exhaust liner", "bold", 52, WHITE, a)
+    layer.rect([x0, y + 122, x0 + 150, y + 158], BLUE, a)
+    layer.text((x0 + 75, y + 140), "PREDICTED", "mono", 22, WHITE, a, anchor="mm", spacing=1)
+    layer.text((x0 + 168, y + 140), "by the sizing model. Not yet measured.", "text", 24, LIGHT, a, anchor="lm")
+    # what the picture is showing, for each of the two views
+    for lines, start, end in ((("The exhaust leaves low in the back wall, runs up a", "1/4 in gap along the liner and out at the top."), q0 + 3, qc),
+                              (("Every facesheet hole opens into a cell of the Schwarz P", "core. The air in the hole bounces on the air in the cell."), qc, q1)):
+        b = a * ramp(frame, start, end)
+        for i, line in enumerate(lines):
+            layer.text((x0, y + 184 + 34 * i), line, "text", 25, LIGHT, b)
+    # four numbers
+    tone, tuned = LN["target_hz"], LN["exo_resonance_hz"]
+    turns = P["speed_rpm"] / 60.0
+    tiles = [
+        ("BUCKET TONE", fmt(round(tone, -1)), "Hz", "%d buckets, %.0f turns a second" % (DOC["design"]["bucket_count"], turns)),
+        ("LINER TUNED TO", fmt(round(tuned, -1)), "Hz", "by cell size and hole size"),
+        # the report's reading of the estimate below: of the order of 10 dB, because the estimate is outside its tested range
+        ("EXPECTED OFF THE TONE", "~10", "dB", "the duct estimate reads %.0f dB" % LN["attenuation_db_at_target_loud"]),
+        ("BACK PRESSURE", "%.2f" % P["back_pressure_psi"], "psi", "under 1% of the power"),
+    ]
+    ty = y + 276
+    for i, (label, value, unit, sub) in enumerate(tiles):
+        b = a * ramp(frame, q0 + 9 + 9 * i, q1)
+        tx, yy = x0 + (i % 2) * 336, ty + (i // 2) * 176
+        layer.text((tx, yy), label, "mono", 20, MIDLIGHT, b, spacing=2)
+        wv = layer.text((tx, yy + 28), value, "bold", 72, WHITE, b)
+        layer.text((tx + wv + 12, yy + 92), unit, "text", 30, LIGHT, b, anchor="ls")
+        layer.text((tx, yy + 118), sub, "text", 22, MIDLIGHT, b)
+    # the estimate against frequency: one series, named by the title; the tone marked on it
+    b = a * ramp(frame, q0 + 48, q1)
+    gy0, gy1 = ty + 388, ty + 388 + 128
+    spec = np.array(LN["spectrum"])                                      # Hz, absorption and dB small-signal, absorption and dB at the duct's sound level
+    khz, db = spec[:, 0] / 1000.0, spec[:, 4]
+    lo, hi, top = 1.0, 10.0, 1.18 * db.max()
+
+    def pt(k, v):
+        return (x0 + (x1 - x0) * (k - lo) / (hi - lo), gy1 - (gy1 - gy0) * v / top)
+
+    layer.text((x0, gy0 - 34), "ESTIMATED ATTENUATION IN THE LINED GAP, DB", "mono", 20, MIDLIGHT, b, spacing=2)
+    layer.rect([x0, gy1, x1, gy1 + 1], MEDIUM, b)
+    drawn = lo + (hi - lo) * min(1.0, max(0.0, (frame - (q0 + 52)) / 34.0))      # the curve draws itself from the left
+    keep = (khz >= lo) & (khz <= drawn)
+    curve = [pt(k, v) for k, v in zip(khz[keep], db[keep])]
+    if drawn < hi and len(curve):
+        curve.append(pt(drawn, float(np.interp(drawn, khz, db))))
+    layer.line(curve, BLUE, 4, b)
+    at_tone = float(np.interp(tone / 1000.0, khz, db))
+    c = b * ramp(frame, q0 + 52 + 34.0 * (tone / 1000.0 - lo) / (hi - lo), q1)
+    layer.line([pt(tone / 1000.0, 0), pt(tone / 1000.0, at_tone)], LIGHT, 2, c)
+    layer.dot(pt(tone / 1000.0, at_tone), 7, BLUE, c, ring=GROUND)
+    layer.text((x1, gy0 + 20), "%.0f dB at the bucket tone" % at_tone, "bold", 24, WHITE, c, anchor="rs")
+    for k in (1, 2, 4, 6, 8, 10):
+        layer.text((pt(k, 0)[0], gy1 + 10), "%d kHz" % k if k == hi else "%d" % k, "mono", 20, MIDLIGHT, b, anchor="ra" if k == hi else "la" if k == lo else "ma")
+    layer.text((x0, gy1 + 44), "Sabine's lined-duct estimate at %.0f dB in the gap. It is far outside" % LN["duct_sound_level_db"], "text", 22, MIDLIGHT, b)
+    layer.text((x0, gy1 + 73), "its tested range, so expect about 10 dB off the tone.", "text", 22, MIDLIGHT, b)
+
+    # labels on the picture, pinned to the parts they name
+    cx, mid = QUIET["cut_x"], 0.5 * (QUIET["y_wall"] + QUIET["y_sheet"])
+    core = 0.5 * (QUIET["y_core"] + QUIET["y_core_back"])
+    notes = [
+        # view, appears (s into the view), label at, part (cm from the wheel centre), title, second line
+        (0, 0.6, (96, 850), (cx, QUIET["y_wall"] + 0.1, QUIET["z_window"]), "Exhaust window", "low in the back wall"),
+        (0, 1.0, (96, 610), (cx, mid, -1.2), "1/4 in gap", "%.1f in of it runs along the liner" % LN["liner_length"]),
+        (0, 1.4, (96, 380), (cx, core, 3.4), "Schwarz P liner", "one cell deep"),
+        (0, 1.8, (96, 150), (cx, mid, QUIET["z_out"] - 0.1), "Outlet slot", "%.1f in wide, at the top" % LN["outlet_width"]),
+        (1, 2.1, (96, 200), (cx, QUIET["y_sheet"] - 0.05, 3.2), "Facesheet", "%.3f in thick, %d holes" % (LN["facesheet"], HOLES["endo_holes"] + HOLES["exo_holes"])),
+        (1, 2.3, (96, 400), (cx, QUIET["y_sheet"] - 0.05, 3 * QUIET["cell"]), "Centre hole, %.3f in" % LN["endo_hole"], "corner holes are %.3f in" % LN["exo_hole"]),
+        (1, 2.5, (96, 620), (cx, core, 1.5 * QUIET["cell"]), "Schwarz P core", "%.3f in cells, %.3f in walls" % (LN["unit_cell"], LN["tpms_wall"])),
+        (1, 2.7, (96, 840), (cx, QUIET["y_back"] + 0.08, 0.1), "Solid back", "%.3f in, airtight" % LN["backplate"]),
+    ]
+    for view, appears, at, part, title, sub in notes:
+        first, last = (q0, qc) if view == 0 else (qc, q1)
+        callout(layer, ramp(frame, first + appears * tl.FPS, last, fade=7), at, on_screen(frame, part), title, sub)
+    for i, line in enumerate(("Drawn: the air in each hole moving", "with the tone, slowed %s times." % fmt(round(tone / tl.WAVE_HZ, -2)))):
+        layer.text((96, 968 + 30 * i), line, "text", 22, MIDLIGHT, ramp(frame, qc + 20, q1))
+
+
 def overlay(frame):
     layer = Layer()
     f = frame
@@ -196,6 +316,7 @@ def overlay(frame):
              6: "Hold-downs, guard and brake are not shown."}
     for number, title, s0, s1 in tl.STEPS:
         caption(layer, f, a0 + s0 * tl.FPS, a0 + s1 * tl.FPS, "03", "ASSEMBLED · STEP %d OF 6" % number, title, notes[number], plate=True)
+    liner(layer, f)
     readout(layer, f)
     return layer.img
 
@@ -222,7 +343,7 @@ def rendered(frame):
 
 
 CUTS = [(tl.PRINT[0], 6), (tl.PRINT_CUTS[0], 3), (tl.PRINT_CUTS[1], 3), (tl.CNC[0], 6), (tl.CNC_BORE[0], 3), (tl.CNC_NOTCH[0], 3),
-        (tl.ASSEMBLY[0], 6), (tl.RUN[0], 5)]
+        (tl.ASSEMBLY[0], 6), (tl.QUIET[0], 5), (tl.QUIET_CUT, 3), (tl.RUN[0], 5)]
 
 
 def dip(frame):
