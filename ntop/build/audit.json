@@ -1,0 +1,723 @@
+{
+ "ok": true,
+ "seconds": 1336.1,
+ "noise_in3": 1e-05,
+ "pairs": 66,
+ "press_fits_found": [
+  "Rotor | Shaft Screw",
+  "Housing Body | Nozzle",
+  "Housing Body | Bearing A",
+  "Housing Cover | Bearing B"
+ ],
+ "hygiene": {
+  "sections": [
+   "00 Params",
+   "01 Create Fields",
+   "02 Derived Dimensions",
+   "03 Rotor",
+   "04 Housing",
+   "05 Nozzle",
+   "06 Exhaust Liner",
+   "07 Hardware",
+   "08 Design Checks",
+   "09 Visualization"
+  ],
+  "top_level_variables": 311,
+  "parameters": 109,
+  "nested_blocks_walked": 1638,
+  "functions_used": 55,
+  "visible": [
+   "View Cover",
+   "View Exhaust Liner",
+   "View Fasteners",
+   "View Housing Body",
+   "View Nozzle",
+   "View Rotor",
+   "View Shaft and Bearings"
+  ],
+  "problems": []
+ },
+ "functions": {
+  "abs<real_field>": 9,
+  "acos<real>": 1,
+  "add<real,real>": 154,
+  "add<real_field,real_field>": 45,
+  "and<bool,bool>": 58,
+  "array_implicit<implicit,vector,vector>[1.1.0]": 4,
+  "asin<real_field>": 3,
+  "atan2<real_field,real_field>": 3,
+  "atan<real>": 1,
+  "axis<point,vector>": 1,
+  "boolean_intersect<blend_enum,real_field,list<implicit>>[5.44.0]": 21,
+  "boolean_subtract<blend_enum,real_field,implicit,list<implicit>>[5.44.0]": 24,
+  "boolean_union<blend_enum,real_field,list<implicit>>[5.44.0]": 27,
+  "box_from_corners<point,point>": 19,
+  "clamp<real_field,real_field,real_field>": 3,
+  "cone<point,point,real,real>": 3,
+  "core.list<implicit>": 72,
+  "core.validate<bool,text,message_type_enum>": 19,
+  "core.var<axis>": 2,
+  "core.var<bool>": 1,
+  "core.var<cylinder>": 2,
+  "core.var<implicit>": 136,
+  "core.var<integer>": 8,
+  "core.var<message_type_enum>": 2,
+  "core.var<plane>": 8,
+  "core.var<real>": 358,
+  "core.var<real_field>": 50,
+  "core.var<text>": 19,
+  "cos<real>": 3,
+  "cos<real_field>": 6,
+  "cylinder<point,point,real>": 63,
+  "divide<real,real>": 24,
+  "divide<real_field,real_field>": 11,
+  "greater_than_or_equal_to<real,real>": 54,
+  "less_than_or_equal_to<real,real>": 24,
+  "max<real,real>": 1,
+  "max<real_field,real_field>": 6,
+  "min<real_field,real_field>": 1,
+  "mod<real_field,real_field>": 4,
+  "multiply<real,real>": 254,
+  "multiply<real_field,real_field>": 44,
+  "plane_from_normal<point,vector>[1.1.0]": 4,
+  "point<real,real,real>": 173,
+  "polar_array_implicit<implicit,real,integer,axis>": 7,
+  "sin<real>": 1,
+  "sin<real_field>": 6,
+  "sphere<point,real>": 1,
+  "sqrt<real>": 10,
+  "sqrt<real_field>": 10,
+  "subtract<real,real>": 121,
+  "subtract<real_field,real_field>": 39,
+  "tan<real>": 4,
+  "torus<point,vector,real,real>": 1,
+  "translate<spatial3d,vector>": 10,
+  "vector<real,real,real>": 14
+ },
+ "checks": [
+  {
+   "group": "interference",
+   "check": "Rotor | Housing Body",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Rotor | Housing Cover",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Rotor | Exhaust Liner",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Rotor | Nozzle",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Rotor | Bearing A",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Rotor | Bearing B",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Rotor | Shaft Screw",
+   "volume_in3": 0.0025101494983759023,
+   "built": true,
+   "expected": "rotor bore printed under size, reamed at assembly",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Rotor | Shaft Washer",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Rotor | Shaft Lock Washer",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Rotor | Coupling Nut",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Rotor | Fasteners",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Body | Housing Cover",
+   "volume_in3": 0.0,
+   "built": true,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Body | Exhaust Liner",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Body | Nozzle",
+   "volume_in3": 0.00033747940583181483,
+   "built": true,
+   "expected": "crush ribs in the nozzle slot",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Body | Bearing A",
+   "volume_in3": 0.00014085201062137044,
+   "built": true,
+   "expected": "crush ribs in the bearing A seat",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Body | Bearing B",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Body | Shaft Screw",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Body | Shaft Washer",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Body | Shaft Lock Washer",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Body | Coupling Nut",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Body | Fasteners",
+   "volume_in3": 0.0,
+   "built": true,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Cover | Exhaust Liner",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Cover | Nozzle",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Cover | Bearing A",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Cover | Bearing B",
+   "volume_in3": 0.00018448533581241801,
+   "built": true,
+   "expected": "crush ribs in the bearing B seat",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Cover | Shaft Screw",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Cover | Shaft Washer",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Cover | Shaft Lock Washer",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Cover | Coupling Nut",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Cover | Fasteners",
+   "volume_in3": 0.0,
+   "built": true,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Exhaust Liner | Nozzle",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Exhaust Liner | Bearing A",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Exhaust Liner | Bearing B",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Exhaust Liner | Shaft Screw",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Exhaust Liner | Shaft Washer",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Exhaust Liner | Shaft Lock Washer",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Exhaust Liner | Coupling Nut",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Exhaust Liner | Fasteners",
+   "volume_in3": 0.0,
+   "built": true,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Nozzle | Bearing A",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Nozzle | Bearing B",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Nozzle | Shaft Screw",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Nozzle | Shaft Washer",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Nozzle | Shaft Lock Washer",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Nozzle | Coupling Nut",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Nozzle | Fasteners",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Bearing A | Bearing B",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Bearing A | Shaft Screw",
+   "volume_in3": 0.0,
+   "built": true,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Bearing A | Shaft Washer",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Bearing A | Shaft Lock Washer",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Bearing A | Coupling Nut",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Bearing A | Fasteners",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Bearing B | Shaft Screw",
+   "volume_in3": 0.0,
+   "built": true,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Bearing B | Shaft Washer",
+   "volume_in3": 0.0,
+   "built": true,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Bearing B | Shaft Lock Washer",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Bearing B | Coupling Nut",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Bearing B | Fasteners",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Shaft Screw | Shaft Washer",
+   "volume_in3": 0.0,
+   "built": true,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Shaft Screw | Shaft Lock Washer",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Shaft Screw | Coupling Nut",
+   "volume_in3": 0.0,
+   "built": true,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Shaft Screw | Fasteners",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Shaft Washer | Shaft Lock Washer",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Shaft Washer | Coupling Nut",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Shaft Washer | Fasteners",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Shaft Lock Washer | Coupling Nut",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Shaft Lock Washer | Fasteners",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Coupling Nut | Fasteners",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "clearance",
+   "check": "rotor outside its envelope (tip radius, rotor width, hub boss)",
+   "volume_in3": 0.0,
+   "built": true,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "clearance",
+   "check": "rotor envelope grown 0.035 in against body, cover, liner and nozzle",
+   "volume_in3": 0.0,
+   "built": true,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "clearance",
+   "check": "rotor envelope grown 0.061 in against body, cover and liner",
+   "volume_in3": 0.0,
+   "built": true,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "clearance",
+   "check": "rotor envelope grown 0.076 in against body, cover and liner (must touch: proves the test bites)",
+   "volume_in3": 0.36197149787325483,
+   "built": true,
+   "expected": "not empty",
+   "ok": true
+  },
+  {
+   "group": "clearance",
+   "check": "jet tube, 0.110 in radius, nozzle exit to wheel centre line, against body, cover and liner",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "access",
+   "check": "7/16 in socket (0.68 in outside) on the four bolt heads, from the front",
+   "volume_in3": 0.0,
+   "built": true,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "access",
+   "check": "7/16 in socket (0.68 in outside) on the four nuts, from the back",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "access",
+   "check": "1/2 in socket (0.72 in outside) on the coupling nut, from the front",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "access",
+   "check": "3/16 in hex key into the screw head from the back, liner not yet fitted",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "access",
+   "check": "hose coupler, 1.1 in outside, 3 in long, on the nozzle inlet",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "ground",
+   "check": "anything below the ground",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "ground",
+   "check": "skids on the ground",
+   "volume_in3": 0.01048104089795318,
+   "built": true,
+   "expected": "not empty",
+   "ok": true
+  }
+ ]
+}

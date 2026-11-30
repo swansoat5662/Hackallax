@@ -1,18 +1,18 @@
 {
  "design": {
-  "throat_dia": 0.1559959716,
-  "area_ratio": 1.504095584,
-  "pitch_radius": 1.587382122,
-  "bucket_count": 15.0,
-  "width_ratio": 3.025721,
-  "exit_angle": 20.01236,
-  "web_thickness": 0.1740333262,
-  "speed_ratio": 0.2624927519
+  "throat_dia": 0.1561843881,
+  "area_ratio": 1.504395862,
+  "pitch_radius": 1.561978694,
+  "bucket_count": 14.0,
+  "width_ratio": 3.025867638,
+  "exit_angle": 20.00594763,
+  "web_thickness": 0.1840464095,
+  "speed_ratio": 0.2514767842
  },
- "peak_power_hp": 1.174223114,
- "energy_ft_lbf": 18274.02457,
- "speed_rpm": 29270.93214728758,
- "free_run_rpm": 53147.54696547894,
- "burst_rpm": 41575.010922288886,
- "tip_radius": 1.8613563670922884
+ "peak_power_hp": 1.101427519,
+ "energy_ft_lbf": 17115.33509,
+ "speed_rpm": 28501.157442186402,
+ "free_run_rpm": 53745.58889795299,
+ "burst_rpm": 41307.40873134253,
+ "tip_radius": 1.836279875183476
 }

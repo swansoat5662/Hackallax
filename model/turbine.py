@@ -13,7 +13,9 @@ Model, in order:
            settles to casing pressure
   bucket   Pelton momentum change (V - U)(1 + k cos beta2) with capture losses for
            bucket width, bucket count, wheel curvature, lip cutting and stand-off
-  losses   bucket ventilation (Traupel form), disc friction, bearing drag
+  losses   bucket windage, disc friction and bearing drag, in casing air whose
+           temperature follows from the energy balance (colder when the brake takes
+           power out, at supply temperature when it does not)
   load     brake torque proportional to speed, set so the motor settles at the chosen
            bucket-speed / jet-speed ratio
   spin-up  (I_rotor + I_rig) dw/dt = T_jet - T_loss - T_brake, integrated for the run
@@ -54,7 +56,8 @@ def mach_from_area_ratio(ar):
 
 def bucket_geometry(d, hw, jet_dia_in):
     """Cup and rotor dimensions (inches) from the design and the jet diameter."""
-    w = d["width_ratio"] * jet_dia_in                 # across both cups, lip to lip
+    # across both cups, lip to lip: a fixed size once the design is rounded, else a ratio of the jet
+    w = d.get("bucket_width_in") or d["width_ratio"] * jet_dia_in
     beta = math.radians(d["exit_angle"])
     chi = math.atan(hw["cup_depth_ratio"] * math.tan(beta))   # ellipse parameter at the lip
     b = w / (4 * math.cos(chi))                       # cup semi-axis across the jet (axial)
@@ -74,7 +77,13 @@ def bucket_geometry(d, hw, jet_dia_in):
     }
     g["web_radius"] = g["disc_radius"] - hw["rim_thickness"]
     g["chamber_radius"] = g["tip_radius"] + hw["tip_clearance"]
-    g["chamber_width"] = g["rotor_width"] + 2 * hw["side_clearance"]
+    # The chamber is made as wide as the nozzle bar so the flat cover can hold the bar
+    # down: the smallest standard bar that still leaves the least gap beside the rotor.
+    gap = hw["nozzle_clamp_gap"]
+    bars = [b for b in hw["nozzle_bars"] if b / 2 + gap - g["rotor_width"] / 2 >= hw["min_side_clearance"] - 1e-9]
+    g["nozzle_bar"] = min(bars) if bars else max(hw["nozzle_bars"])
+    g["side_clearance"] = g["nozzle_bar"] / 2 + gap - g["rotor_width"] / 2
+    g["chamber_width"] = g["nozzle_bar"] + 2 * gap
     return g
 
 
@@ -82,9 +91,14 @@ def rotor_mass(d, hw, g):
     """Mass (lb) and polar inertia (lb in2) of the printed rotor, and bucket mass (lb)."""
     rho, wr = hw["density_lb_in3"], g["rotor_width"]
     s = math.sin(math.radians(g["chi_deg"]))
-    env = (2 / 3) * math.pi * g["bucket_thickness"] * g["bucket_half_length"] * (wr / 2) * 1.15
+    # One bucket is half an ellipse (thickness along the jet, half length along the radius)
+    # carried straight across the rotor width, less its two cups. The share of it beyond
+    # the disc radius is the bucket; the rest is counted with the disc.
+    env = 0.5 * math.pi * g["bucket_thickness"] * g["bucket_half_length"] * wr
     cup = math.pi * g["cup_a"] * g["cup_b"] * g["cup_c"] * (2 / 3 - s + s ** 3 / 3)
-    m_b = rho * max(0.75 * env - 2 * cup, 0.25 * env)          # one bucket, outside the rim
+    h = min((d["pitch_radius"] - g["disc_radius"]) / g["bucket_half_length"], 1.0)
+    beyond = 0.5 + (h * math.sqrt(1 - h * h) + math.asin(h)) / math.pi
+    m_b = rho * max(beyond * env - 2 * cup, 0.25 * env)        # one bucket, outside the rim
     n = d["bucket_count"]
     r_i, r_h, r_w, r_d = hw["shaft_dia"] / 2, hw["hub_radius"], g["web_radius"], g["disc_radius"]
     rings = [(r_i, r_h, wr), (r_h, r_w, d["web_thickness"]), (r_w, r_d, wr)]
@@ -130,64 +144,79 @@ def evaluate(design, rig=None, coef=None, hw=None, detail=False):
         d_fe = math.sqrt(4 * mdot / (math.pi * rho_j * v))   # fully expanded jet diameter
         return v, t_j, d_fe
 
-    # Exhaust back pressure from the lined gap on the back of the housing: one velocity
-    # head at its smallest section (the outlet), times exhaust_k.
-    v_j, t_j, d_fe = jet(p_amb)
-    g = bucket_geometry(d, hw, d_fe / IN)
+    # The casing is full of mixed exhaust. Its temperature follows from the energy
+    # balance: the air arrives with the supply's total temperature and leaves having
+    # given up the shaft work, so T = T0 - P_shaft / (mdot cp). Windage and disc friction
+    # heat the same air again, so they are not work removed. With the brake off no work
+    # leaves, the casing sits at supply temperature, the air is thinner and the rotor
+    # runs faster: the free-run check sees that.
     ln = params.LINER
-    t_case = (ln["exhaust_temp_F"] - 32) / 1.8 + 273.15       # mixed exhaust temperature, K
     duct_area = ln["duct_gap"] * ln["outlet_width"] * IN * IN
-    rho_c = p_amb / (R_AIR * t_case)
-    v_duct = mdot / (rho_c * duct_area)
-    dp_exh = cf["exhaust_k"] * 0.5 * rho_c * v_duct ** 2
-    p_c = p_amb + dp_exh
-    v_j, t_j, d_fe = jet(p_c)
-    g = bucket_geometry(d, hw, d_fe / IN)
-    expansion = p_e / p_c                                     # 1 = perfectly expanded
-    plume = 1 + 0.15 * abs(math.log(expansion))               # jet spreads when mismatched
-    d_eff = d_fe * plume
-    a_j = math.sqrt(GAMMA * R_AIR * t_j)
-
-    # ---- rotor -----------------------------------------------------------------------
-    mass, inertia, m_b, m_rim = rotor_mass(d, hw, g)
     n = d["bucket_count"]
-    r_p, r_t, r_d, r_w = (d["pitch_radius"] * IN, g["tip_radius"] * IN,
-                          g["disc_radius"] * IN, g["web_radius"] * IN)
     beta = math.radians(d["exit_angle"])
-    i_tot = (inertia + rig["rig_inertia_lb_in2"] + 0.004) * LBM * IN * IN   # + shaft assembly
-    width_ratio_eff = g["bucket_width"] * IN / d_eff
-    eta_w = (1 - 0.08 * ((3.3 - width_ratio_eff) / 0.7) ** 2 if width_ratio_eff < 3.3
-             else 1 - 0.01 * (width_ratio_eff - 3.3))
-    eta_cut = 1 - 0.5 * n * hw["lip_thickness"] * IN / (2 * math.pi * r_p)
-    eta_m = 1 - d_eff / (2 * r_p)
-    standoff = math.sqrt(max(r_t * r_t - r_p * r_p, 0.0))
-    eta_s = 1 - 0.012 * standoff / (exit_dia * IN)
-    eta_x = 1 - 0.03 * abs(math.log(expansion))
-    eta_fixed = max(eta_w, 0.3) * eta_cut * eta_m * eta_s * eta_x
-    cos_phi = min((r_p + d_eff / 2) / r_t, 0.9999)
-    phi = math.acos(cos_phi)
-    blade_len = math.sqrt(2 * g["bucket_half_length"] * g["rotor_width"]) * IN
     t_bearing = cf["bearing_drag_in_lbf"] * IN_LBF
+    t_exh = t0 - 45.0                                         # first guess of the exhaust temperature, K
+    for _ in range(3):
+        # Exhaust back pressure: one velocity head at the smallest section of the exhaust
+        # path (the liner outlet), times exhaust_k.
+        rho_x = p_amb / (R_AIR * t_exh)
+        v_duct = mdot / (rho_x * duct_area)
+        dp_exh = cf["exhaust_k"] * 0.5 * rho_x * v_duct ** 2
+        p_c = p_amb + dp_exh
+        v_j, t_j, d_fe = jet(p_c)
+        g = bucket_geometry(d, hw, d_fe / IN)
+        expansion = p_e / p_c                                 # 1 = perfectly expanded
+        plume = 1 + 0.15 * abs(math.log(expansion))           # jet spreads when mismatched
+        d_eff = d_fe * plume
+        a_j = math.sqrt(GAMMA * R_AIR * t_j)
 
-    def torque(w):
-        """Net shaft torque (N m) at speed w before the brake, and the bucket force."""
-        u = w * r_p
-        rel = v_j - u
-        if rel <= 0:
-            force = 0.0
-        else:
-            psi = 2 * phi - 2 * (u * r_t / (r_p * v_j)) * math.sin(phi)
-            n_min = 2 * math.pi / psi if psi > 1e-6 else 1e9
-            k = cf["bucket_k"] * (1 - 0.10 * max(rel / a_j - 1, 0.0))
-            force = mdot * eta_fixed * min(n / n_min, 1.0) * rel * (1 + k * math.cos(beta))
-        t_vent = cf["vent_coef"] * rho_c * (w * r_t) ** 2 * r_t * 2 * r_p * blade_len
-        t_disc = 0.5 * cf["disc_cm"] * rho_c * w * w * r_d ** 5
-        return force * r_p - t_vent - t_disc - (t_bearing if w > 0 else 0.0), force
+        # ---- rotor -------------------------------------------------------------------
+        mass, inertia, m_b, m_rim = rotor_mass(d, hw, g)
+        r_p, r_t, r_d, r_w = (d["pitch_radius"] * IN, g["tip_radius"] * IN,
+                              g["disc_radius"] * IN, g["web_radius"] * IN)
+        i_tot = (inertia + rig["rig_inertia_lb_in2"] + 0.004) * LBM * IN * IN   # + shaft assembly
+        width_ratio_eff = g["bucket_width"] * IN / d_eff
+        eta_w = (1 - 0.08 * ((3.3 - width_ratio_eff) / 0.7) ** 2 if width_ratio_eff < 3.3
+                 else 1 - 0.01 * (width_ratio_eff - 3.3))
+        eta_cut = 1 - 0.5 * n * hw["lip_thickness"] * IN / (2 * math.pi * r_p)
+        eta_m = 1 - d_eff / (2 * r_p)
+        standoff = math.sqrt(max(r_t * r_t - r_p * r_p, 0.0))
+        eta_s = 1 - 0.012 * standoff / (exit_dia * IN)
+        eta_x = 1 - 0.03 * abs(math.log(expansion))
+        # A printed splitter cannot be sharper than one extrusion width. The strip of jet
+        # that meets it (4/pi x edge / jet diameter of the jet area) is turned less well.
+        eta_split = 1 - cf["splitter_loss"] * min(4 / math.pi * hw["splitter_edge"] * IN / d_eff, 1.0)
+        eta_fixed = max(eta_w, 0.3) * eta_cut * eta_m * eta_s * eta_x * eta_split
+        cos_phi = min((r_p + d_eff / 2) / r_t, 0.9999)
+        phi = math.acos(cos_phi)
+        blade_len = math.sqrt(2 * g["bucket_half_length"] * g["rotor_width"]) * IN
 
-    # ---- brake and spin-up -----------------------------------------------------------
-    w_ss = d["speed_ratio"] * v_j / r_p
-    t_ss, f_ss = torque(w_ss)
-    c_load = max(t_ss, 0.0) / w_ss                        # brake constant, N m s
+        def torque(w):
+            """At speed w: net shaft torque before the brake (N m), the bucket force (N), the
+            casing temperature that goes with it (K) and the windage and disc torques (N m)."""
+            u = w * r_p
+            rel = v_j - u
+            if rel <= 0:
+                force = 0.0
+            else:
+                psi = 2 * phi - 2 * (u * r_t / (r_p * v_j)) * math.sin(phi)
+                n_min = 2 * math.pi / psi if psi > 1e-6 else 1e9
+                k = cf["bucket_k"] * (1 - 0.10 * max(rel / a_j - 1, 0.0))
+                force = mdot * eta_fixed * min(n / n_min, 1.0) * rel * (1 + k * math.cos(beta))
+            drive = force * r_p - (t_bearing if w > 0 else 0.0)
+            temp = t0
+            for _ in range(4):
+                rho = p_c / (R_AIR * temp)
+                t_vent = cf["vent_coef"] * rho * (w * r_t) ** 2 * r_t * 2 * r_p * blade_len
+                t_disc = 0.5 * cf["disc_cm"] * rho * w * w * r_d ** 5
+                net = drive - t_vent - t_disc
+                temp = max(t0 - max(net, 0.0) * w / (mdot * CP), 150.0)
+            return net, force, temp, t_vent, t_disc
+
+        # ---- brake -------------------------------------------------------------------
+        w_ss = d["speed_ratio"] * v_j / r_p
+        t_ss, f_ss, t_exh = torque(w_ss)[:3]
+    c_load = max(t_ss, 0.0) / w_ss                            # brake constant, N m s
     steps, w_max = 400, 1.6 * v_j / r_p
     table = [torque(i * w_max / steps)[0] for i in range(steps + 1)]
 
@@ -195,6 +224,16 @@ def evaluate(design, rig=None, coef=None, hw=None, detail=False):
         x = min(max(w, 0.0), w_max) * steps / w_max
         i = min(int(x), steps - 1)
         return table[i] + (table[i + 1] - table[i]) * (x - i)
+
+    if d.get("brake_constant_in_lbf_per_krpm"):
+        # A brake that is already set: keep its constant and find where the motor settles.
+        c_load = d["brake_constant_in_lbf_per_krpm"] * IN_LBF / (1000 * math.pi / 30)
+        lo, hi = 0.0, w_max
+        for _ in range(50):
+            mid = 0.5 * (lo + hi)
+            lo, hi = (mid, hi) if t_net(mid) > c_load * mid else (lo, mid)
+        w_ss = max(0.5 * (lo + hi), 1.0)
+        f_ss = torque(w_ss)[1]
 
     def accel(w):
         return (t_net(w) - c_load * w) / i_tot
@@ -261,11 +300,22 @@ def evaluate(design, rig=None, coef=None, hw=None, detail=False):
         "g_runaway": stress(w_free) * hw["free_run_safety"] / (hw["strength_psi"] * PSI),
         "g_count": hw["bucket_margin"] * (2 * math.pi / max(
             2 * phi - 2 * (w_end * r_t / v_j) * math.sin(phi), 1e-6)) / n,
+        # not limits: figures the robustness study and the report use
+        "free_run_rpm": rpm(w_free), "free_run_stress_ratio": stress(w_free) / (hw["strength_psi"] * PSI),
     })
     if detail:
+        f_end, temp_end, tv_end, td_end = torque(w_end)[1:]
         out.update({
             "speed_rpm": rpm(w_end), "settle_rpm": rpm(w_ss), "time_to_95pct_s": t95,
-            "free_run_rpm": rpm(w_free), "burst_rpm": rpm(w_burst),
+            "burst_rpm": rpm(w_burst),
+            # where the jet's power goes at the running speed, W
+            "bucket_power_W": f_end * r_p * w_end, "windage_W": tv_end * w_end, "disc_W": td_end * w_end,
+            "bearing_W": t_bearing * w_end,
+            "exhaust_temp_F": (temp_end - 273.15) * 1.8 + 32,
+            # what the spinning rotor carries: its own kinetic energy, and one bucket's at the tip speed
+            "rotor_energy_ft_lbf": 0.5 * inertia * LBM * IN * IN * w_end ** 2 / FT_LBF,
+            "rotor_energy_free_run_ft_lbf": 0.5 * inertia * LBM * IN * IN * w_free ** 2 / FT_LBF,
+            "bucket_energy_ft_lbf": 0.5 * m_b * LBM * (w_end * r_t) ** 2 / FT_LBF,
             "brake_torque_in_lbf": c_load * w_end / IN_LBF,
             "brake_constant_in_lbf_per_krpm": c_load * (1000 * math.pi / 30) / IN_LBF,
             "stall_torque_in_lbf": table[0] / IN_LBF,

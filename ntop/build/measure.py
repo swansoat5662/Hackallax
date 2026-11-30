@@ -12,6 +12,7 @@ import json
 import time
 
 ROOT = "C:/Users/andrewswanson/Desktop/Hackallax"
+exec(compile(open(ROOT + "/ntop/build/units.py", encoding="utf-8").read(), "units.py", "exec"))   # read(), app_scale()
 # MEASURE_OUT and MEASURE_PARTS can be set first to measure other bodies into another file.
 # They are popped: the console keeps names between runs, and a leftover must not steer the next one.
 OUT_NAME = globals().pop("MEASURE_OUT", "material.json")
@@ -57,7 +58,7 @@ for part in PRINTED:
         if notebook.block_state("Volume " + part)["buildState"] == "e_OK":       # noqa: F821
             break
         time.sleep(1)
-    volumes[part] = notebook.get_block_input("Volume " + part, "Input")          # noqa: F821
+    volumes[part] = read("Volume " + part)                                       # noqa: F821  (in3)
 notebook.delete_section(sec)                                                     # noqa: F821
 
 out = {"density_lb_in3": DENSITY, "seconds": round(time.time() - t0, 1), "parts": {}}

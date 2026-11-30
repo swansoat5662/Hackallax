@@ -29,8 +29,9 @@ GROUPS = {
     "Rotor": ("field_blue_500", ["Rotor"]),
     "Exhaust Liner": ("med_light_gray", ["Exhaust Liner", "Liner Solid", "Liner Core"]),
     "Nozzle": ("field_blue_900", ["Nozzle"]),
-    "Shaft and Bearings": ("medium_gray", ["Bearing A", "Bearing B", "Bearings", "Shaft Screw", "Shaft Washer",
-                                           "Coupling Nut", "Bearing Races", "Bearing Balls", "Bearing Shields"]),
+    "Shaft and Bearings": ("medium_gray", ["Bearing A", "Bearing B", "Bearings", "Shaft Screw", "Shaft Washer", "Shaft Lock Washer",
+                                           "Coupling Nut", "Bearing Races", "Bearing Balls", "Bearing Shields",
+                                           "Exploded Shaft Screw", "Exploded Bearing A", "Exploded Shaft Front"]),
     "Fasteners": ("white", ["Fasteners", "Bolt Set", "Bolt", "Bolt Washers", "Bolt Nut"]),
 }
 
@@ -38,8 +39,10 @@ GROUPS = {
 def colour_map():
     out = {}
     for group, (colour, bodies) in GROUPS.items():
-        for name in bodies + ["View " + group, "Section " + group, "Exploded " + group]:
+        for name in bodies + ["View " + group, "Section " + group]:
             out[name] = PALETTE[colour]
+        if group != "Shaft and Bearings":             # its exploded bodies are listed above
+            out["Exploded " + group] = PALETTE[colour]
     return out
 
 
@@ -76,6 +79,9 @@ def recolor(path):
     print("recoloured %d bodies in %s" % (len(done), os.path.basename(path)))
     if missing:
         print("not found in the file:", ", ".join(missing))
+    shown = [m for m in missing if m.split()[0] in ("View", "Section", "Exploded")]
+    if shown:
+        raise SystemExit("bodies that are shown were not coloured: %s" % ", ".join(shown))
     return done
 
 

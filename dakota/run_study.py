@@ -29,7 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "model"))
 import params      # noqa: E402
 import turbine     # noqa: E402
-from driver import RESPONSES   # noqa: E402
+from driver import RESPONSES, EXTRA   # noqa: E402
 
 DAKOTA = r"C:\Program Files\dakota-6.23.0-public-windows.Windows.x64-gui_cli\bin\dakota.exe"
 PYTHON = sys.executable.replace("\\", "/")
@@ -87,7 +87,7 @@ responses
         f.write(text)
 
 
-def write_moga(evaluations=30000, population=300, name="moga", relax=()):
+def write_moga(evaluations=6000, population=300, name="moga", relax=()):
     cont = [n for n in params.DESIGN if n != "bucket_count"]
     b = params.DESIGN["bucket_count"]
     text = """# Multi-objective optimisation of peak power and 30 s energy. Written by run_study.py.
@@ -105,15 +105,15 @@ method
       num_offspring = 2
       num_parents = 2
       crossover_rate = 0.8
-    mutation_type replace_uniform
-      mutation_rate = 0.15
+    mutation_type offset_normal
+      mutation_scale = 0.05
+      mutation_rate = 0.25
     fitness_type domination_count
     replacement_type below_limit = 6
       shrinkage_fraction = 0.9
-    niching_type distance = 0.01 0.01
     convergence_type metric_tracker
       percent_change = 0.001
-      num_generations = 60
+      num_generations = 40
 
 variables
   continuous_design = %d
@@ -145,7 +145,9 @@ responses
 
 def write_robust(samples=600):
     names = list(params.UNCERTAIN)
-    text = """# Latin hypercube over rig assumptions and model coefficients, design fixed. Written by run_study.py.
+    responses = RESPONSES + EXTRA
+    text = """# Latin hypercube over rig assumptions, model coefficients and print strength, with the built
+# design, its bucket width and its brake setting held fixed. Written by run_study.py.
 environment
   tabular_data
     tabular_data_file = 'robust.dat'
@@ -169,7 +171,7 @@ responses
   no_hessians
 """ % (samples, SEED, len(names), quoted(names),
        numbers(params.UNCERTAIN[n][0] for n in names), numbers(params.UNCERTAIN[n][1] for n in names),
-       INTERFACE, len(RESPONSES), quoted(RESPONSES))
+       INTERFACE, len(responses), quoted(responses))
     with open(os.path.join(HERE, "robust.in"), "w") as f:
         f.write(text)
 
@@ -181,9 +183,9 @@ def write_seed(rows, count=300):
     cont = [n for n in params.DESIGN if n != "bucket_count"]
     ok = sorted([r for r in rows if feasible(r)], key=lambda r: -r["energy_ft_lbf"])
     rest = sorted([r for r in rows if not feasible(r)], key=lambda r: max(r[c] for c in CONSTRAINTS))
-    with open(os.path.join(HERE, "moga_init.dat"), "w") as f:
+    with open(os.path.join(HERE, "moga_init.dat"), "w", newline="\n") as f:
         for r in (ok + rest)[:count]:
-            f.write(" ".join("%.8g" % r[n] for n in cont) + " %d" % int(round(r["bucket_count"])) + os.linesep)
+            f.write(" ".join("%.8g" % r[n] for n in cont) + " %d\n" % int(round(r["bucket_count"])))
     return len(ok)
 
 
@@ -196,6 +198,9 @@ def run(name):
         code = subprocess.call([DAKOTA, "-i", name + ".in", "-o", name + ".out", "-write_restart",
                                 name + ".rst"], cwd=HERE, stdout=log, stderr=subprocess.STDOUT)
     shutil.rmtree(work, ignore_errors=True)
+    for leftover in ("finaldata1.dat", "discards.dat"):          # JEGA's own dumps; the tabular file has it all
+        if os.path.exists(os.path.join(HERE, leftover)):
+            os.remove(os.path.join(HERE, leftover))
     print("%s: dakota exit %d in %.0f s" % (name, code, time.time() - t))
     if code:
         raise SystemExit("Dakota failed; see dakota/%s.log" % name)
@@ -244,7 +249,8 @@ def choose():
 
 
 if __name__ == "__main__":
-    steps = sys.argv[1:] or ["lhs", "moga", "free", "robust"]
+    # "robust" runs on the built design, so it comes after model/make_design.py (see run_all.sh)
+    steps = sys.argv[1:] or ["lhs", "moga", "free"]
     if "lhs" in steps:
         write_lhs()
         run("lhs")
@@ -283,3 +289,6 @@ if __name__ == "__main__":
         n = len(rows)
         print("robust: peak power 5%% %.3f, median %.3f, 95%% %.3f hp; energy 5%% %.0f, median %.0f, 95%% %.0f ft lbf"
               % (p[n // 20], p[n // 2], p[-n // 20], e[n // 20], e[n // 2], e[-n // 20]))
+        over = sum(r["free_run_stress_ratio"] > 1.0 for r in rows)
+        print("robust: with the brake off, free-run stress passes the print strength in %d of %d samples (%.0f%%)"
+              % (over, n, 100.0 * over / n))

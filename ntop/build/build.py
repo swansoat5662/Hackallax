@@ -26,6 +26,7 @@ OUT = globals().pop("BUILD_OUT", ROOT + "/ntop/Hackallax_Air_Motor.ntop")
 DETAIL = globals().pop("BUILD_DETAIL", True)
 with open(ROOT + "/ntop/build/design.json") as _f:
     DOC = json.load(_f)
+exec(compile(open(ROOT + "/ntop/build/units.py", encoding="utf-8").read(), "units.py", "exec"))   # read(), app_scale()
 N, LN, PERF = DOC["notebook"], DOC["liner"], DOC["performance"]
 
 CYL, BOXC, SPH = "cylinder<point,point,real>", "box_from_corners<point,point>", "sphere<point,real>"
@@ -110,8 +111,9 @@ TYPES["Check Message Type"] = "message_type_enum"
 with nb.paused_updates():
     # ------------------------------------------------------------------------------------
     section("00 Params",
-            "00 PARAMS. Every value a designer edits lives here; nothing downstream holds a number that "
-            "should be changed. Units are inches and degrees. Each comment gives the default and the valid "
+            "00 PARAMS. Every design value lives here. The numbers left downstream are thread-form "
+            "constants, small overlaps that keep cuts clean, and the limits section 08 tests against, "
+            "each stated in its check message. Units are inches and degrees. Each comment gives the default and the valid "
             "range. Rotor and nozzle sizes come from the Dakota optimisation (dakota/), purchased parts are "
             "standard inch hardware, and section 08 checks any new combination still goes together.")
     P = [
@@ -129,11 +131,11 @@ with nb.paused_updates():
         ("Hub Radius", N["hub_radius"], "in", "Radius of the full-width hub around the shaft.", "0.35 to 0.60"),
         ("Hub Boss Radius", 0.25, "in", "Radius of the boss that bears on the inner race of bearing B. Must stay inside the inner ring (0.52 in diameter).", "0.22 to 0.26"),
         ("Root Fillet Radius", 0.04, "in", "Blend where the buckets and the dish meet the disc.", "0 to 0.08"),
-        ("Relief Depth", 0.02, "in", "Depth of the ring cut in the flat face so the rotor touches only the inner race of bearing A.", "0.015 to 0.040"),
+        ("Relief Depth", 0.04, "in", "Depth of the ring cut in the flat face so the rotor touches only the inner race of bearing A. It is on the print bed face and prints as a short bridge, so it is deep enough to stay clear if that sags.", "0.03 to 0.06"),
         ("Relief Inner Radius", 0.27, "in", "Inner radius of that relief ring (just outside the bearing inner ring).", "0.26 to 0.30"),
         ("Relief Outer Radius", 0.47, "in", "Outer radius of that relief ring (outside the bearing outer ring).", "0.45 to 0.55"),
         # --- shaft: a shoulder screw, washer and coupling nut (purchased) ---
-        ("Shaft Diameter", 0.375, "in", "Shoulder diameter of the shoulder screw that is the shaft (3/8 in, ground, -0.001 to -0.003).", "0.375"),
+        ("Shaft Diameter", 0.375, "in", "Nominal shoulder diameter of the shoulder screw that is the shaft (3/8 in; the ground shoulder measures 0.371 to 0.373).", "0.375"),
         ("Shoulder Length", 1.25, "in", "Shoulder length of the screw. Standard lengths step by 1/4 in; the hub boss makes up the difference.", "1.00 to 1.75"),
         ("Screw Head Diameter", 0.5625, "in", "Head diameter of a 3/8 shoulder screw.", "0.5625"),
         ("Screw Head Height", 0.25, "in", "Head height of a 3/8 shoulder screw.", "0.25"),
@@ -142,8 +144,10 @@ with nb.paused_updates():
         ("Shaft Thread Diameter", 0.3125, "in", "Thread on the end of the shoulder screw (5/16-18 UNC).", "0.3125"),
         ("Shaft Threads per Inch", 18.0, "", "Threads per inch of the shaft thread.", "18"),
         ("Shaft Thread Length", 0.50, "in", "Thread length of a 3/8 shoulder screw.", "0.50"),
-        ("Shaft Washer Diameter", 0.688, "in", "Outside diameter of the 5/16 SAE washer under the coupling nut. Must stay inside the bearing outer ring bore.", "0.56 to 0.70"),
-        ("Shaft Washer Thickness", 0.065, "in", "Thickness of that washer.", "0.05 to 0.08"),
+        ("Shaft Washer Diameter", 0.5625, "in", "Outside diameter of the narrow 5/16 flat washer on the inner race of bearing B (AN960-516 pattern, 9/16 in). A common SAE washer (11/16 in) comes within 0.025 in of the bearing outer ring, which does not turn, so it is not used.", "0.50 to 0.60"),
+        ("Shaft Washer Thickness", 0.063, "in", "Thickness of that washer.", "0.05 to 0.08"),
+        ("Shaft Lock Washer Diameter", 0.583, "in", "Outside diameter of the 5/16 split lock washer between the flat washer and the coupling nut. Its spring keeps the clamp on the rotor when the printed hub relaxes.", "0.55 to 0.60"),
+        ("Shaft Lock Washer Thickness", 0.078, "in", "Thickness of the split lock washer.", "0.07 to 0.09"),
         ("Coupling Nut Width", 0.5, "in", "Width across flats of the 5/16-18 coupling nut. It clamps the stack and is the output: a 1/2 in socket drives the brake.", "0.5"),
         ("Coupling Nut Length", 0.875, "in", "Length of the coupling nut.", "0.875"),
         # --- bearings (purchased, R6-2Z) ---
@@ -154,24 +158,26 @@ with nb.paused_updates():
         ("Bearing Ball Diameter", 0.15625, "in", "Ball diameter (5/32 in).", "0.15625"),
         ("Bearing Ball Count", 7, "", "Number of balls.", "7"),
         # --- fits between parts ---
-        ("Shaft Bore Clearance", 0.002, "in", "Rotor bore over the shoulder, on diameter. Print the bore undersize and ream it with a standard 3/8 in reamer for a sliding fit on the 0.372 to 0.374 in shoulder.", "0.001 to 0.004"),
-        ("Bearing Seat Clearance", 0.006, "in", "Printed bearing seat over the bearing, on diameter. The crush ribs take this up.", "0.004 to 0.010"),
-        ("Crush Rib Interference", 0.006, "in", "How far the crush ribs stand inside the bearing diameter, on diameter. They yield as the bearing is pressed in, so the fit is snug whatever the printer does. The nozzle slot has the same ribs.", "0.004 to 0.010"),
+        ("Bore Ream Allowance", 0.006, "in", "The rotor bore is modelled and printed this much under 3/8 in, on diameter, so a standard 3/8 in reamer always cuts and leaves a round bore that slides on the 0.372 to 0.374 in shoulder.", "0.004 to 0.010"),
+        ("Bearing Seat Clearance", 0.012, "in", "Printed bearing seat over the bearing, on diameter. Large enough that a seat printed 0.004 in small still clears the bearing between ribs.", "0.010 to 0.016"),
+        ("Crush Rib Interference", 0.010, "in", "How far the crush ribs stand inside the bearing diameter, on diameter. Large enough that a seat printed 0.004 in large still grips. The ribs yield as the bearing is pressed in. The nozzle slot has the same ribs.", "0.008 to 0.014"),
         ("Crush Rib Radius", 0.03, "in", "Radius of each crush rib.", "0.02 to 0.04"),
         ("Crush Rib Count", 6, "", "Crush ribs in each bearing seat.", "3 to 8"),
         ("Print Clearance", 0.008, "in", "Gap left on each side between mating printed faces (0.2 mm).", "0.006 to 0.012"),
-        ("Bearing End Float", 0.012, "in", "Axial gap behind bearing B so the two printed halves cannot preload the bearings.", "0.008 to 0.020"),
+        ("Bearing End Float", 0.020, "in", "Axial gap between bearing B and the lip in front of it, so the two printed halves cannot squeeze the bearings together even if the lip, a short overhang, droops.", "0.015 to 0.030"),
         ("Clamp Gap", 0.03, "in", "How far the shoulder stops short of the outer face of bearing B, so the coupling nut clamps the stack and not the shoulder.", "0.02 to 0.05"),
         # --- housing (printed) ---
         ("Tip Clearance", N["tip_clearance"], "in", "Radial gap between bucket tips and the chamber wall. Small keeps windage down.", "0.06 to 0.15"),
-        ("Side Clearance", N["side_clearance"], "in", "Gap between each rotor face and the casing beside the rim and the buckets. Small keeps windage down.", "0.06 to 0.12"),
-        ("Wall Thickness", N["wall"], "in", "Printed ring around the chamber. It is the shield if a bucket breaks off, so it is not thinned further to save plastic.", "0.12 to 0.40"),
+        ("Nozzle Clamp Gap", N["nozzle_clamp_gap"], "in", "How far the front face of the nozzle bar sits below the front face of the body. The cover closes on the body, then holds the bar down on the slot floor. The chamber is as wide as the bar plus twice this, which also sets the gap beside the rotor (Side Clearance in section 02).", "0.004 to 0.012"),
+        ("Wall Thickness", N["wall"], "in", "Printed ring around the chamber. It is sized for a bucket that breaks off at running speed, not for a burst rotor: see the report. Thicker moves the liner core toward the bolt holes (section 08 checks this).", "0.12 to 0.22"),
         ("End Wall Thickness", N["end_wall"], "in", "Flat end walls of the body and the cover (2 mm). Each is also the lip behind a bearing outer ring.", "0.064 to 0.15"),
         ("Bearing Boss Wall", 0.12, "in", "Printed wall around each bearing seat.", "0.10 to 0.20"),
+        ("Stiffening Rib Thickness", 0.08, "in", "Thickness of the radial ribs that tie each bearing boss to the rim of its end wall. Without them a 10 lbf push on the shaft would bend the 2 mm end walls far enough for the rotor to rub.", "0.064 to 0.12"),
+        ("Stiffening Rib Count", 8, "", "Ribs on each end wall. On the cover they run toward the bolts and stop short of the heads so a socket still fits.", "6 to 12"),
         ("Shaft Opening Diameter", 0.76, "in", "Hole through each lip for the screw head and the coupling nut. Larger than the washer, smaller than the bearing.", "0.72 to 0.80"),
         ("Nozzle Boss Wall", 0.10, "in", "Printed wall around the nozzle slot.", "0.08 to 0.15"),
         ("Ground Clearance", 0.20, "in", "Gap between the round housing and the ground. It lifts the air fitting clear of the floor.", "0.15 to 0.50"),
-        ("Skid Offset", 1.90, "in", "Distance of each skid from the shaft, along X. Wider is harder to tip.", "1.2 to 2.4"),
+        ("Skid Offset", 1.90, "in", "Distance of each skid from the shaft, along X. Wider is harder to tip; past 2.0 the web runs into a bolt lobe.", "1.2 to 2.0"),
         ("Skid Width", 0.70, "in", "Width of each skid.", "0.5 to 1.0"),
         ("Skid Thickness", 0.13, "in", "Thickness of each skid, and of the rear foot under the liner.", "0.10 to 0.20"),
         ("Skid Web Thickness", 0.16, "in", "Thickness of the web that joins each skid to the housing.", "0.10 to 0.25"),
@@ -185,8 +191,8 @@ with nb.paused_updates():
         ("Bolt Thread Length", 0.75, "in", "Threaded length of the bolt.", "0.75 to 1.00"),
         ("Bolt Head Width", 0.4375, "in", "Width across flats of bolt head and nut (7/16 in).", "0.4375"),
         ("Bolt Head Height", 0.163, "in", "Height of the bolt head.", "0.163"),
-        ("Nut Height", 0.219, "in", "Height of the 1/4-20 hex nut.", "0.219"),
-        ("Washer Outer Diameter", 0.625, "in", "Outside diameter of the 1/4 SAE flat washer.", "0.625 to 0.75"),
+        ("Nut Height", 0.3125, "in", "Height of the 1/4-20 nylon-insert lock nut (5/16 in). Lock nuts, because printed joints relax and the motor vibrates.", "0.219 to 0.328"),
+        ("Washer Outer Diameter", 0.625, "in", "Outside diameter of the 1/4 SAE flat washer. Must not be larger than the bolt lobes.", "0.625"),
         ("Washer Thickness", 0.065, "in", "Thickness of the flat washer.", "0.05 to 0.08"),
         ("Bolt Hole Diameter", 0.281, "in", "Clearance hole for the housing bolts (9/32 in). The slack lets the bearings line the cover up before the bolts are tightened.", "0.266 to 0.297"),
         ("Bolt Boss Radius", 0.32, "in", "Radius of the round lobes the bolts pass through on the body, the cover and the liner. Just over the washer radius.", "0.32 to 0.45"),
@@ -197,20 +203,20 @@ with nb.paused_updates():
         ("Throat Land", 0.03, "in", "Straight length at the throat.", "0.02 to 0.06"),
         ("Feed Bore Diameter", N["feed_bore"], "in", "Bore from the inlet plenum to the throat: the next drill size at or above 1.6 throats, so the air is still slow when it reaches the throat.", "1.5 to 2.0 x throat"),
         ("Drill Point Half Angle", 59.0, "deg", "Half angle of the converging cones, left by a 118 degree drill point.", "59"),
-        ("Nozzle Bar Size", 0.75, "in", "Square bar the nozzle is cut from. A 3/4 in wrench holds it while the air fitting is tightened. It must stay narrower than the chamber so the flat cover closes its slot.", "0.625 to 0.75"),
-        ("Nozzle Block Length", 1.20, "in", "Length of the full-size block.", "1.00 to 1.60"),
+        ("Nozzle Bar Size", N["nozzle_bar"], "in", "Square bar the nozzle is cut from: the smallest standard size that leaves 0.06 in or more beside the rotor, because the chamber is made as wide as the bar so the cover can hold it down. A wrench of this size holds the bar while the air fitting is tightened.", "0.75 to 1.00"),
+        ("Nozzle Block Length", 1.30, "in", "Length of the full-size block: the inlet thread, then 0.6 in of solid bar for the key notch.", "1.25 to 1.60"),
         ("Snout Size", N["snout_size"], "in", "Width and height of the reduced nose that reaches in to the bucket tips. Leaves 0.07 in or more of wall around the feed bore.", "0.375 to 0.50"),
-        ("Snout Length", 0.40, "in", "Length of the nose.", "0.35 to 0.70"),
+        ("Snout Length", 0.45, "in", "Length of the nose. Long enough that the shoulder behind it seats on housing wall outside the chamber (section 08 checks this).", "0.35 to 0.70"),
         ("Snout Clearance", 0.04, "in", "Gap between the nose and the bucket tip circle.", "0.03 to 0.08"),
         ("Tap Drill Diameter", 0.4375, "in", "Tap drill for the 1/4-18 NPT inlet (7/16 in).", "0.4375"),
-        ("Plenum Depth", 0.60, "in", "Depth of the tap drill hole from the inlet face.", "0.55 to 0.75"),
+        ("Plenum Depth", 0.70, "in", "Depth of the tap drill hole from the inlet face. Deep enough for a standard 1/4-18 pipe tap to reach gauge depth.", "0.68 to 0.80"),
         ("Inlet Pitch Diameter", 0.49163, "in", "Pitch diameter of the 1/4-18 NPT thread at the inlet face (E1).", "0.49163"),
         ("Inlet Threads per Inch", 18.0, "", "Threads per inch of 1/4 NPT.", "18"),
         ("Inlet Thread Length", 0.40, "in", "Effective thread length of 1/4 NPT.", "0.40"),
         ("Inlet Taper", 0.03125, "", "NPT taper on radius: 1 in 32 (3/4 in per foot on diameter).", "0.03125"),
         # --- exhaust liner: a round Schwarz P acoustic liner on the back of the housing (printed) ---
         ("Unit Cell Size", LN["unit_cell"], "in", "Schwarz P unit cell, cubic. The core is one cell deep. Smaller cells raise the tuned frequency; below 0.25 in the channels get too small to print clean.", "0.25 to 0.50"),
-        ("TPMS Wall Thickness", LN["tpms_wall"], "in", "Wall of the Schwarz P sheet: two 0.4 mm extrusion widths.", "0.032 to 0.050"),
+        ("TPMS Wall Thickness", LN["tpms_wall"], "in", "Nominal wall of the Schwarz P sheet. The built wall is up to 5% thinner than this in places (model/check_liner.py measures it), so the default still leaves two 0.42 mm extrusion widths everywhere.", "0.034 to 0.050"),
         ("TPMS Levelset", float(LN["levelset"]), "", "Iso-value of cos u + cos w + cos d. Zero splits the air equally between the endo and exo channel networks; positive enlarges the endo necks.", "-0.15 to 0.30"),
         ("Facesheet Thickness", LN["facesheet"], "in", "Perforated sheet between the exhaust gap and the core.", "0.032 to 0.060"),
         ("Backplate Thickness", LN["backplate"], "in", "Solid back of the liner. Two walls thick so it is airtight.", "0.064 to 0.10"),
@@ -220,7 +226,7 @@ with nb.paused_updates():
         ("Exhaust Window Height", LN["window_height"], "in", "Height of the exhaust window at the bottom of the housing back wall, measured up from the chamber wall.", "0.40 to 0.80"),
         ("Endo Hole Diameter", LN["endo_hole"], "in", "Hole over each cell centre, into the endo network. The largest that fits its neck.", "0.060 to 0.090"),
         ("Exo Hole Diameter", LN["exo_hole"], "in", "Hole over each cell corner, into the exo network. Sized so that network resonates at the bucket passing frequency.", "0.060 to 0.190"),
-        ("Hole Edge Clearance", LN["hole_clearance"], "in", "Smallest gap allowed between a hole edge and the lattice wall behind it.", "0.003 to 0.010"),
+        ("Hole Edge Clearance", LN["hole_clearance"], "in", "Smallest gap allowed between a hole edge and the lattice wall behind it: more than the printer's error, so a hole never lands partly on a wall.", "0.008 to 0.015"),
         ("Gradient Floor", 0.3, "", "Lower limit on the lattice field gradient, which keeps the wall thickness finite at the saddle points.", "0.2 to 0.5"),
         ("Rear Foot Width", 0.80, "in", "Width of the tab under the liner that stops the motor tipping backward.", "0.5 to 1.5"),
         ("Rear Foot Gap", 0.02, "in", "How far the rear foot stops short of the ground, so the motor stands on its skids and the foot only touches if it tips.", "0.01 to 0.05"),
@@ -273,7 +279,8 @@ with nb.paused_updates():
     var("Bucket Thickness", add(sub("Cup Semi Axis Deep", "Cup Centre Offset"), "Bucket Back Wall"), "Bucket thickness along the jet: cup depth plus back wall.")
     var("Bucket Pitch Angle", div("Full Turn", R("Bucket Count", "scalar")), "Angle between buckets.")
     var("Chamber Radius", add("Tip Radius", "Tip Clearance"), "Radius of the rotor chamber.")
-    var(hc, add(hw, "Side Clearance"), "Half the chamber width. The split between housing body and cover is at +this.")
+    var(hc, add(half("Nozzle Bar Size"), "Nozzle Clamp Gap"), "Half the chamber width: half the nozzle bar plus the clamp gap. The split between housing body and cover is at +this, so the flat cover backs the bar up.")
+    var("Side Clearance", sub(hc, hw), "Gap between each rotor face and the casing beside the rim and the buckets. It follows from the bar size; section 08 checks it stays between 0.06 and 0.13 in, small enough to keep windage down.")
     var("Hub Boss Height", sub(sub(add("Shoulder Length", "Clamp Gap"), twice(BW)), "Rotor Width"), "Height of the hub boss on the cover side. It makes the clamped stack (bearing, rotor, bearing) suit the standard shoulder length.")
     var("Bearing A Offset", add(hw, BW), "Bearing A runs from -this to the flat face of the rotor.")
     var("Bearing B Inner Y", add(hw, "Hub Boss Height"), "Inner face of bearing B.")
@@ -300,8 +307,10 @@ with nb.paused_updates():
     var("Nose Slot Half Size", add(half("Snout Size"), "Print Clearance"), "Half the width of the tunnel the nozzle nose sits in.")
     var("Nozzle Boss Start X", sub(sqrt(sub(sq("Chamber Radius"), sq(add("Pitch Radius", "Nose Slot Half Size")))), "Nozzle Boss Wall"),
         "Where the boss around the nozzle nose starts: just before the nose tunnel is wholly inside the chamber.")
+    var("Bolt Circle Radius", sqrt(add(sq("Bolt X"), sq("Bolt Z"))), "Distance of each bolt from the shaft.")
+    var("Cover Rib Outer Radius", sub("Bolt Circle Radius", mul("Bolt Head Width", 0.9)), "Where the cover ribs stop: short of the bolts, so a socket fits over each head.")
     var("Nozzle Boss End X", add("Bolt X", "Bolt Boss Radius"), "Outer end of the nozzle boss. The bar sticks out past it so a 3/4 in wrench can hold it.")
-    var("Ground Z", mul(add(Ro, "Ground Clearance"), -1.0), "The ground.")
+    var("Ground Z", mul(add(Ro, "Ground Clearance"), -1.0), "Z of the ground the skids stand on.")
     var("Skid Web Top Z", mul(sub(sqrt(sub(sq(Ro), sq("Skid Offset"))), half("Wall Thickness")), -1.0), "Top of each skid web: half way into the housing wall above it.")
     var("Skid Front Y", add("Cover Boss Y", "Skid Front Extension"), "Front end of the skids.")
     var("Duct Back Y", add(back, "Duct Gap"), "The front face of the liner facesheet is at -this.")
@@ -325,14 +334,15 @@ with nb.paused_updates():
             "a ridge. One bucket is built at the bottom of the wheel, where the jet meets it, then patterned.")
     zj = R("Pitch Radius", "negative")                       # height of the jet axis
     dz = add("Z", "Pitch Radius")                            # height above the jet axis, as a field
-    var("Bucket Solid", B(fmax(sub(mul(sqrt(add(add(sq(div("X", "Bucket Thickness")), sq(div(dz, "Bucket Half Length"))),
-                                                    sq(div("Y", mul(hw, 1.25))))), "Bucket Thickness"), "Bucket Thickness"), "X")),
-        "One bucket before the cups are cut: an ellipsoid about the jet point, kept behind the bucket face (the plane X = 0).")
-    var("Cup Pair", B(sub(mul(sqrt(add(add(sq(div(sub("X", "Cup Centre Offset"), "Cup Semi Axis Deep")), sq(div(dz, "Cup Semi Axis Long"))),
-                                       sq(div(sub(fabs("Y"), "Cup Centre Spacing"), "Cup Semi Axis Across")))), "Cup Semi Axis Across"), "Cup Semi Axis Across")),
-        "The two cups of one bucket: one ellipsoid mirrored about the rotor mid-plane. They overlap at the splitter.")
-    var("Bucket Solids", F(POLAR, "Bucket Solid", "Bucket Pitch Angle", "Bucket Count", "Shaft Axis"), "All buckets.")
-    var("Cup Cuts", F(POLAR, "Cup Pair", "Bucket Pitch Angle", "Bucket Count", "Shaft Axis"), "All cups.")
+    var("Bucket Field", fmax(sub(mul(sqrt(add(sq(div("X", "Bucket Thickness")), sq(div(dz, "Bucket Half Length")))), "Bucket Thickness"), "Bucket Thickness"), "X"),
+        "Field of one bucket before the cups are cut: half an ellipse about the jet point (thickness along the jet, half length along the radius), kept behind the bucket face (the plane X = 0) and the same right across the rotor, so the wall round each cup is the full lip thickness. Negative inside.")
+    var("Bucket Solid", R("Bucket Field", "body"), "One bucket before the cups are cut.")
+    var("Cup Pair Field", sub(mul(sqrt(add(add(sq(div(sub("X", "Cup Centre Offset"), "Cup Semi Axis Deep")), sq(div(dz, "Cup Semi Axis Long"))),
+                                           sq(div(sub(fabs("Y"), "Cup Centre Spacing"), "Cup Semi Axis Across")))), "Cup Semi Axis Across"), "Cup Semi Axis Across"),
+        "Field of the two cups of one bucket: one ellipsoid mirrored about the rotor mid-plane by using |Y|. Negative inside the cups.")
+    var("Cup Pair", R("Cup Pair Field", "body"), "The two cups of one bucket. They overlap at the splitter.")
+    var("Bucket Solids", F(POLAR, "Bucket Solid", "Bucket Pitch Angle", "Bucket Count", "Shaft Axis"), "The bucket patterned round the shaft: all the buckets.")
+    var("Cup Cuts", F(POLAR, "Cup Pair", "Bucket Pitch Angle", "Bucket Count", "Shaft Axis"), "The cup pair patterned round the shaft: all the cups.")
     var("Rotor Blank", uni(ycyl(Z0, Z0, neg(hw), hw, "Disc Radius"), "Bucket Solids",
                            ycyl(Z0, Z0, Z0, "Bearing B Inner Y", "Hub Boss Radius"), blend="Root Fillet Radius"),
         "Disc, buckets and hub boss joined, with a fillet at the bucket roots.")
@@ -340,10 +350,10 @@ with nb.paused_updates():
         "Pocket on the cover side between hub and rim. It leaves the web on the flat face.")
     var("Rotor Dished", subt("Rotor Blank", "Lightening Dish", blend="Root Fillet Radius"), "Blank with the dish cut and filleted.")
     var("Rotor", inter(subt("Rotor Dished", "Cup Cuts",
-                            ycyl(Z0, Z0, NBIG, BIG, half(add("Shaft Diameter", "Shaft Bore Clearance"))),
+                            ycyl(Z0, Z0, NBIG, BIG, half(sub("Shaft Diameter", "Bore Ream Allowance"))),
                             subt(ycyl(Z0, Z0, NBIG, sub("Relief Depth", hw), "Relief Outer Radius"), ycyl(Z0, Z0, NBIG, BIG, "Relief Inner Radius"))),
-                       ycyl(Z0, Z0, neg(hw), "Bearing B Inner Y", "Tip Radius")),
-        "PRINTED PART 1. The rotor: cups, bore and bearing relief cut, then trimmed to the tip radius and the two faces.")
+                       uni(ycyl(Z0, Z0, neg(hw), hw, "Tip Radius"), ycyl(Z0, Z0, Z0, "Bearing B Inner Y", "Hub Boss Radius"))),
+        "PRINTED PART 1. The rotor as printed: cups, bore (under size, reamed at assembly) and bearing relief cut, then trimmed to the tip radius and the two faces. Only the hub boss stands beyond the faces.")
     log("rotor")
 
     # ------------------------------------------------------------------------------------
@@ -370,11 +380,11 @@ with nb.paused_updates():
         return uni(box(sub("Nozzle Shoulder X", "Nozzle Boss Wall"), y1, sub(zj, bar_out), "Nozzle Boss End X", y2, add(zj, bar_out)),
                    box("Nozzle Boss Start X", y1, sub(zj, nose_out), "Nozzle Shoulder X", y2, add(zj, nose_out)))
 
-    var("Nozzle Slot", uni(box("Nozzle Shoulder X", neg(nb_half), sub(zj, nb_half), BIG, BIG, add(zj, nb_half)),
+    var("Nozzle Slot", uni(box("Nozzle Shoulder X", mul(half("Nozzle Bar Size"), -1.0), sub(zj, nb_half), BIG, BIG, add(zj, nb_half)),
                            # the nose tunnel runs on to the wheel centre line, so the jet always has an open
                            # path into the chamber however far back the nose sits in the wall
                            box(Z0, neg(sn_half), sub(zj, sn_half), add("Nozzle Shoulder X", EPS), BIG, add(zj, sn_half))),
-        "Slot the nozzle drops into from the front: the bar, and a tunnel for the nose into the chamber. The cover closes it.")
+        "Slot the nozzle presses into from the front: the bar, and a tunnel for the nose into the chamber. The slot floor is the seat that centres the jet on the buckets, so it has no clearance; the cover closes the slot and holds the bar on the floor.")
     sx = "Skid Offset"
     hole_y = add("Cover Boss Y", half("Skid Front Extension"))
     var("Skids", F(ARRAY, subt(uni(box(mul(add(sx, half("Skid Width")), -1.0), neg(back), "Ground Z",
@@ -411,14 +421,22 @@ with nb.paused_updates():
                                for z in (add(zj, "Slot Rib Offset"), sub(zj, "Slot Rib Offset"))]),
             "Four crush ribs on the upper and lower walls of the nozzle slot. The bar presses in against them and seats on the slot floor, which centres the jet on the buckets.")
         body, cover = uni(body, "Seat Ribs A", "Slot Ribs"), uni(cover, "Seat Ribs B")
-    var("Housing Body", body, "PRINTED PART 2. Housing body: round ring and back wall, bearing A boss, exhaust window, nozzle slot, four bolt lobes and the two skids. Prints on its back face.")
-    var("Housing Cover", cover, "PRINTED PART 3. Cover: a flat disc with the bearing B boss, four bolt lobes and an ear that closes the nozzle slot. Prints on its inner face.")
+    rib_step, rib_half = div("Full Turn", R("Stiffening Rib Count", "scalar")), half("Stiffening Rib Thickness")
+    var("Body Ribs", F(POLAR, box(sub("Bearing Boss Radius", EPS), mul(add("Bearing A Offset", EPS), -1.0), mul(rib_half, -1.0),
+                                  add("Web Radius", EPS), neg(hc), rib_half), rib_step, "Stiffening Rib Count", "Shaft Axis"),
+        "Radial ribs inside the body, from the bearing A boss to the thick rim of the back wall. They make the thin back wall stiff along the shaft.")
+    var("Cover Ribs", F(POLAR, box(sub("Bearing Boss Radius", EPS), sub("Cover Front Y", EPS), mul(rib_half, -1.0),
+                                   "Cover Rib Outer Radius", "Cover Boss Y", rib_half), rib_step, "Stiffening Rib Count", "Shaft Axis"),
+        "Radial ribs on the front of the cover, from the bearing B boss toward the bolts, as tall as the boss. They print upward from the cover plate.")
+    body, cover = uni(body, "Body Ribs"), uni(cover, "Cover Ribs")
+    var("Housing Body", body, "PRINTED PART 2. Housing body: round ring and back wall, bearing A boss and its ribs, exhaust window, nozzle slot, four bolt lobes and the two skids. Prints on its back face.")
+    var("Housing Cover", cover, "PRINTED PART 3. Cover: a flat disc with the bearing B boss and its ribs, four bolt lobes and an ear that closes the nozzle slot and holds the nozzle down. Prints on its inner face.")
     log("housing")
 
     # ------------------------------------------------------------------------------------
     section("05 Nozzle",
-            "05 NOZZLE. The one machined part: 6061 from 3/4 in square bar, three setups on a 3 axis mill. A "
-            "1/4-18 NPT inlet, a 3/16 feed bore, and a converging-diverging throat in a reduced nose. A half "
+            "05 NOZZLE. The one machined part: 6061 from square bar, three setups on a 3 axis mill. A "
+            "1/4-18 NPT inlet, a feed bore, and a converging-diverging throat in a reduced nose. A half "
             "round notch across the top takes one housing bolt, which keys the nozzle in place.")
     half_bar, half_snout = half("Nozzle Bar Size"), half("Snout Size")
     var("Nozzle Blank", uni(box("Nozzle Shoulder X", neg(half_bar), sub(zj, half_bar), "Nozzle Inlet X", half_bar, add(zj, half_bar)),
@@ -548,13 +566,17 @@ with nb.paused_updates():
     thread_end = add("Shoulder End Y", "Shaft Thread Length")
     shaft_thread = ycyl(Z0, Z0, sub("Shoulder End Y", EPS), thread_end, half("Shaft Thread Diameter"))
     head = ycyl(Z0, Z0, neg(head_y), neg(bax), half("Screw Head Diameter"))
-    nut_y1 = add("Bearing B Outer Y", "Shaft Washer Thickness")
-    var("Coupling Nut Hex", B(sub("Shaft Hex Radius", half("Coupling Nut Width"))), "Unbounded 1/2 in hex prism on the shaft axis.")
+    lock_y1 = add("Bearing B Outer Y", "Shaft Washer Thickness")
+    var("Coupling Nut Start Y", add(lock_y1, "Shaft Lock Washer Thickness"), "Inner face of the coupling nut, in front of the two washers.")
+    nut_y1 = "Coupling Nut Start Y"
+    var("Coupling Nut Hex Field", sub("Shaft Hex Radius", half("Coupling Nut Width")), "Field of a 1/2 in hexagon about the shaft axis. Negative inside.")
+    var("Coupling Nut Hex", R("Coupling Nut Hex Field", "body"), "Unbounded 1/2 in hex prism on the shaft axis.")
     nut_blank = inter("Coupling Nut Hex", ycyl(Z0, Z0, nut_y1, add(nut_y1, "Coupling Nut Length"), "Coupling Nut Width"))
     if DETAIL:
         st = un_thread("X", "Z", "Y", "Shaft Threads per Inch", "Shaft Thread Diameter", "Shaft Thread", "5/16-18 shaft thread")
         shaft_thread = inter(st, shaft_thread)
-        var("Hex Socket Prism", B(sub("Shaft Hex Radius", half("Hex Socket Size"))), "Unbounded 3/16 in hex prism on the shaft axis.")
+        var("Hex Socket Field", sub("Shaft Hex Radius", half("Hex Socket Size")), "Field of a 3/16 in hexagon about the shaft axis. Negative inside.")
+        var("Hex Socket Prism", R("Hex Socket Field", "body"), "Unbounded 3/16 in hex prism on the shaft axis.")
         var("Hex Socket", inter("Hex Socket Prism",
                                 ycyl(Z0, Z0, sub(neg(head_y), EPS), add(neg(head_y), "Hex Socket Depth"), "Hex Socket Size")),
             "The 3/16 hex socket in the screw head.")
@@ -564,8 +586,12 @@ with nb.paused_updates():
         nut_cut = ycyl(Z0, Z0, NBIG, BIG, half("Shaft Thread Diameter"))
     var("Shaft Screw", uni(head, ycyl(Z0, Z0, sub(neg(bax), EPS), "Shoulder End Y", half("Shaft Diameter")), shaft_thread),
         "PURCHASED. The shaft: a 3/8 x 1-1/4 shoulder screw, 5/16-18 thread. Head against bearing A, shoulder through both bearings and the rotor.")
-    var("Shaft Washer", subt(ycyl(Z0, Z0, "Bearing B Outer Y", nut_y1, half("Shaft Washer Diameter")), ycyl(Z0, Z0, NBIG, BIG, add(half("Shaft Thread Diameter"), L(0.016)))),
-        "PURCHASED. 5/16 SAE flat washer on the inner race of bearing B.")
+    washer_bore = ycyl(Z0, Z0, NBIG, BIG, add(half("Shaft Thread Diameter"), L(0.008)))
+    var("Shaft Washer", subt(ycyl(Z0, Z0, "Bearing B Outer Y", lock_y1, half("Shaft Washer Diameter")), washer_bore),
+        "PURCHASED. Narrow 5/16 flat washer (9/16 in outside) on the inner race of bearing B.")
+    var("Shaft Lock Washer", subt(ycyl(Z0, Z0, lock_y1, nut_y1, half("Shaft Lock Washer Diameter")), washer_bore,
+                                  box(Z0, lock_y1, L(-0.02), BIG, nut_y1, L(0.02))),
+        "PURCHASED. 5/16 split lock washer under the coupling nut, shown flattened. It keeps the clamp on the rotor as the printed hub relaxes.")
     var("Coupling Nut", subt(nut_blank, nut_cut),
         "PURCHASED. 5/16-18 coupling nut. It clamps bearing, rotor and bearing against the screw head, and its 1/2 in hex is the output.")
 
@@ -574,7 +600,8 @@ with nb.paused_updates():
     u_b, v_b = add("X", "Bolt X"), add("Z", "Bolt Z")
     var("Bolt Hex Radius", fmax(fabs(u_b), add(mul(fabs(u_b), "Half"), mul(fabs(v_b), "Hex Factor"))),
         "Hexagon distance about the axis of the first bolt (lower, -X).")
-    var("Bolt Hex Prism", B(sub("Bolt Hex Radius", half("Bolt Head Width"))), "Unbounded 7/16 in hex prism on the first bolt axis: the bolt head and the nut are cut from it.")
+    var("Bolt Hex Field", sub("Bolt Hex Radius", half("Bolt Head Width")), "Field of a 7/16 in hexagon about the first bolt axis. Negative inside.")
+    var("Bolt Hex Prism", R("Bolt Hex Field", "body"), "Unbounded 7/16 in hex prism on the first bolt axis: the bolt head and the nut are cut from it.")
     var("Bolt End Y", sub(head_seat, "Bolt Length"), "Y of the threaded end of the bolts, behind the nut.")
     thread_start = add("Bolt End Y", "Bolt Thread Length")
     shank = ycyl(bx, bz, thread_start if DETAIL else "Bolt End Y", add(head_seat, EPS), half("Bolt Diameter"))
@@ -590,7 +617,7 @@ with nb.paused_updates():
     var("Bolt Washers", uni(washer("Cover Front Y", head_seat), washer(neg(nut_seat), neg("Liner Back Y"))),
         "PURCHASED. The two 1/4 SAE flat washers of one bolt: under the head and under the nut.")
     var("Bolt Nut", subt(inter("Bolt Hex Prism", ycyl(bx, bz, mul(add(nut_seat, "Nut Height"), -1.0), neg(nut_seat), "Bolt Head Width")), hole),
-        "PURCHASED. One 1/4-20 hex nut, on the flat back of the liner where a wrench or socket reaches it.")
+        "PURCHASED. One 1/4-20 nylon-insert lock nut (modelled as its hex), on the flat back of the liner where a wrench or socket reaches it.")
     var("Bolt Set", uni("Bolt", "Bolt Washers", "Bolt Nut"), "One bolt with its washers and nut, at the lower -X position.")
     var("Fasteners", F(ARRAY, "Bolt Set", Q((2, 1, 2)), vec(twice("Bolt X"), Z0, twice("Bolt Z"))),
         "All four bolts with their washers and nuts. The lower +X one passes through the notch in the nozzle and keys it.")
@@ -606,10 +633,23 @@ with nb.paused_updates():
     checks = [
         ("Stack", lambda: ge("Hub Boss Height", L(0.02)),
          "The shoulder screw is too short for the rotor width. Raise Shoulder Length to the next standard length or lower Bucket Width."),
-        ("Nozzle Fits", lambda: le("Bar Slot Half Size", hc),
-         "The nozzle bar is wider than the chamber, so the flat cover cannot close its slot. Use a narrower bar or raise Side Clearance."),
-        ("Bolt Clearance", lambda: ge(sqrt(add(sq("Bolt X"), sq("Bolt Z"))), add(add("Chamber Radius", half("Bolt Hole Diameter")), L(0.10))),
-         "A bolt hole is closer than 0.10 in to the chamber. Raise Snout Length or Nozzle Block Length, which move the bolts outward."),
+        ("Shaft Nut", lambda: ge(sub(add("Shoulder End Y", "Shaft Thread Length"), "Coupling Nut Start Y"), mul("Shaft Thread Diameter", 0.9)),
+         "The coupling nut has less than 0.9 diameters of thread on the shaft screw. Use thinner washers under it."),
+        ("Shaft Clearances", lambda: all_of([le("Shaft Washer Diameter", sub("Bearing Outer Ring Bore", L(0.10))),
+                                             le("Shaft Lock Washer Diameter", sub("Bearing Outer Ring Bore", L(0.10))),
+                                             ge(sub("Shaft Opening Diameter", "Coupling Nut Width"), L(0.15)),
+                                             le("Hub Boss Radius", half("Bearing Inner Ring Diameter")),
+                                             le("Relief Inner Radius", half("Bearing Outer Ring Bore")),
+                                             ge("Relief Outer Radius", add(half("Bearing Outer Diameter"), L(0.02)))]),
+         "Something that turns with the shaft would touch something that does not. Keep both shaft washers 0.10 in inside the bearing outer ring bore, the shaft opening 0.15 in over the coupling nut, the hub boss inside the bearing inner ring, and the relief ring from inside the outer ring bore to 0.02 in past the bearing."),
+        ("Side Clearance", lambda: F(AND, ge("Side Clearance", L(0.06)), le("Side Clearance", L(0.13))),
+         "The gap beside the rotor, which follows from the nozzle bar size, is outside 0.06 to 0.13 in. Use the next standard Nozzle Bar Size or change Bucket Width."),
+        ("Bearing Seats", lambda: ge(sub("Bearing A Offset", hc), mul(BW, 0.6)),
+         "Less than 60% of bearing A sits inside its seat, because the chamber is wide. Use a smaller Nozzle Bar Size or the next Shoulder Length."),
+        ("Bolt Clearance", lambda: all_of([ge("Bolt Circle Radius", add(add("Chamber Radius", half("Bolt Hole Diameter")), L(0.10))),
+                                           ge(sub("Bolt Circle Radius", half("Bolt Hole Diameter")), add(Rl, L(0.05))),
+                                           ge("Bolt Boss Radius", half("Washer Outer Diameter"))]),
+         "A bolt hole is closer than 0.10 in to the chamber or 0.05 in to the liner core, or the bolt lobes are smaller than the washers. Raise Snout Length or Nozzle Block Length (they move the bolts outward), lower Wall Thickness, or raise Bolt Boss Radius."),
         ("Nozzle Key", lambda: ge(sub("Nozzle Block Length", "Plenum Depth"), L(0.55)),
          "The nozzle has less than 0.55 in of solid bar between its shoulder and the inlet plenum for the key notch. Raise Nozzle Block Length."),
         ("Bolt Length", lambda: F(AND, ge("Bolt Length", add(add("Bolt Grip", "Nut Height"), L(0.10))), le(sub("Bolt Length", "Bolt Thread Length"), "Bolt Grip")),
@@ -618,8 +658,9 @@ with nb.paused_updates():
          "The nozzle shoulder has less than 0.08 in of housing wall to seat on. Raise Snout Length."),
         ("Exhaust Window", lambda: le(sqrt(sub(sq(Rc), sq("Exhaust Window Z"))), sub(sub("Bolt X", "Bolt Boss Radius"), L(0.10))),
          "The exhaust window reaches the lower bolt lobes. Lower Exhaust Window Height."),
-        ("Exhaust Area", lambda: ge(mul("Outlet Width", "Duct Gap"), mul(sq("Exit Diameter"), 15.708)),
-         "The liner outlet is smaller than 20 nozzle exit areas, which would raise the pressure in the casing and cost power. Raise Duct Gap or Outlet Width."),
+        ("Exhaust Area", lambda: F(AND, ge(mul("Outlet Width", "Duct Gap"), mul(sq("Exit Diameter"), 15.708)),
+                                   ge(mul(sqrt(sub(sq(Rl), sq("Exhaust Window Z"))), 2.0), "Outlet Width")),
+         "The liner outlet is smaller than 20 nozzle exit areas, or the gap just above the exhaust window is narrower than the outlet. Either raises the pressure in the casing and costs power. Raise Duct Gap, Outlet Width or Exhaust Window Height."),
         ("Liner Outlet", lambda: le(half("Outlet Width"), sub(sub("Bolt X", "Bolt Boss Radius"), L(0.20))),
          "The liner outlet runs into the upper bolt lobes. Lower Outlet Width."),
         ("Head Clearance", lambda: ge(sub("Duct Gap", sub("Screw Head Height", "End Wall Thickness")), L(0.05)),
@@ -633,7 +674,7 @@ with nb.paused_updates():
          "The cups cut through the rim into the lightening dish. Raise Rim Thickness."),
         ("Bucket Spacing", lambda: le(add("Bucket Thickness", L(0.08)), mul(sub("Pitch Radius", "Bucket Half Length"), div(6.2831853, R("Bucket Count", "scalar")))),
          "Buckets are closer than 0.08 in at the root. Lower Bucket Count or raise Pitch Radius."),
-        ("Printable Walls", lambda: all_of([ge("Bucket Lip Thickness", "Minimum Printable Wall"), ge("TPMS Wall Thickness", "Minimum Printable Wall"),
+        ("Printable Walls", lambda: all_of([ge("Bucket Lip Thickness", "Minimum Printable Wall"), ge(mul("TPMS Wall Thickness", 0.95), "Minimum Printable Wall"),
                                             ge("Facesheet Thickness", "Minimum Printable Wall"), ge("Backplate Thickness", twice("Minimum Printable Wall")),
                                             ge("End Wall Thickness", twice("Minimum Printable Wall")), ge("Liner Rim Thickness", twice("Minimum Printable Wall")),
                                             le("Web Thickness", "Rotor Width")]),
@@ -652,26 +693,41 @@ with nb.paused_updates():
     # ------------------------------------------------------------------------------------
     section("09 Visualization",
             "09 VISUALIZATION. The only bodies meant to be shown. Seven coloured groups make the assembly; "
-            "the same groups are cut by a section plane and spread into an exploded view. Show one set at a "
-            "time. Construction bodies in the other sections stay hidden so the file stays light.")
+            "the same groups are cut by a section plane, and the parts are spread along the shaft in the "
+            "order of assembly for the exploded view. Show one set at a time. Construction bodies in the "
+            "other sections stay hidden so the file stays light.")
     groups = [
-        ("Housing Body", R("Housing Body"), (0.0, 0.0, 0.0)),
-        ("Cover", R("Housing Cover"), (0.0, 2.0, 0.0)),
-        ("Rotor", R("Rotor"), (0.0, 1.0, 0.0)),
-        ("Exhaust Liner", R("Exhaust Liner"), (0.0, -1.3, 0.0)),
-        ("Nozzle", R("Nozzle"), (1.2, 0.0, 0.0)),
-        ("Shaft and Bearings", uni("Bearings", "Shaft Screw", "Shaft Washer", "Coupling Nut"), (0.0, -4.2, 0.0)),
-        ("Fasteners", R("Fasteners"), (0.0, 4.2, 0.0)),
+        ("Housing Body", R("Housing Body")),
+        ("Cover", R("Housing Cover")),
+        ("Rotor", R("Rotor")),
+        ("Exhaust Liner", R("Exhaust Liner")),
+        ("Nozzle", R("Nozzle")),
+        ("Shaft and Bearings", uni("Bearings", "Shaft Screw", "Shaft Washer", "Shaft Lock Washer", "Coupling Nut")),
+        ("Fasteners", R("Fasteners")),
     ]
-    for g, expr, _ in groups:
+    for g, expr in groups:
         var("View " + g, expr, "Assembly view: %s." % g.lower(), show=True)
     var("Section Plane", F(PLANE, pt(Z0, "Section Offset", Z0), Q((0.0, 1.0, 0.0))),
         "The cutting plane. Its normal is +Y by default (a cut through the jet); set it to (1, 0, 0) to cut through the shaft instead.")
     var("Section Keep", R("Section Plane", "body"), "The half of space that is kept: behind the plane.")
-    for g, _, _ in groups:
+    for g, _ in groups:
         var("Section " + g, inter("View " + g, "Section Keep"), "Section view: %s." % g.lower())
-    for g, _, k in groups:
-        var("Exploded " + g, F(MOVE, "View " + g, vec(mul("Explode Distance", k[0]), mul("Explode Distance", k[1]), mul("Explode Distance", k[2]))),
+    # The exploded view is laid out along the shaft in the order of assembly, so the shaft
+    # parts are split up: the screw comes in from the back, bearing A sits in the body,
+    # bearing B, the washers and the coupling nut go on in front of the rotor.
+    exploded = [
+        ("Exhaust Liner", R("View Exhaust Liner"), (0.0, -1.3, 0.0)),
+        ("Shaft Screw", R("Shaft Screw"), (0.0, -4.2, 0.0)),
+        ("Housing Body", R("View Housing Body"), (0.0, 0.0, 0.0)),
+        ("Nozzle", R("View Nozzle"), (1.2, 0.0, 0.0)),
+        ("Bearing A", R("Bearing A"), (0.0, 0.9, 0.0)),
+        ("Rotor", R("View Rotor"), (0.0, 1.9, 0.0)),
+        ("Shaft Front", uni("Bearing B", "Shaft Washer", "Shaft Lock Washer", "Coupling Nut"), (0.0, 2.9, 0.0)),
+        ("Cover", R("View Cover"), (0.0, 4.6, 0.0)),
+        ("Fasteners", R("View Fasteners"), (0.0, 7.2, 0.0)),
+    ]
+    for g, expr, k in exploded:
+        var("Exploded " + g, F(MOVE, expr, vec(mul("Explode Distance", k[0]), mul("Explode Distance", k[1]), mul("Explode Distance", k[2]))),
             "Exploded view: %s." % g.lower())
     finish(first_section)
     log("visualization")
@@ -682,22 +738,25 @@ print("NOT OK:", _bad if _bad else "none")
 print("blocks", STATE["count"], "variables", STATE["vars"], "sections", [s["name"] for s in nb.list_sections()])
 for _n in ("Hub Boss Height", "Back Face Offset", "Cover Boss Y", "Housing Outer Radius", "Liner Back Y", "Bolt Grip", "Bolt Z", "Nozzle Exit X",
            "Nozzle Shoulder X", "Nozzle Inlet X", "Tip Radius", "Rotor Width", "Ground Z", "Largest Print Size", "All Design Checks Pass"):
-    print("  %-26s %s" % (_n, value(_n)))
-# Every scalar the notebook holds, read back from nTop, for the drawing, BOM and report.
+    print("  %-26s %s" % (_n, read(_n)))
+# Every scalar the notebook holds, read back from nTop in inch units, for the drawing, BOM and report.
 _vals = {}
 for _s in nb.list_sections()[:3] + nb.list_sections()[7:8]:
     for _b in nb.list_blocks(_s["id"]):
         if TYPES.get(_b["id"]) in ("real", "integer", "bool"):
             try:
-                _vals[_b["id"]] = nb.get_block_input(_b["id"], "Input")
+                _vals[_b["id"]] = read(_b["id"])
             except Exception:
                 pass
 # A trial build saved somewhere else writes its values beside its own notebook, so it
 # cannot replace the ones the documents are made from.
 _values_path = (ROOT + "/ntop/build/notebook_values.json" if OUT == ROOT + "/ntop/Hackallax_Air_Motor.ntop"
                 else os.path.splitext(OUT)[0] + "_values.json")
-with open(_values_path, "w") as _f:
-    json.dump({"detail": DETAIL, "blocks": STATE["count"], "variables": STATE["vars"], "not_ok": _bad, "values": _vals}, _f, indent=1)
 if not _bad:
+    with open(_values_path, "w") as _f:
+        json.dump({"detail": DETAIL, "blocks": STATE["count"], "variables": STATE["vars"], "not_ok": _bad,
+                   "design_checks": len(checks), "values": _vals}, _f, indent=1)
     nb.save_notebook_as(OUT)
     print("saved", OUT)
+else:
+    raise RuntimeError("the notebook has blocks that did not build; nothing was saved: %s" % _bad)

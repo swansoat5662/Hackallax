@@ -13,7 +13,7 @@ variables
   uniform_uncertain = 8
     descriptors  'throat_dia' 'area_ratio' 'pitch_radius' 'bucket_count' 'width_ratio' 'exit_angle' 'web_thickness' 'speed_ratio'
     lower_bounds 0.09 1 1.25 12 2.6 20 0.15 0.12
-    upper_bounds 0.156 1.9 2.75 30 4 35 0.45 0.5
+    upper_bounds 0.1562 1.9 2.75 30 4 35 0.45 0.5
 
 interface
   analysis_drivers = 'C:/Users/andrewswanson/AppData/Local/Python/pythoncore-3.14-64/python.exe -B driver.py'

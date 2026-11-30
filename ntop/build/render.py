@@ -17,7 +17,7 @@ ONLY = globals().pop("RENDER_ONLY", None)
 NOTEBOOK = "C:/Users/andrewswanson/Desktop/Hackallax/ntop/Hackallax_Air_Motor.ntop"
 LOG = ROOT + "/ntop/build/render.log"       # noqa: F821  (ROOT comes from views.py)
 PARTS = ["Housing Body", "Housing Cover", "Rotor", "Exhaust Liner", "Nozzle", "Bearing A", "Bearing B",
-         "Shaft Screw", "Shaft Washer", "Coupling Nut", "Fasteners"]
+         "Shaft Screw", "Shaft Washer", "Shaft Lock Washer", "Coupling Nut", "Fasteners"]
 
 
 def gpu_mb():
@@ -67,7 +67,10 @@ core_y = -(V["Core Front Y"] + 0.5 * V["Unit Cell Size"])          # middle of t
 liner_y = -0.5 * (V["Back Face Offset"] + V["Liner Back Y"])        # middle of the liner
 ALL = PARTS
 FRONT, BACK = (0.9, 1.25, 0.55), (0.9, -1.25, 0.5)
-BUILD = ["Housing Body", "Bearing A", "Nozzle", "Rotor", "Housing Cover", "Bearing B"]
+# the order of assembly: bearing A; nozzle; shaft, rotor, bearing B and nut; cover; liner and bolts
+STEP1, STEP2 = ["Housing Body", "Bearing A"], ["Housing Body", "Bearing A", "Nozzle"]
+STEP3 = STEP2 + ["Shaft Screw", "Rotor", "Bearing B", "Shaft Washer", "Shaft Lock Washer", "Coupling Nut"]
+STEP4 = STEP3 + ["Housing Cover"]
 
 # name: (what to show, direction to look from, target, view width, pixel size)
 SHOTS = [
@@ -75,18 +78,18 @@ SHOTS = [
     ("back", lambda: show_views("View"), BACK, (0.1, 0, mid), 1.62 * height, (1600, 1500)),
     ("section_jet", lambda: (section_plane((0, 1, 0)), show_views("Section")), (0, 1, 0), (0.05, 0, mid), 1.1 * height, (1700, 1750)),
     ("section_shaft", lambda: (section_plane((1, 0, 0)), show_views("Section")), (1, 0, 0), (0, 0, mid), 1.06 * height * 1100 / 2000, (1100, 2000)),
-    ("exploded", lambda: (section_plane((0, 1, 0)), show_views("Exploded")), (1.0, 0.55, 0.4), (0.4, 0, mid), 2.3 * height, (2100, 1300)),
+    ("exploded", lambda: (section_plane((0, 1, 0)), show_views("Exploded")), (1.0, 0.5, 0.4), (0.4, 1.7, mid), 2.9 * height, (2300, 1300)),
     ("rotor", lambda: show_parts(["Rotor"]), (0.55, 1.0, 0.45), (0, 0, 0), 2.3 * R, (1400, 1300)),
-    ("nozzle", lambda: show_parts(["Nozzle"]), (0.9, -1.0, 0.6), (V["Nozzle Shoulder X"] + 0.4, 0, -V["Pitch Radius"]), 2.6, (1400, 1100)),
+    ("nozzle", lambda: show_parts(["Nozzle"]), (0.9, -1.0, 0.6), (V["Nozzle Shoulder X"] + 0.4, 0, -V["Pitch Radius"]), 2.8, (1400, 1100)),
     ("liner_cut", lambda: (section_plane((0, 1, 0), (0, core_y, 0)), show_views("Section", only=["Exhaust Liner"])),
      (0.0, 1, 0.0), (0, 0, -0.1), 2.3 * R, (1600, 1600)),
     # across the back wall, the gap and the liner, at the top edge of the exhaust window
     ("liner_depth", lambda: (section_plane((1, 0, 0)), show_views("Section", only=["Exhaust Liner", "Housing Body"])),
      (1, 0, 0), (0, -0.5 * (V["Liner Back Y"] + V["Half Rotor Width"]), -V["Exhaust Window Z"] + 0.3), 1.2, (1500, 1300)),
-    ("step1", lambda: (section_plane((0, 1, 0)), show_parts(BUILD[:2])), (0.6, 1.2, 0.6), (0.1, 0, mid), 1.5 * height, (1500, 1300)),
-    ("step2", lambda: show_parts(BUILD[:4]), (0.6, 1.2, 0.6), (0.1, 0, mid), 1.5 * height, (1500, 1300)),
-    ("step3", lambda: show_parts(BUILD), (0.6, 1.2, 0.6), (0.1, 0, mid), 1.5 * height, (1500, 1300)),
-    ("step4", lambda: show_parts(BUILD + ["Shaft Screw", "Shaft Washer", "Coupling Nut"]), (0.6, 1.2, 0.5), (0.1, 0, mid), 1.5 * height, (1500, 1300)),
+    ("step1", lambda: (section_plane((0, 1, 0)), show_parts(STEP1)), (0.6, 1.2, 0.6), (0.1, 0, mid), 1.5 * height, (1500, 1300)),
+    ("step2", lambda: show_parts(STEP2), (0.6, 1.2, 0.6), (0.1, 0, mid), 1.5 * height, (1500, 1300)),
+    ("step3", lambda: show_parts(STEP3), (0.6, 1.2, 0.6), (0.1, 0, mid), 1.5 * height, (1500, 1300)),
+    ("step4", lambda: show_parts(STEP4), (0.6, 1.2, 0.5), (0.1, 0, mid), 1.5 * height, (1500, 1300)),
     ("step5", lambda: show_parts(ALL), BACK, (0.1, 0, mid), 1.62 * height, (1500, 1400)),
     ("step6", lambda: show_parts(ALL), (1.0, 0.7, 0.35), (0.5, 0, mid), 1.55 * height, (1500, 1400)),
 ]

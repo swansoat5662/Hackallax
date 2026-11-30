@@ -1,28 +1,28 @@
 {
  "density_lb_in3": 0.0459,
- "seconds": 12.1,
+ "seconds": 11.8,
  "parts": {
   "Rotor": {
-   "volume_in3": 6.879,
-   "weight_lb": 0.3158,
-   "weight_g": 143.2
+   "volume_in3": 6.16,
+   "weight_lb": 0.2828,
+   "weight_g": 128.3
   },
   "Housing Body": {
-   "volume_in3": 9.253,
-   "weight_lb": 0.4247,
-   "weight_g": 192.6
+   "volume_in3": 8.958,
+   "weight_lb": 0.4112,
+   "weight_g": 186.5
   },
   "Housing Cover": {
-   "volume_in3": 2.69,
-   "weight_lb": 0.1235,
-   "weight_g": 56.0
+   "volume_in3": 3.023,
+   "weight_lb": 0.1388,
+   "weight_g": 62.9
   },
   "Exhaust Liner": {
-   "volume_in3": 6.603,
-   "weight_lb": 0.3031,
-   "weight_g": 137.5
+   "volume_in3": 6.456,
+   "weight_lb": 0.2963,
+   "weight_g": 134.4
   }
  },
- "total_in3": 25.425,
- "total_g": 529.3
+ "total_in3": 24.597,
+ "total_g": 512.1
 }

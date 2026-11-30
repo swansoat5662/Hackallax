@@ -78,7 +78,7 @@ sharing any of it; sharing is optional.
 - **Version:** 6.4.3
 - **Where:** `add_block`, `connect_block_property` inside `paused_updates()`
 - **Expected:** With updates paused, the cost of adding a block stays roughly constant.
-- **Happened:** Building one notebook live inside a single `paused_updates()`: the first 100 blocks took about 4 s, blocks 600 to 830 took about 150 s, and the whole 1,035 blocks (263 top-level variables) took 500 s. Every block built `e_OK`; only the time grew.
+- **Happened:** Building one notebook live inside a single `paused_updates()`: the first 100 blocks took about 4 s, blocks 600 to 830 took about 150 s, and the whole 1,035 blocks (263 top-level variables) took 500 s. Every block built `e_OK`; only the time grew. Later the same day, adding about 400 scratch blocks (78 intersections, each with a Mass Properties block and a multiply) to the finished 1,291 block notebook took 700 s in one run and 1,249 s in the next run of the same script on the same reopened file, so the cost per call also varies by a factor of nearly two between runs.
 - **Repro:** add several hundred nested arithmetic blocks in one `paused_updates()` and time each hundred.
 - **Workaround:** none found; kept the top level to named variables and nested everything else.
 - **Impact:** slowed
@@ -102,4 +102,32 @@ sharing any of it; sharing is optional.
 - **Repro:** wire `volume` of a built Mass Properties block into a `core.var<real>`, then read it.
 - **Workaround:** pass the property through a math block (multiply by a unitless 1), name that block as the variable, and read it.
 - **Impact:** slowed
+- **Confidence:** high
+
+## 2026-11-29 · Surprising · unit setting after a restart
+- **Version:** 6.4.3
+- **Where:** `get_block_input`, `get_block_input_units`, `view.set_camera`; `scripts/restart_ntop.ps1`
+- **Expected:** A notebook authored with every value sent in inches reads back in inches after nTop is restarted on the saved file.
+- **Happened:** Before the restart the session was in inches. After `restart_ntop.ps1` killed and relaunched nTop on the same file, `get_block_input("Pitch Radius", "Input")` returned 66.802 with units `mm`, derived values and Mass Properties volumes came back in mm and mm3, and `view.get_camera()` reported the saved camera in millimetres. The geometry was unchanged. Nothing in the console API sets the session's unit system.
+- **Repro:** set the session to inches, build and save, kill and relaunch nTop on the file, read any length.
+- **Workaround:** read every value through `get_block_input_meta` and convert by its `units`; scale camera positions by the session's length unit (`ntop/build/units.py`). The user still has to switch the display back to inches by hand.
+- **Impact:** slowed
+- **Confidence:** high
+
+## 2026-11-29 · Surprising · Mass Properties of an empty body
+- **Version:** 6.4.3
+- **Where:** `mass_properties<implicit,real_field,real>[1.1.0]` on a `boolean_intersect` of two bodies that do not meet
+- **Expected:** A volume of 0, or an error state.
+- **Happened:** The block stays `e_DIRTY` indefinitely with no error, and so does a variable wired to its `volume`. Two bodies that only touch build normally and give 0.0. A script that waited for `e_OK` on each of 55 such measurements with a 15 minute limit apiece held the console for 40 minutes before the client timed out, and nTop then sat at 0% CPU with the console unreachable until it was restarted.
+- **Repro:** intersect two bodies with disjoint bounding boxes, wire the result into Mass Properties, poll `block_state`.
+- **Workaround:** poll all measurements together and stop when none has finished for a while; treat the ones still dirty as empty. Log progress to a file so a stall is visible from outside.
+- **Impact:** blocked
+- **Confidence:** high
+
+## 2026-11-29 · Positive · restart script
+- **Version:** 6.4.3
+- **Where:** `skills/ntop-notebook-api/scripts/restart_ntop.ps1`
+- **Expected:** A way out of a console call that cannot be interrupted.
+- **Happened:** It killed nTop, relaunched it on the saved notebook, opened the Python Console and had the SSH console answering in 22 s, first try.
+- **Impact:** positive
 - **Confidence:** high

@@ -1,0 +1,7 @@
+# Scripts keep Unix line endings on every machine: bash cannot run a script with CRLF.
+* text=auto
+*.sh text eol=lf
+*.py text eol=lf
+*.ntop binary
+*.pdf binary
+*.png binary

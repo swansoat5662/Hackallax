@@ -4,7 +4,8 @@
 #   bash run_all.sh                    every stage, in order
 #   bash run_all.sh study              Dakota: Latin hypercube, optimisation, robustness (about 10 min)
 #   bash run_all.sh notebook           build the nTop notebook, colour it, probe the clearances, weigh the prints (about 12 min)
-#   bash run_all.sh pictures           render the report and assembly pictures (about 1 min)
+#   bash run_all.sh pictures           render the report and assembly pictures (about 2 min)
+#   bash run_all.sh audit              intersect every pair of parts, prove the clearances and tool access (15 to 25 min)
 #   bash run_all.sh docs               drawing, bill of materials, instructions, report, PDFs
 #
 # The notebook and pictures stages need nTop running with a notebook open and the Python
@@ -17,15 +18,16 @@ PY="${PYTHON:-C:/Users/andrewswanson/AppData/Local/Python/pythoncore-3.14-64/pyt
 EDGE="${EDGE:-C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe}"
 HERE="$(pwd -W 2>/dev/null || pwd)"
 NOTEBOOK="$HERE/ntop/Hackallax_Air_Motor.ntop"
-STAGES="${*:-study notebook pictures docs}"
+STAGES="${*:-study notebook pictures audit docs}"
 ntc() { "$PY" -B tools/ntc.py "$@"; }
 
 for stage in $STAGES; do
   echo "== $stage"
   case "$stage" in
     study)
-      "$PY" -B dakota/run_study.py
-      "$PY" -B model/make_design.py dakota/chosen_design.json
+      "$PY" -B dakota/run_study.py lhs moga free
+      "$PY" -B model/make_design.py dakota/chosen_design.json   # round, polish on the makeable grid, write design.json
+      "$PY" -B dakota/run_study.py robust                       # rig and physics unknowns, on the built design
       ;;
     notebook)
       ntc -f ntop/build/nb.py -f ntop/build/build.py -t 3000
@@ -35,9 +37,15 @@ for stage in $STAGES; do
       ntc -f ntop/build/verify.py -t 900
       "$PY" -B -c "import json,sys; v=json.load(open('ntop/build/verify.json')); sys.exit(0 if v['all_clear'] else 'probes failed: see ntop/build/verify.json')"
       ntc -f ntop/build/measure.py -t 900                  # printed volume of each part, to ntop/build/material.json
+      "$PY" -B model/check_liner.py                        # every facesheet hole against the lattice; real wall thickness
       ;;
     pictures)
       ntc -l "notebook.open_notebook(r'$NOTEBOOK')" -f ntop/build/views.py -f ntop/build/render.py -t 3000
+      ;;
+    audit)
+      ntc -l "notebook.open_notebook(r'$NOTEBOOK')" -f ntop/build/audit.py -t 3000   # progress in ntop/build/audit.log
+      ntc -l "notebook.open_notebook(r'$NOTEBOOK')"       # leave nTop on the saved notebook, without the audit's scratch blocks
+      "$PY" -B -c "import json,sys; a=json.load(open('ntop/build/audit.json')); sys.exit(0 if a['ok'] else 'audit found problems: see ntop/build/audit.json')"
       ;;
     docs)
       "$PY" -B docs/make_drawing.py
@@ -51,7 +59,7 @@ for stage in $STAGES; do
       fi
       ;;
     *)
-      echo "unknown stage: $stage (use study, notebook, pictures or docs)" >&2
+      echo "unknown stage: $stage (use study, notebook, pictures, audit or docs)" >&2
       exit 1
       ;;
   esac

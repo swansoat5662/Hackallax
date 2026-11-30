@@ -89,18 +89,26 @@ def absorption(f, holes, ln, c, mach, spl_db=None):
             s_face = (math.pi / 4 * d * d) / (cell * cell)            # against the facesheet
             r = (math.sqrt(8 * NU * w) * (1 + t / d) / c + 0.3 * mach) / s_face
             r += (1 - s_face ** 2) / (2 * 0.76 ** 2 * c * s_face ** 2) * v_face * 0.5
+            # mass of the air in the hole against the stiffness of the channel behind it, at
+            # the channel's own section; divided by frac it is referred to the facesheet,
+            # like the resistance above
             x = (w * end_corrected_length(t, d, s_net) / (s_net * c)
-                 - 1 / math.tan(w * depth / c)) * frac
+                 - 1 / math.tan(w * depth / c)) / frac
             y += 1 / complex(r, x)
         z = 1 / y
         v_face = 2 * p_inc / (rho_c * abs(1 + z))                     # velocity through the face
     return 4 * z.real / ((1 + z.real) ** 2 + z.imag ** 2)
 
 
+def sound_speed(design_doc):
+    """Speed of sound in the exhaust, m/s, at the temperature the turbine model's energy balance gives."""
+    return math.sqrt(1.4 * 287.05 * ((design_doc["performance"]["exhaust_temp_F"] - 32) / 1.8 + 273.15))
+
+
 def size(design_doc):
     """Pick the cell size and the two hole sizes for the design's bucket passing frequency."""
     target = design_doc["performance"]["bucket_pass_hz"]
-    c = math.sqrt(1.4 * 287.05 * ((params.LINER["exhaust_temp_F"] - 32) / 1.8 + 273.15))
+    c = sound_speed(design_doc)
     chosen = None
     for cell in params.LINER["cell_sizes"]:
         ln = dict(params.LINER, unit_cell=cell)
@@ -122,7 +130,7 @@ def size_for_cell(design_doc, cell):
     window_area = chamber_r ** 2 * math.acos(window_z / chamber_r) - window_z * math.sqrt(chamber_r ** 2 - window_z ** 2)
     outlet_z = math.sqrt(liner_r ** 2 - (ln["outlet_width"] / 2) ** 2)
     length = window_z + outlet_z                                 # lined run from window to outlet
-    c = math.sqrt(1.4 * 287.05 * ((ln["exhaust_temp_F"] - 32) / 1.8 + 273.15))
+    c = sound_speed(design_doc)
     g = geometry(ln)
     target = perf["bucket_pass_hz"]
     d_endo = math.floor(g["endo_hole_max"] * 200) / 200          # down to 0.005 in
@@ -150,6 +158,10 @@ def size_for_cell(design_doc, cell):
 
     db, alpha = duct_db(target)
     db_loud, alpha_loud = duct_db(target, ln["duct_sound_level_db"])
+    spectrum = [[f, duct_db(f)[1], duct_db(f)[0], duct_db(f, ln["duct_sound_level_db"])[1],
+                 duct_db(f, ln["duct_sound_level_db"])[0]] for f in range(1000, 16001, 125)]
+    peak = max(spectrum, key=lambda row: row[4])
+    band = [row[0] for row in spectrum if row[4] >= 0.5 * peak[4]]      # where it keeps half its peak, in dB
     out = {k: v for k, v in ln.items() if k != "cell_sizes"}
     out.update(g)
     out.update({
@@ -164,8 +176,9 @@ def size_for_cell(design_doc, cell):
         "open_area_pct": 100 * math.pi / 4 * (d_endo ** 2 + d_exo ** 2) / ln["unit_cell"] ** 2,
         "absorption_at_target": alpha, "attenuation_db_at_target": db,
         "absorption_at_target_loud": alpha_loud, "attenuation_db_at_target_loud": db_loud,
-        "spectrum": [[f, duct_db(f)[1], duct_db(f)[0], duct_db(f, ln["duct_sound_level_db"])[1],
-                      duct_db(f, ln["duct_sound_level_db"])[0]] for f in range(1000, 16001, 250)],
+        "peak_hz": peak[0], "peak_db_loud": peak[4], "band_low_hz": min(band), "band_high_hz": max(band),
+        "exhaust_temp_F": perf["exhaust_temp_F"],
+        "spectrum": spectrum,
     })
     return out
 

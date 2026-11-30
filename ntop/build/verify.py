@@ -27,6 +27,7 @@ import math
 import time
 
 ROOT = "C:/Users/andrewswanson/Desktop/Hackallax"
+exec(compile(open(ROOT + "/ntop/build/units.py", encoding="utf-8").read(), "units.py", "exec"))   # read(), app_scale()
 V = json.load(open(ROOT + "/ntop/build/notebook_values.json"))["values"]
 rp, tip, hw = V["Pitch Radius"], V["Tip Radius"], V["Half Rotor Width"]
 jet_r = 0.5 * V["Exit Diameter"] * 1.05
@@ -52,7 +53,7 @@ y_win = -0.5 * (back + V["Chamber Half Width"])
 z_win = -(rc - 0.5 * V["Exhaust Window Height"])
 probes.append(("exhaust", "Verify Stationary", (0.0, y_win, z_win)))                    # in the window
 probes.append(("exhaust", "Verify Stationary", (0.0, y_gap, z_win)))                    # behind the window
-for x, z in ((1.5, 0.0), (-1.5, 1.2), (0.0, 2.0), (1.0, rl - 0.25), (0.0, rl + 0.2)):  # up the gap and out of the outlet
+for x, z in ((1.5, 0.0), (-1.5, 1.2), (0.0, 2.0), (1.0, rl - 0.25), (0.0, rl + 0.04)):  # up the gap and through the outlet, where the rim would be
     probes.append(("exhaust", "Verify Stationary", (x, y_gap, z)))
 # liner: cell centres are at whole multiples of the cell size, corners half a cell away
 y_face, y_core = -(V["Duct Back Y"] + 0.5 * V["Facesheet Thickness"]), -(V["Core Front Y"] + 0.05)
@@ -92,7 +93,7 @@ with notebook.paused_updates():                               # noqa: F821
         notebook.add_variable(name, b)                                          # noqa: F821
         notebook.set_block_visibility(name, False)                              # noqa: F821
         names.append(name)
-values = [notebook.get_block_input(n, "Input") for n in names]                 # noqa: F821
+values = [read(n) for n in names]                                              # noqa: F821  (inches)
 notebook.delete_section(sec)                                                    # noqa: F821
 
 summary = {}

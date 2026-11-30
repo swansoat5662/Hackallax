@@ -1,0 +1,30 @@
+{
+ "endo_holes": 325,
+ "exo_holes": 332,
+ "endo_blocked": 0,
+ "exo_blocked": 0,
+ "endo_wrong_network": 0,
+ "exo_wrong_network": 0,
+ "endo_least_wall_clearance_in": 0.019837589531210884,
+ "exo_least_wall_clearance_in": 0.1038373944643753,
+ "least_hole_edge_to_rim_in": 0.10906077215860455,
+ "least_ligament_between_holes_in": 0.1288737822087165,
+ "open_area_pct_of_lined_area": 9.040690740588806,
+ "open_area_pct_per_cell": 9.78004942628645,
+ "wall_thickness_nominal_in": 0.035,
+ "wall_thickness_min_in": 0.03336447359869452,
+ "wall_thickness_median_in": 0.03445049375583949,
+ "wall_thickness_max_in": 0.03468751502762643,
+ "wall_points_measured": 40000,
+ "solid_fraction": 0.2829861111111111,
+ "depths_tested_in": [
+  0.0005,
+  0.005,
+  0.01,
+  0.02,
+  0.03
+ ],
+ "points_per_hole": 2885,
+ "all_holes_open": true,
+ "walls_printable": true
+}
