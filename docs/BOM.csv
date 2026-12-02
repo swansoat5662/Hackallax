@@ -1,14 +1,19 @@
 Item,Description,Size,Quantity,Source
-1,Housing body with skids,6.14 in diameter x 1.06 in deep; skids 1.96 in long,1,"FDM print, PETG, no support, back face on the bed"
-2,Housing cover,"6.14 in diameter x 0.08 in, 0.32 in bearing boss",1,"FDM print, PETG, no support, inner face on the bed"
-3,"Rotor, 17 buckets",5.62 in diameter x 0.72 in,1,"FDM print, PETG, solid, 0.1 mm layers, flat face on the bed"
-4,"Exhaust liner, Schwarz P core",6.14 in diameter x 0.64 in,1,"FDM print, PETG, no support, back face on the bed"
-5,Nozzle,"3/4 in square x 1.75 in, 1/4-18 NPT inlet, 0.1360 in throat",1,"Machined, 6061-T6 cold finished bar, 3 axis mill, see nozzle_drawing.pdf"
-6,"Shoulder screw (the shaft), alloy steel","3/8 in shoulder x 1-1/4 in long, 5/16-18 thread",1,Purchased
-7,"Ball bearing R6-2Z, shielded",3/8 x 7/8 x 9/32 in,2,Purchased
-8,"Flat washer, 5/16, narrow (AN960-516)",0.328 ID x 0.562 OD x 0.063 in,1,Purchased. Not SAE: 11/16 in OD is too near the bearing outer ring
-9,"Split lock washer, 5/16",0.322 ID x 0.583 OD x 0.078 in,1,Purchased
-10,"Coupling nut, 5/16-18",1/2 in hex x 7/8 in long,1,Purchased. Check the hex: 7/16 in ones are sold too
-11,"Hex head cap screw, 1/4-20, grade 5",2-1/2 in long,4,Purchased
-12,"Flat washer, 1/4 SAE",0.281 ID x 0.625 OD x 0.065 in,8,Purchased
-13,"Lock nut, nylon insert, 1/4-20",7/16 in hex x 5/16 in,4,Purchased
+1,Housing body with skids,7.65 in diameter x 1.15 in deep; skids 1.96 in long,1,"FDM print, PETG, no support, back face on the bed"
+2,Housing cover,"7.65 in diameter x 0.08 in, 0.23 in bearing boss",1,"FDM print, PETG, no support, inner face on the bed"
+3,"Rotor, 18 buckets",7.13 in diameter x 0.72 in,1,"FDM print, PETG, solid, 0.1 mm layers, flat face on the bed"
+4,"Exhaust liner, Schwarz P core",7.65 in diameter x 0.70 in,1,"FDM print, PETG, no support, back face on the bed"
+5,"Drive pulley, 16 teeth, HTD 5M","1.12 in over the flanges x 1.00 in long, 3/8 in bore",1,"FDM print, PETG, solid, 0.1 mm layers, no support, front face on the bed"
+6,"Generator pulley, 86 teeth, HTD 5M","5.34 in diameter x 1.39 in long, 5/8 in bore with 3/16 in keyway",1,"FDM print, PETG, 4 walls, 40% infill, no support, back face on the bed"
+7,Nozzle,"7/8 in square x 1.85 in, 1/4-18 NPT inlet, 0.1495 in throat",1,"Machined, 6061-T6 cold finished bar, 3 axis mill, see nozzle_drawing.pdf"
+8,"Shoulder screw (the shaft), alloy steel","3/8 in shoulder x 2-1/4 in long, 5/16-18 thread",1,Purchased
+9,"Ball bearing R6-2Z, shielded",3/8 x 7/8 x 9/32 in,2,Purchased
+10,"Flat washer, 5/16, narrow (AN960-516)",0.328 ID x 0.562 OD x 0.063 in,1,Purchased
+11,"Split lock washer, 5/16",0.322 ID x 0.583 OD x 0.078 in,1,Purchased
+12,"Coupling nut, 5/16-18",1/2 in hex x 7/8 in long,1,Purchased. Check the hex: 7/16 in ones are sold too
+13,"Hex head cap screw, 1/4-20, grade 5",2-1/2 in long,4,Purchased. Housing bolts
+14,"Hex head cap screw, 1/4-20, grade 5, full thread",3/4 in long,1,Purchased. Set screw of the generator pulley
+15,"Flat washer, 1/4 SAE",0.281 ID x 0.625 OD x 0.065 in,8,Purchased
+16,"Lock nut, nylon insert, 1/4-20",7/16 in hex x 5/16 in,5,"Purchased. Four on the housing bolts, one captive in the generator pulley"
+17,"Timing belt, HTD 5M, closed loop",670 mm long (134 teeth) x 15 mm wide,1,"Purchased. Neoprene with glass cords, or polyurethane with steel cords"
+18,"Push-to-connect fitting, straight",1/4 in tube x 1/4 NPT male,1,Purchased. Rated for 200 psi or more

@@ -3,9 +3,9 @@
 #
 #   bash run_all.sh                    every stage, in order
 #   bash run_all.sh study              Dakota: Latin hypercube, optimisation, robustness (about 10 min)
-#   bash run_all.sh notebook           build the nTop notebook, colour it, probe the clearances, weigh the prints (about 12 min)
-#   bash run_all.sh pictures           render the report and assembly pictures (about 2 min)
-#   bash run_all.sh audit              intersect every pair of parts, prove the clearances and tool access (15 to 25 min)
+#   bash run_all.sh notebook           build the nTop notebook, colour it, probe the clearances, weigh the prints (25 to 50 min)
+#   bash run_all.sh pictures           render the report and assembly pictures (about 5 min)
+#   bash run_all.sh audit              intersect every pair of parts, prove the clearances and tool access (12 min in a fresh nTop, up to 50)
 #   bash run_all.sh docs               drawing, bill of materials, instructions, report, PDFs
 #
 # The notebook and pictures stages need nTop running with a notebook open and the Python
@@ -30,7 +30,7 @@ for stage in $STAGES; do
       "$PY" -B dakota/run_study.py robust                       # rig and physics unknowns, on the built design
       ;;
     notebook)
-      ntc -f ntop/build/nb.py -f ntop/build/build.py -t 3000
+      ntc -f ntop/build/nb.py -f ntop/build/build.py -t 6000
       ntc -f ntop/build/finalize.py -t 300                 # orthographic camera, save, let go of the file
       "$PY" -B tools/recolor.py ntop/Hackallax_Air_Motor.ntop
       ntc -l "notebook.open_notebook(r'$NOTEBOOK'); print('reopened', notebook.get_block_input('All Design Checks Pass', 'Input'))" -t 600
@@ -43,7 +43,7 @@ for stage in $STAGES; do
       ntc -l "notebook.open_notebook(r'$NOTEBOOK')" -f ntop/build/views.py -f ntop/build/render.py -t 3000
       ;;
     audit)
-      ntc -l "notebook.open_notebook(r'$NOTEBOOK')" -f ntop/build/audit.py -t 3000   # progress in ntop/build/audit.log
+      ntc -l "notebook.open_notebook(r'$NOTEBOOK')" -f ntop/build/audit.py -t 6000   # progress in ntop/build/audit.log
       ntc -l "notebook.open_notebook(r'$NOTEBOOK')"       # leave nTop on the saved notebook, without the audit's scratch blocks
       "$PY" -B -c "import json,sys; a=json.load(open('ntop/build/audit.json')); sys.exit(0 if a['ok'] else 'audit found problems: see ntop/build/audit.json')"
       ;;

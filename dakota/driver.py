@@ -3,12 +3,13 @@
     python driver.py <params file> <results file>
 
 Reads Dakota's standard parameters file, runs the analytical model once and writes
-one response per line: the two objectives, the limits, then the extra figures a
+one response per line: the two scores, the limits, then the extra figures a
 sampling study asks for (Dakota says how many it wants). Variables are routed by name:
 design variables to the design, rig assumptions, model coefficients and material values
 to their own sets. When a study varies none of the design variables, the design is the
-built one from ntop/build/design.json, with its bucket width and its brake held as they
-are, so the study answers "what does this motor do if the rig or the physics differ".
+built one from ntop/build/design.json, with its bucket width, its belt ratio and its load
+resistor held as they are, so the study answers "what does this motor do if the rig or the
+physics differ".
 """
 import json
 import os
@@ -19,8 +20,8 @@ sys.path.insert(0, os.path.join(HERE, "..", "model"))
 import params      # noqa: E402
 import turbine     # noqa: E402
 
-RESPONSES = ["peak_power_hp", "energy_ft_lbf", "g_stress", "g_bearing", "g_spacing",
-             "g_expansion", "g_cup_span", "g_web", "g_count", "g_runaway", "g_stack"]
+RESPONSES = ["average_W", "peak_W", "g_stress", "g_bearing", "g_spacing", "g_expansion", "g_cup_span",
+             "g_web", "g_count", "g_runaway", "g_gen_speed", "g_gen_current"]
 EXTRA = ["free_run_rpm", "free_run_stress_ratio"]          # sampling studies only
 
 
@@ -42,7 +43,7 @@ def main(params_path, results_path):
     for name, value in x.items():
         if name in params.DESIGN:
             design[name] = value
-        elif name in params.RIG:
+        elif name in params.RIG or name == "belt_efficiency":
             rig[name] = value
         elif name in params.COEF:
             coef[name] = value

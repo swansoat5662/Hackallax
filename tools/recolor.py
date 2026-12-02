@@ -7,8 +7,8 @@ into the saved file's view state (see ntopfile.py). Run it with the notebook clo
 nTop (open a new notebook first), then reopen the file. A copy of the file as it was is
 kept next to it as <name>.before_recolor.ntop until the recoloured file has been checked.
 
-Palette: Field Blue 900 and 500, white, off-white and three greys. No black parts, and
-neighbouring parts never share a colour.
+Palette: Field Blue 900 and 500, white, off-white and three greys. No black parts (the belt
+is medium grey), and parts that touch never share a colour.
 """
 import os
 import shutil
@@ -31,8 +31,14 @@ GROUPS = {
     "Nozzle": ("field_blue_900", ["Nozzle"]),
     "Shaft and Bearings": ("medium_gray", ["Bearing A", "Bearing B", "Bearings", "Shaft Screw", "Shaft Washer", "Shaft Lock Washer",
                                            "Coupling Nut", "Bearing Races", "Bearing Balls", "Bearing Shields",
-                                           "Exploded Shaft Screw", "Exploded Bearing A", "Exploded Shaft Front"]),
+                                           "Exploded Shaft Screw", "Exploded Bearing A", "Exploded Bearing B", "Exploded Shaft Front"]),
     "Fasteners": ("white", ["Fasteners", "Bolt Set", "Bolt", "Bolt Washers", "Bolt Nut"]),
+    "Drive Pulley": ("field_blue_500", ["Drive Pulley"]),
+    "Generator Pulley": ("field_blue_500", ["Generator Pulley"]),
+    "Pulley Screw": ("white", ["Set Screw", "Set Screw Nut"]),
+    "Belt": ("medium_gray", ["Belt"]),
+    "Air Fitting": ("white", ["Air Fitting", "Air Tube"]),
+    "Generator": ("med_light_gray", ["Generator", "Generator Frame", "Generator Shaft"]),
 }
 
 

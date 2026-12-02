@@ -17,7 +17,8 @@ ONLY = globals().pop("RENDER_ONLY", None)
 NOTEBOOK = "C:/Users/andrewswanson/Desktop/Hackallax/ntop/Hackallax_Air_Motor.ntop"
 LOG = ROOT + "/ntop/build/render.log"       # noqa: F821  (ROOT comes from views.py)
 PARTS = ["Housing Body", "Housing Cover", "Rotor", "Exhaust Liner", "Nozzle", "Bearing A", "Bearing B",
-         "Shaft Screw", "Shaft Washer", "Shaft Lock Washer", "Coupling Nut", "Fasteners"]
+         "Shaft Screw", "Shaft Washer", "Shaft Lock Washer", "Coupling Nut", "Fasteners", "Drive Pulley", "Air Fitting", "Air Tube",
+         "Generator Pulley", "Set Screw", "Set Screw Nut", "Belt", "Generator"]
 
 
 def gpu_mb():
@@ -65,20 +66,29 @@ R, ground = V["Housing Outer Radius"], V["Ground Z"]
 mid, height = 0.5 * (R + ground), R - ground
 core_y = -(V["Core Front Y"] + 0.5 * V["Unit Cell Size"])          # middle of the liner core
 liner_y = -0.5 * (V["Back Face Offset"] + V["Liner Back Y"])        # middle of the liner
-ALL = PARTS
 FRONT, BACK = (0.9, 1.25, 0.55), (0.9, -1.25, 0.5)
-# the order of assembly: bearing A; nozzle; shaft, rotor, bearing B and nut; cover; liner and bolts
-STEP1, STEP2 = ["Housing Body", "Bearing A"], ["Housing Body", "Bearing A", "Nozzle"]
-STEP3 = STEP2 + ["Shaft Screw", "Rotor", "Bearing B", "Shaft Washer", "Shaft Lock Washer", "Coupling Nut"]
+# the order of assembly: bearing A; fitting and nozzle; shaft, rotor and bearing B; cover; drive pulley and
+# nut; liner and bolts; then the generator's pulley, the belt and the hold-downs
+STEP1, STEP2 = ["Housing Body", "Bearing A"], ["Housing Body", "Bearing A", "Nozzle", "Air Fitting", "Air Tube"]
+STEP3 = STEP2 + ["Shaft Screw", "Rotor", "Bearing B"]
 STEP4 = STEP3 + ["Housing Cover"]
+STEP5 = STEP4 + ["Drive Pulley", "Shaft Washer", "Shaft Lock Washer", "Coupling Nut"]
+STEP6 = STEP5 + ["Exhaust Liner", "Fasteners"]
+ALL = PARTS
+gen_x = V["Generator X"]                                            # the generator stands this far to the side
+wide = R - gen_x + V["Generator Frame Radius"]                      # from the far side of the generator to the housing's edge
+drive_x = 0.5 * (gen_x - V["Generator Frame Radius"] + V["Fitting End X"])     # middle of the whole drive, generator to air fitting
 
 # name: (what to show, direction to look from, target, view width, pixel size)
 SHOTS = [
-    ("hero", lambda: show_views("View"), FRONT, (0.1, 0, mid), 1.62 * height, (1600, 1500)),
-    ("back", lambda: show_views("View"), BACK, (0.1, 0, mid), 1.62 * height, (1600, 1500)),
-    ("section_jet", lambda: (section_plane((0, 1, 0)), show_views("Section")), (0, 1, 0), (0.05, 0, mid), 1.1 * height, (1700, 1750)),
-    ("section_shaft", lambda: (section_plane((1, 0, 0)), show_views("Section")), (1, 0, 0), (0, 0, mid), 1.06 * height * 1100 / 2000, (1100, 2000)),
-    ("exploded", lambda: (section_plane((0, 1, 0)), show_views("Exploded")), (1.0, 0.5, 0.4), (0.4, 1.7, mid), 2.9 * height, (2300, 1300)),
+    ("hero", lambda: show_views("View", only=MOTOR), FRONT, (0.3, 0.3, mid), 1.72 * height, (1600, 1500)),                    # noqa: F821
+    ("back", lambda: show_views("View", only=MOTOR), BACK, (0.3, 0, mid), 1.72 * height, (1600, 1500)),                       # noqa: F821
+    # the whole drive from the front: motor, belt and the organisers' generator beside it
+    ("drive", lambda: show_views("View"), (0.25, 1.0, 0.3), (drive_x, 0.5, mid + 0.5), 1.32 * wide, (2200, 1350)),
+    ("section_jet", lambda: (section_plane((0, 1, 0)), show_views("Section", only=MOTOR)), (0, 1, 0), (0.4, 0, mid), 1.2 * height, (1700, 1750)),   # noqa: F821
+    ("section_shaft", lambda: (section_plane((1, 0, 0)), show_views("Section", only=MOTOR)), (1, 0, 0), (0, 0.45, mid), 1.06 * height * 1300 / 2000, (1300, 2000)),   # noqa: F821
+    ("exploded", lambda: (section_plane((0, 1, 0)), show_views("Exploded", hide=["Belt", "Generator Pulley", "Pulley Screw", "Generator"])),
+     (1.0, 0.5, 0.4), (0.6, 2.6, mid), 3.5 * height, (2500, 1300)),
     ("rotor", lambda: show_parts(["Rotor"]), (0.55, 1.0, 0.45), (0, 0, 0), 2.3 * R, (1400, 1300)),
     ("nozzle", lambda: show_parts(["Nozzle"]), (0.9, -1.0, 0.6), (V["Nozzle Shoulder X"] + 0.4, 0, -V["Pitch Radius"]), 2.8, (1400, 1100)),
     ("liner_cut", lambda: (section_plane((0, 1, 0), (0, core_y, 0)), show_views("Section", only=["Exhaust Liner"])),
@@ -90,8 +100,11 @@ SHOTS = [
     ("step2", lambda: show_parts(STEP2), (0.6, 1.2, 0.6), (0.1, 0, mid), 1.5 * height, (1500, 1300)),
     ("step3", lambda: show_parts(STEP3), (0.6, 1.2, 0.6), (0.1, 0, mid), 1.5 * height, (1500, 1300)),
     ("step4", lambda: show_parts(STEP4), (0.6, 1.2, 0.5), (0.1, 0, mid), 1.5 * height, (1500, 1300)),
-    ("step5", lambda: show_parts(ALL), BACK, (0.1, 0, mid), 1.62 * height, (1500, 1400)),
-    ("step6", lambda: show_parts(ALL), (1.0, 0.7, 0.35), (0.5, 0, mid), 1.55 * height, (1500, 1400)),
+    ("step5", lambda: show_parts(STEP5), (0.6, 1.2, 0.5), (0.1, 0.4, mid), 1.6 * height, (1500, 1300)),
+    ("step6", lambda: show_parts(STEP6), BACK, (0.3, 0, mid), 1.72 * height, (1500, 1400)),
+    ("step7", lambda: show_parts(ALL), (0.25, 1.0, 0.3), (drive_x, 0.5, mid + 0.5), 1.32 * wide, (2200, 1350)),
+    ("pulleys", lambda: show_parts(["Drive Pulley", "Generator Pulley", "Set Screw", "Set Screw Nut", "Belt", "Shaft Washer", "Shaft Lock Washer", "Coupling Nut"]),
+     (0.35, 1.0, 0.35), (0.5 * gen_x, V["Belt Plane Y"], 0.5 * V["Generator Z"]), 1.25 * (V["Generator Pulley Outer Radius"] - gen_x + 0.8), (2000, 1150)),
 ]
 
 open(LOG, "a").close()
@@ -110,7 +123,7 @@ for name, prepare, direction, target, width, size in SHOTS:
         notebook.open_notebook(NOTEBOOK)                         # noqa: F821
         note("reopened the notebook: %d MB" % gpu_mb())
 section_plane((0, 1, 0))
-show_set("View")                                                # noqa: F821
+show_set("View", only=MOTOR)                                    # noqa: F821  (as the notebook is saved: the motor's own bodies)
 for p in PARTS:
     if notebook.get_block_visibility(p):                        # noqa: F821
         notebook.set_block_visibility(p, False)                 # noqa: F821

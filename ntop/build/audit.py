@@ -6,17 +6,20 @@ A. Notebook rules. Walks every block, nested ones included: every top-level bloc
    named variable with a comment; every parameter in 00 Params gives Default, Range and
    Units and sits inside its range; every block is built; only the View bodies are shown;
    no block meshes, voxelises, samples a field or imports CAD.
-B. Interference. Intersects every pair of parts and measures the volume of the overlap.
-   Only the press fits may overlap (crush ribs on the bearings and the nozzle, and the
-   rotor bore before it is reamed). That the six crush ribs of a bearing seat are found
-   shows how small an overlap the method resolves.
+B. Interference. Intersects every pair of the motor's parts, and every pair of the belt
+   drive's, and measures the volume of the overlap. The belt, the generator pulley and the
+   generator are each also intersected with the whole motor at once. Only the press fits
+   may overlap (crush ribs on the bearings and the nozzle, and the bores of the rotor and
+   the drive pulley before they are reamed). That the six crush ribs of a bearing seat are
+   found shows how small an overlap the method resolves.
 C. Clearance. The rotor must lie wholly inside its envelope (an exact cylinder plus the
    hub boss). The envelope, grown by the running gap, is then intersected with every
    stationary part: an empty result proves the gap all the way round. The same for the
    jet's path from the nozzle to the wheel.
-D. Access. Puts a socket-sized cylinder on every bolt head and nut, on the coupling nut
-   and on the hex key path, and a hose coupler on the inlet; nothing may be in the way.
-   Nothing may reach below the ground and the skids must touch it.
+D. Access. Puts a socket-sized cylinder on every bolt head and nut, on the coupling nut,
+   on the generator pulley's set screw and on the hex key path, and a hand's room round the
+   air tube at the fitting; nothing may be in the way. Nothing may reach below the ground
+   and the skids must touch it.
 
 Everything is added in a temporary section, measured with Mass Properties (no meshing)
 and deleted again. Writes ntop/build/audit.json. nTop never builds the volume of an
@@ -35,13 +38,19 @@ V = json.load(open(ROOT + "/ntop/build/notebook_values.json"))["values"]
 LOG = ROOT + "/ntop/build/audit.log"
 PRINTED = ["Rotor", "Housing Body", "Housing Cover", "Exhaust Liner"]
 SHAFT = ["Bearing A", "Bearing B", "Shaft Screw", "Shaft Washer", "Shaft Lock Washer", "Coupling Nut"]
-PARTS = PRINTED + ["Nozzle"] + SHAFT + ["Fasteners"]
+# the motor itself: every pair of these is intersected
+PARTS = PRINTED + ["Nozzle"] + SHAFT + ["Fasteners", "Drive Pulley", "Air Fitting", "Air Tube"]
+# the belt drive and the organisers' generator: every pair of these too (the drive pulley is in both lists)
+DRIVE = ["Drive Pulley", "Generator Pulley", "Belt", "Set Screw", "Set Screw Nut", "Generator Shaft", "Generator Frame"]
+EVERYTHING = PARTS + DRIVE[1:]
 STILL = ["Housing Body", "Housing Cover", "Exhaust Liner"]
+GROUPS_SHOWN = 9          # the motor's own View bodies; the belt and the generator's side are there to switch on
 # pairs that are meant to overlap, and why
 PRESS = {("Housing Body", "Bearing A"): "crush ribs in the bearing A seat",
          ("Housing Cover", "Bearing B"): "crush ribs in the bearing B seat",
          ("Housing Body", "Nozzle"): "crush ribs in the nozzle slot",
-         ("Rotor", "Shaft Screw"): "rotor bore printed under size, reamed at assembly"}
+         ("Rotor", "Shaft Screw"): "rotor bore printed under size, reamed at assembly",
+         ("Shaft Screw", "Drive Pulley"): "drive pulley bore printed under size, reamed at assembly"}
 NOISE = 1e-5          # in3: below this an overlap is numerical noise on touching faces
 QUIET = 75            # s with no measurement finishing before the rest are taken as empty
 FORBIDDEN = ("mesh", "voxel", "evaluate_field", "point_map", "sample", "cad_", "import", "export", "remesh")
@@ -126,8 +135,8 @@ for s in sections:
 bad_funcs = sorted(f for f in census if any(k in f.lower() for k in FORBIDDEN))
 if bad_funcs:
     problems.append("blocks that mesh, sample or import: %s" % bad_funcs)
-if sorted(shown) != sorted(n for n in shown if n.startswith("View ")) or len(shown) != 7:
-    problems.append("visible blocks are not exactly the seven View bodies: %s" % shown)
+if sorted(shown) != sorted(n for n in shown if n.startswith("View ")) or len(shown) != GROUPS_SHOWN:
+    problems.append("visible blocks are not exactly the %d View bodies: %s" % (GROUPS_SHOWN, shown))
 if not nbk.get_block_input("All Design Checks Pass", "Input"):
     problems.append("All Design Checks Pass is false")
 hygiene = {"sections": names, "top_level_variables": top, "parameters": n_params, "nested_blocks_walked": len(seen),
@@ -210,14 +219,23 @@ with nbk.paused_updates():
     density = "Audit Mass"
     for i in range(3):
         density = binary("divide<real,real>", density, "", "Audit Inch", "Audit Density %d" % i)
-    # ---- B: every pair of parts
-    for a, b in itertools.combinations(PARTS, 2):
+    # ---- B: every pair of the motor's parts, every pair of the drive's, and the drive against the whole motor
+    done = set()
+    for a, b in list(itertools.combinations(PARTS, 2)) + list(itertools.combinations(DRIVE, 2)):
+        if (a, b) in done:
+            continue
+        done.add((a, b))
         measure("interference", "%s | %s" % (a, b), boolean("intersect", [a, b]), PRESS.get((a, b), PRESS.get((b, a), "")))
+    nbk.add_variable("Audit Motor", boolean("union", [p for p in PARTS if p != "Drive Pulley"]))
+    for part in DRIVE[1:]:
+        measure("interference", "%s | the whole motor but its drive pulley" % part, boolean("intersect", [part, "Audit Motor"]), "")
     # ---- C: running clearance, proved on the whole envelope
     nbk.add_variable("Audit Still", boolean("union", STILL))
     nbk.add_variable("Audit Still And Nozzle", boolean("union", STILL + ["Nozzle"]))
-    nbk.add_variable("Audit Everything", boolean("union", PARTS))
-    nbk.add_variable("Audit Not Fasteners", boolean("union", PRINTED + ["Nozzle"] + SHAFT))
+    nbk.add_variable("Audit Everything", boolean("union", EVERYTHING))
+    nbk.add_variable("Audit Not Fasteners", boolean("union", [p for p in EVERYTHING if p != "Fasteners"]))
+    nbk.add_variable("Audit Not Air Line", boolean("union", [p for p in EVERYTHING if p not in ("Air Fitting", "Air Tube")]))
+    nbk.add_variable("Audit Not Set Screw", boolean("union", [p for p in EVERYTHING if p not in ("Set Screw", "Set Screw Nut")]))
 
     def envelope(c):
         return cyl((0, -(hw + c), 0), (0, hw + c, 0), tip + c)
@@ -242,12 +260,17 @@ with nbk.paused_updates():
     measure("access", "7/16 in socket (0.68 in outside) on the four nuts, from the back", boolean("intersect", [sockets_back, "Audit Not Fasteners"]), "empty")
     nut_end = V["Coupling Nut Start Y"] + V["Coupling Nut Length"]
     measure("access", "1/2 in socket (0.72 in outside) on the coupling nut, from the front",
-            boolean("intersect", [cyl((0, V["Cover Boss Y"] + 0.01, 0), (0, nut_end + 1.5, 0), 0.36), boolean("union", STILL + ["Fasteners", "Nozzle"])]), "empty")
+            boolean("intersect", [cyl((0, V["Drive Pulley End Y"] + 0.01, 0), (0, nut_end + 1.5, 0), 0.36),
+                                  boolean("union", STILL + ["Fasteners", "Nozzle", "Belt", "Generator Pulley", "Drive Pulley"])]), "empty")
+    gx, gz, ys = V["Generator X"], V["Generator Z"], V["Set Screw Y"]
+    z_head = gz + V["Key Top Radius"] + V["Set Screw Length"] + V["Bolt Head Height"]     # the head's top, screw tight on the key
+    measure("access", "7/16 in socket (0.68 in outside) on the generator pulley's set screw, from above",
+            boolean("intersect", [cyl((gx, ys, z_head + 0.01), (gx, ys, z_head + 1.5), 0.34), "Audit Not Set Screw"]), "empty")
     y_key = -(V["Bearing A Offset"] + V["Screw Head Height"])
     measure("access", "3/16 in hex key into the screw head from the back, liner not yet fitted",
             boolean("intersect", [cyl((0, y_key - 0.01, 0), (0, y_key - 3.0, 0), 0.12), boolean("union", ["Housing Body", "Housing Cover", "Nozzle", "Fasteners"])]), "empty")
-    measure("access", "hose coupler, 1.1 in outside, 3 in long, on the nozzle inlet",
-            boolean("intersect", [cyl((V["Nozzle Inlet X"] + 0.01, 0, -rp), (V["Nozzle Inlet X"] + 3.0, 0, -rp), 0.55), "Audit Everything"]), "empty")
+    measure("access", "a hand's room, 1.5 in across and 3 in long, round the air tube and fitting",
+            boolean("intersect", [cyl((V["Nozzle Inlet X"] + 0.01, 0, -rp), (V["Nozzle Inlet X"] + 3.0, 0, -rp), 0.75), "Audit Not Air Line"]), "empty")
     g = V["Ground Z"]
     measure("ground", "anything below the ground", boolean("intersect", [box((-20, -20, -20), (20, 20, g - 0.002)), "Audit Everything"]), "empty")
     measure("ground", "skids on the ground", boolean("intersect", [box((-20, -20, g - 0.002), (20, 20, g + 0.004)), "Housing Body"]), "not empty")

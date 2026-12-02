@@ -1,13 +1,14 @@
 {
  "ok": true,
- "seconds": 1336.1,
+ "seconds": 712.7,
  "noise_in3": 1e-05,
- "pairs": 66,
+ "pairs": 132,
  "press_fits_found": [
   "Rotor | Shaft Screw",
   "Housing Body | Nozzle",
   "Housing Body | Bearing A",
-  "Housing Cover | Bearing B"
+  "Housing Cover | Bearing B",
+  "Shaft Screw | Drive Pulley"
  ],
  "hygiene": {
   "sections": [
@@ -19,15 +20,18 @@
    "05 Nozzle",
    "06 Exhaust Liner",
    "07 Hardware",
-   "08 Design Checks",
-   "09 Visualization"
+   "08 Belt Drive",
+   "09 Design Checks",
+   "10 Visualization"
   ],
-  "top_level_variables": 311,
-  "parameters": 109,
-  "nested_blocks_walked": 1638,
-  "functions_used": 55,
+  "top_level_variables": 485,
+  "parameters": 148,
+  "nested_blocks_walked": 2538,
+  "functions_used": 57,
   "visible": [
+   "View Air Fitting",
    "View Cover",
+   "View Drive Pulley",
    "View Exhaust Liner",
    "View Fasteners",
    "View Housing Body",
@@ -38,68 +42,70 @@
   "problems": []
  },
  "functions": {
-  "abs<real_field>": 9,
+  "abs<real>": 2,
+  "abs<real_field>": 17,
   "acos<real>": 1,
-  "add<real,real>": 154,
-  "add<real_field,real_field>": 45,
-  "and<bool,bool>": 58,
+  "add<real,real>": 258,
+  "add<real_field,real_field>": 71,
+  "and<bool,bool>": 72,
   "array_implicit<implicit,vector,vector>[1.1.0]": 4,
-  "asin<real_field>": 3,
-  "atan2<real_field,real_field>": 3,
+  "asin<real>": 1,
+  "asin<real_field>": 4,
+  "atan2<real_field,real_field>": 6,
   "atan<real>": 1,
-  "axis<point,vector>": 1,
-  "boolean_intersect<blend_enum,real_field,list<implicit>>[5.44.0]": 21,
-  "boolean_subtract<blend_enum,real_field,implicit,list<implicit>>[5.44.0]": 24,
-  "boolean_union<blend_enum,real_field,list<implicit>>[5.44.0]": 27,
-  "box_from_corners<point,point>": 19,
-  "clamp<real_field,real_field,real_field>": 3,
-  "cone<point,point,real,real>": 3,
-  "core.list<implicit>": 72,
-  "core.validate<bool,text,message_type_enum>": 19,
-  "core.var<axis>": 2,
+  "axis<point,vector>": 2,
+  "boolean_intersect<blend_enum,real_field,list<implicit>>[5.44.0]": 38,
+  "boolean_subtract<blend_enum,real_field,implicit,list<implicit>>[5.44.0]": 30,
+  "boolean_union<blend_enum,real_field,list<implicit>>[5.44.0]": 38,
+  "box_from_corners<point,point>": 32,
+  "clamp<real_field,real_field,real_field>": 4,
+  "cone<point,point,real,real>": 5,
+  "core.list<implicit>": 106,
+  "core.validate<bool,text,message_type_enum>": 23,
+  "core.var<axis>": 4,
   "core.var<bool>": 1,
   "core.var<cylinder>": 2,
-  "core.var<implicit>": 136,
-  "core.var<integer>": 8,
+  "core.var<implicit>": 217,
+  "core.var<integer>": 14,
   "core.var<message_type_enum>": 2,
-  "core.var<plane>": 8,
-  "core.var<real>": 358,
-  "core.var<real_field>": 50,
-  "core.var<text>": 19,
-  "cos<real>": 3,
-  "cos<real_field>": 6,
-  "cylinder<point,point,real>": 63,
-  "divide<real,real>": 24,
+  "core.var<plane>": 24,
+  "core.var<real>": 530,
+  "core.var<real_field>": 94,
+  "core.var<text>": 23,
+  "cos<real>": 14,
+  "cos<real_field>": 9,
+  "cylinder<point,point,real>": 86,
+  "divide<real,real>": 45,
   "divide<real_field,real_field>": 11,
-  "greater_than_or_equal_to<real,real>": 54,
-  "less_than_or_equal_to<real,real>": 24,
+  "greater_than_or_equal_to<real,real>": 66,
+  "less_than_or_equal_to<real,real>": 30,
   "max<real,real>": 1,
-  "max<real_field,real_field>": 6,
+  "max<real_field,real_field>": 9,
   "min<real_field,real_field>": 1,
-  "mod<real_field,real_field>": 4,
-  "multiply<real,real>": 254,
-  "multiply<real_field,real_field>": 44,
-  "plane_from_normal<point,vector>[1.1.0]": 4,
-  "point<real,real,real>": 173,
-  "polar_array_implicit<implicit,real,integer,axis>": 7,
-  "sin<real>": 1,
+  "mod<real_field,real_field>": 10,
+  "multiply<real,real>": 402,
+  "multiply<real_field,real_field>": 75,
+  "plane_from_normal<point,vector>[1.1.0]": 12,
+  "point<real,real,real>": 258,
+  "polar_array_implicit<implicit,real,integer,axis>": 8,
+  "sin<real>": 9,
   "sin<real_field>": 6,
   "sphere<point,real>": 1,
-  "sqrt<real>": 10,
-  "sqrt<real_field>": 10,
-  "subtract<real,real>": 121,
-  "subtract<real_field,real_field>": 39,
+  "sqrt<real>": 11,
+  "sqrt<real_field>": 17,
+  "subtract<real,real>": 189,
+  "subtract<real_field,real_field>": 76,
   "tan<real>": 4,
   "torus<point,vector,real,real>": 1,
-  "translate<spatial3d,vector>": 10,
-  "vector<real,real,real>": 14
+  "translate<spatial3d,vector>": 17,
+  "vector<real,real,real>": 29
  },
  "checks": [
   {
    "group": "interference",
    "check": "Rotor | Housing Body",
    "volume_in3": 0.0,
-   "built": false,
+   "built": true,
    "expected": "empty",
    "ok": true
   },
@@ -146,7 +152,7 @@
   {
    "group": "interference",
    "check": "Rotor | Shaft Screw",
-   "volume_in3": 0.0025101494983759023,
+   "volume_in3": 0.0025199357296414784,
    "built": true,
    "expected": "rotor bore printed under size, reamed at assembly",
    "ok": true
@@ -185,6 +191,30 @@
   },
   {
    "group": "interference",
+   "check": "Rotor | Drive Pulley",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Rotor | Air Fitting",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Rotor | Air Tube",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
    "check": "Housing Body | Housing Cover",
    "volume_in3": 0.0,
    "built": true,
@@ -202,7 +232,7 @@
   {
    "group": "interference",
    "check": "Housing Body | Nozzle",
-   "volume_in3": 0.00033747940583181483,
+   "volume_in3": 0.00039350824285296375,
    "built": true,
    "expected": "crush ribs in the nozzle slot",
    "ok": true
@@ -210,7 +240,7 @@
   {
    "group": "interference",
    "check": "Housing Body | Bearing A",
-   "volume_in3": 0.00014085201062137044,
+   "volume_in3": 0.00011943406851786988,
    "built": true,
    "expected": "crush ribs in the bearing A seat",
    "ok": true
@@ -265,6 +295,30 @@
   },
   {
    "group": "interference",
+   "check": "Housing Body | Drive Pulley",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Body | Air Fitting",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Body | Air Tube",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
    "check": "Housing Cover | Exhaust Liner",
    "volume_in3": 0.0,
    "built": false,
@@ -290,7 +344,7 @@
   {
    "group": "interference",
    "check": "Housing Cover | Bearing B",
-   "volume_in3": 0.00018448533581241801,
+   "volume_in3": 0.00013935233850708134,
    "built": true,
    "expected": "crush ribs in the bearing B seat",
    "ok": true
@@ -332,6 +386,30 @@
    "check": "Housing Cover | Fasteners",
    "volume_in3": 0.0,
    "built": true,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Cover | Drive Pulley",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Cover | Air Fitting",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Housing Cover | Air Tube",
+   "volume_in3": 0.0,
+   "built": false,
    "expected": "empty",
    "ok": true
   },
@@ -401,6 +479,30 @@
   },
   {
    "group": "interference",
+   "check": "Exhaust Liner | Drive Pulley",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Exhaust Liner | Air Fitting",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Exhaust Liner | Air Tube",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
    "check": "Nozzle | Bearing A",
    "volume_in3": 0.0,
    "built": false,
@@ -457,6 +559,30 @@
   },
   {
    "group": "interference",
+   "check": "Nozzle | Drive Pulley",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Nozzle | Air Fitting",
+   "volume_in3": 0.0,
+   "built": true,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Nozzle | Air Tube",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
    "check": "Bearing A | Bearing B",
    "volume_in3": 0.0,
    "built": false,
@@ -505,6 +631,30 @@
   },
   {
    "group": "interference",
+   "check": "Bearing A | Drive Pulley",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Bearing A | Air Fitting",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Bearing A | Air Tube",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
    "check": "Bearing B | Shaft Screw",
    "volume_in3": 0.0,
    "built": true,
@@ -515,7 +665,7 @@
    "group": "interference",
    "check": "Bearing B | Shaft Washer",
    "volume_in3": 0.0,
-   "built": true,
+   "built": false,
    "expected": "empty",
    "ok": true
   },
@@ -538,6 +688,30 @@
   {
    "group": "interference",
    "check": "Bearing B | Fasteners",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Bearing B | Drive Pulley",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Bearing B | Air Fitting",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Bearing B | Air Tube",
    "volume_in3": 0.0,
    "built": false,
    "expected": "empty",
@@ -577,6 +751,30 @@
   },
   {
    "group": "interference",
+   "check": "Shaft Screw | Drive Pulley",
+   "volume_in3": 0.0033965758409695455,
+   "built": true,
+   "expected": "drive pulley bore printed under size, reamed at assembly",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Shaft Screw | Air Fitting",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Shaft Screw | Air Tube",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
    "check": "Shaft Washer | Shaft Lock Washer",
    "volume_in3": 0.0,
    "built": false,
@@ -601,6 +799,30 @@
   },
   {
    "group": "interference",
+   "check": "Shaft Washer | Drive Pulley",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Shaft Washer | Air Fitting",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Shaft Washer | Air Tube",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
    "check": "Shaft Lock Washer | Coupling Nut",
    "volume_in3": 0.0,
    "built": false,
@@ -617,7 +839,319 @@
   },
   {
    "group": "interference",
+   "check": "Shaft Lock Washer | Drive Pulley",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Shaft Lock Washer | Air Fitting",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Shaft Lock Washer | Air Tube",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
    "check": "Coupling Nut | Fasteners",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Coupling Nut | Drive Pulley",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Coupling Nut | Air Fitting",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Coupling Nut | Air Tube",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Fasteners | Drive Pulley",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Fasteners | Air Fitting",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Fasteners | Air Tube",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Drive Pulley | Air Fitting",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Drive Pulley | Air Tube",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Air Fitting | Air Tube",
+   "volume_in3": 0.0,
+   "built": true,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Drive Pulley | Generator Pulley",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Drive Pulley | Belt",
+   "volume_in3": 0.0,
+   "built": true,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Drive Pulley | Set Screw",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Drive Pulley | Set Screw Nut",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Drive Pulley | Generator Shaft",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Drive Pulley | Generator Frame",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Generator Pulley | Belt",
+   "volume_in3": 0.0,
+   "built": true,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Generator Pulley | Set Screw",
+   "volume_in3": 0.0,
+   "built": true,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Generator Pulley | Set Screw Nut",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Generator Pulley | Generator Shaft",
+   "volume_in3": 0.0,
+   "built": true,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Generator Pulley | Generator Frame",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Belt | Set Screw",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Belt | Set Screw Nut",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Belt | Generator Shaft",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Belt | Generator Frame",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Set Screw | Set Screw Nut",
+   "volume_in3": 0.0,
+   "built": true,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Set Screw | Generator Shaft",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Set Screw | Generator Frame",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Set Screw Nut | Generator Shaft",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Set Screw Nut | Generator Frame",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Generator Shaft | Generator Frame",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Generator Pulley | the whole motor but its drive pulley",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Belt | the whole motor but its drive pulley",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Set Screw | the whole motor but its drive pulley",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Set Screw Nut | the whole motor but its drive pulley",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Generator Shaft | the whole motor but its drive pulley",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "interference",
+   "check": "Generator Frame | the whole motor but its drive pulley",
    "volume_in3": 0.0,
    "built": false,
    "expected": "empty",
@@ -641,7 +1175,7 @@
   },
   {
    "group": "clearance",
-   "check": "rotor envelope grown 0.061 in against body, cover and liner",
+   "check": "rotor envelope grown 0.093 in against body, cover and liner",
    "volume_in3": 0.0,
    "built": true,
    "expected": "empty",
@@ -649,15 +1183,15 @@
   },
   {
    "group": "clearance",
-   "check": "rotor envelope grown 0.076 in against body, cover and liner (must touch: proves the test bites)",
-   "volume_in3": 0.36197149787325483,
+   "check": "rotor envelope grown 0.108 in against body, cover and liner (must touch: proves the test bites)",
+   "volume_in3": 0.7380519903508328,
    "built": true,
    "expected": "not empty",
    "ok": true
   },
   {
    "group": "clearance",
-   "check": "jet tube, 0.110 in radius, nozzle exit to wheel centre line, against body, cover and liner",
+   "check": "jet tube, 0.122 in radius, nozzle exit to wheel centre line, against body, cover and liner",
    "volume_in3": 0.0,
    "built": false,
    "expected": "empty",
@@ -689,6 +1223,14 @@
   },
   {
    "group": "access",
+   "check": "7/16 in socket (0.68 in outside) on the generator pulley's set screw, from above",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "access",
    "check": "3/16 in hex key into the screw head from the back, liner not yet fitted",
    "volume_in3": 0.0,
    "built": false,
@@ -697,7 +1239,7 @@
   },
   {
    "group": "access",
-   "check": "hose coupler, 1.1 in outside, 3 in long, on the nozzle inlet",
+   "check": "a hand's room, 1.5 in across and 3 in long, round the air tube and fitting",
    "volume_in3": 0.0,
    "built": false,
    "expected": "empty",
@@ -714,7 +1256,7 @@
   {
    "group": "ground",
    "check": "skids on the ground",
-   "volume_in3": 0.01048104089795318,
+   "volume_in3": 0.010493959764871644,
    "built": true,
    "expected": "not empty",
    "ok": true

@@ -16,7 +16,7 @@ exec(compile(open(ROOT + "/ntop/build/units.py", encoding="utf-8").read(), "unit
 # MEASURE_OUT and MEASURE_PARTS can be set first to measure other bodies into another file.
 # They are popped: the console keeps names between runs, and a leftover must not steer the next one.
 OUT_NAME = globals().pop("MEASURE_OUT", "material.json")
-PRINTED = globals().pop("MEASURE_PARTS", ["Rotor", "Housing Body", "Housing Cover", "Exhaust Liner"])
+PRINTED = globals().pop("MEASURE_PARTS", ["Rotor", "Housing Body", "Housing Cover", "Exhaust Liner", "Drive Pulley", "Generator Pulley"])
 DENSITY = 0.0459          # PETG, lb/in3 (1.27 g/cm3)
 
 for s in notebook.list_sections():                                               # noqa: F821

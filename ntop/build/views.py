@@ -2,9 +2,12 @@
 import os, time
 ROOT = "C:/Users/andrewswanson/Desktop/Hackallax"
 exec(compile(open(ROOT + "/ntop/build/units.py", encoding="utf-8").read(), "units.py", "exec"))   # read(), app_scale()
-GROUPS = ["Housing Body", "Cover", "Rotor", "Exhaust Liner", "Nozzle", "Shaft and Bearings", "Fasteners"]
+GROUPS = ["Housing Body", "Cover", "Rotor", "Exhaust Liner", "Nozzle", "Shaft and Bearings", "Fasteners",
+          "Drive Pulley", "Generator Pulley", "Pulley Screw", "Belt", "Air Fitting", "Generator"]
+MOTOR = GROUPS[:8] + ["Air Fitting"]          # the motor itself: everything but the belt and the generator's side of it
 # the exploded view splits the shaft parts up, in the order of assembly
-EXPLODED = ["Exhaust Liner", "Shaft Screw", "Housing Body", "Nozzle", "Bearing A", "Rotor", "Shaft Front", "Cover", "Fasteners"]
+EXPLODED = ["Exhaust Liner", "Shaft Screw", "Housing Body", "Nozzle", "Air Fitting", "Bearing A", "Rotor", "Bearing B", "Cover",
+            "Drive Pulley", "Shaft Front", "Fasteners", "Belt", "Generator Pulley", "Pulley Screw", "Generator"]
 
 
 def show_set(prefix, only=None, hide=()):

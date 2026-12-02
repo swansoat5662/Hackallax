@@ -29,3 +29,8 @@ ntop/build/audit.log
 video/meshes/
 video/frames/
 video/work/
+# logs of the stages run one at a time
+ntop/build/*_stage.log
+ntop/build/pictures2.log
+ntop/build/audit_wrapper.log
+ntop/build/restart.log

@@ -168,3 +168,45 @@ sharing any of it; sharing is optional.
 - **Happened:** As the skills describe: the path comes in through a connected `core.var<text>` and the unit through a one-variable recipe (`{"type": "unit_length_enum", "value": {"id": "mm"}}`). Fifteen meshes, 15.7 M triangles and 786 MB of binary STL exported in three minutes; deleting the export and mesh variables after each file kept memory flat.
 - **Impact:** positive
 - **Confidence:** high
+
+## 2026-12-01 · Bug · large polar patterns inside a boolean
+- **Version:** 6.5.3
+- **Where:** a polar pattern of 86 cylinders (and one of 16) subtracted from, and intersected with, other bodies: the tooth grooves of two belt pulleys and the belt teeth in them, in a 1,900 block notebook built in one `paused_updates()`
+- **Expected:** The blocks build, or one of them reports an error.
+- **Happened:** Every block was created and `paused_updates()` returned, then nTop sat idle at 18 GB with the notebook never finishing. The console call that was waiting for the build never came back (the client timed out at 3,000 s) and nothing was reported.
+- **Repro:** not reduced to a small case. In `ntop/build/build.py` the grooves were first made as one cylinder patterned 16 and 86 times about each pulley's axis.
+- **Workaround:** no pattern. One field per pulley gives the distance to the nearest groove centre: the angle about the axis is folded into one tooth pitch with `mod`, and the law of cosines on the folded angle gives the distance. A groove is that field less a radius. The field is the same size for 16 teeth or 86, and the whole notebook (2,004 blocks) then built in the usual time.
+- **Impact:** blocked until rewritten
+- **Confidence:** high that the pattern version hung, low for the cause
+
+## 2026-12-01 · Worked · field arithmetic used for the belt drive
+- **Version:** 6.5.3
+- **Where:** `mod` with field operands, `atan2`, `asin<real>`, `abs<real>`, the `floor` property of a real feeding an integer input, `plane_from_normal` with a vector block for a tilted plane, and its `body` and `scalar field` properties
+- **Happened:** All as the skills describe. A folded-angle seat field checked on five probe points returned 0, 0, 0.09002, 0 and 0 in against the same values by hand. A whole number of belt teeth along a span came from `floor` of a real with no extra block.
+- **Impact:** positive
+- **Confidence:** high
+
+## 2026-12-01 · Surprising · a skin of no thickness from Mesh from Implicit by AT
+- **Version:** 6.5.3
+- **Where:** `mesh_by_adaptive_tets<implicit,real_field,bool,bool>[6.2.0]`, Sharpen true, on a box with another body subtracted where one face of the tool lies exactly on a face of the box (bar stock less the nozzle, both ending on the same plane)
+- **Expected:** No surface where the two faces coincide: nothing is left there.
+- **Happened:** The mesh carried about 267,000 triangles on that plane, a closed skin of no thickness over the tool's end face, which joined two pieces of the result that do not touch. One build earlier, with the same construction and a nose 0.1 in shorter, the skin was not there.
+- **Repro:** subtract a body from a box that ends on the same plane and mesh the result with Sharpen on.
+- **Workaround:** drop the triangles that lie on that plane within the tool's outline after export (`video/build_scene.py`, `make_waste`), or end the box a little past the face.
+- **Impact:** slowed
+- **Confidence:** medium (seen on one body; whether it appears depends on rounding in where the two faces fall)
+
+## 2026-12-01 · Surprising · triangle count against tolerance, second set
+- **Version:** 6.5.3
+- **Where:** `mesh_by_adaptive_tets<implicit,real_field,bool,bool>[6.2.0]`, Sharpen true, Remesh false
+- **Happened:** On the toothed belt the count does fall with a coarser tolerance: 2.08 M triangles at 0.30 mm, 1.51 M at 0.45, 1.24 M at 0.60. On the 86 tooth pulley: 1.67 M at 0.3 mm, 1.37 M at 0.4. On the liner's lattice core (now a 190 mm disc): 10.3 M at 0.3 mm, 9.5 M at 0.4, 7.9 M at 0.5. So the earlier note (the count can rise) holds for the perforated shell and not for these bodies.
+- **Impact:** slowed
+- **Confidence:** medium (counts are from exported STL sizes)
+
+## 2026-12-01 · Surprising · block creation time in a 2,004 block notebook
+- **Version:** 6.5.3
+- **Where:** `add_block`, `connect_block_property`, `append_to_list` from one console script on a notebook of 2,004 blocks and 484 variables
+- **Happened:** The audit script adds about 600 blocks in a temporary section (145 intersections with their Mass Properties). In a session that had already built the notebook, rendered pictures and exported meshes, creating them took 2,544 s and the measurements then finished in under 5 minutes. The same script in a freshly restarted nTop took 713 s in all. Building the whole notebook from nothing took 21 minutes in a freshly started nTop and 41 minutes in a session that had just run the audit and reopened the file, with the same script and the same block count (2,006). So the time goes into creating and wiring blocks, and a long-lived session is two to four times slower at it than a fresh one.
+- **Workaround:** restart nTop before a long script; run it in the background with a progress file, and give the client a timeout well past the expected time: a client that times out does not stop the script, and a second login would.
+- **Impact:** slowed
+- **Confidence:** high

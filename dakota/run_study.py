@@ -1,15 +1,16 @@
 """Size the air motor with Dakota: Latin hypercube sampling, then multi-objective
-optimisation of peak power and 30 s energy, then a robustness sample.
+optimisation of the two scores (electrical power in the load resistor, averaged over the
+30 s run and over its best second), then a robustness sample.
 
     python dakota/run_study.py            # all of them
     python dakota/run_study.py lhs moga   # some of them
 
-1. lhs    Latin hypercube over the eight design variables: maps the design space,
+1. lhs    Latin hypercube over the nine design variables: maps the design space,
           shows which variables matter and how much of the space is feasible.
 2. moga   Multi-objective genetic algorithm (JEGA MOGA), started from the best of the
-          Latin hypercube samples, maximising peak brake power
-          and brake energy over the 30 s run, subject to the stress, bearing-speed,
-          bucket-spacing, nozzle-expansion and printability limits. The compromise
+          Latin hypercube samples, maximising the 30 s average and the best 1 s of
+          the power in the load resistor, subject to the stress, bearing-speed,
+          bucket-spacing, nozzle-expansion, printability and generator limits. The compromise
           point of the Pareto front is written to chosen_design.json.
 3. free   The same optimisation with the free-run burst limit taken away, to show what
           that limit costs. Its result is not used for the design.
@@ -90,7 +91,7 @@ responses
 def write_moga(evaluations=6000, population=300, name="moga", relax=()):
     cont = [n for n in params.DESIGN if n != "bucket_count"]
     b = params.DESIGN["bucket_count"]
-    text = """# Multi-objective optimisation of peak power and 30 s energy. Written by run_study.py.
+    text = """# Multi-objective optimisation of the two scores: 30 s average and best 1 s of the load power. Written by run_study.py.
 environment
   tabular_data
     tabular_data_file = '%s.dat'
@@ -147,7 +148,7 @@ def write_robust(samples=600):
     names = list(params.UNCERTAIN)
     responses = RESPONSES + EXTRA
     text = """# Latin hypercube over rig assumptions, model coefficients and print strength, with the built
-# design, its bucket width and its brake setting held fixed. Written by run_study.py.
+# design, its bucket width, belt ratio and load resistor held fixed. Written by run_study.py.
 environment
   tabular_data
     tabular_data_file = 'robust.dat'
@@ -181,7 +182,7 @@ def write_seed(rows, count=300):
     most energy, topped up with the least infeasible ones. Columns: the continuous design
     variables in Dakota's order, then the bucket count."""
     cont = [n for n in params.DESIGN if n != "bucket_count"]
-    ok = sorted([r for r in rows if feasible(r)], key=lambda r: -r["energy_ft_lbf"])
+    ok = sorted([r for r in rows if feasible(r)], key=lambda r: -r["average_W"])
     rest = sorted([r for r in rows if not feasible(r)], key=lambda r: max(r[c] for c in CONSTRAINTS))
     with open(os.path.join(HERE, "moga_init.dat"), "w", newline="\n") as f:
         for r in (ok + rest)[:count]:
@@ -219,10 +220,10 @@ def feasible(row):
 
 
 def pareto(rows):
-    """Non-dominated rows for (maximise peak power, maximise energy)."""
+    """Non-dominated rows for (maximise best second, maximise 30 s average)."""
     front = []
-    for r in sorted(rows, key=lambda r: (-r["peak_power_hp"], -r["energy_ft_lbf"])):
-        if not front or r["energy_ft_lbf"] > front[-1]["energy_ft_lbf"] + 1e-9:
+    for r in sorted(rows, key=lambda r: (-r["peak_W"], -r["average_W"])):
+        if not front or r["average_W"] > front[-1]["average_W"] + 1e-9:
             front.append(r)
     return front
 
@@ -230,22 +231,22 @@ def pareto(rows):
 def choose():
     rows = [r for r in read_table(os.path.join(HERE, "moga.dat")) if feasible(r)]
     front = pareto(rows)
-    p = [r["peak_power_hp"] for r in front]
-    e = [r["energy_ft_lbf"] for r in front]
+    p = [r["peak_W"] for r in front]
+    e = [r["average_W"] for r in front]
     span_p, span_e = (max(p) - min(p)) or 1.0, (max(e) - min(e)) or 1.0
     # compromise: closest to the point that has the best of both
-    best = min(front, key=lambda r: ((max(p) - r["peak_power_hp"]) / span_p) ** 2
-               + ((max(e) - r["energy_ft_lbf"]) / span_e) ** 2)
+    best = min(front, key=lambda r: ((max(p) - r["peak_W"]) / span_p) ** 2
+               + ((max(e) - r["average_W"]) / span_e) ** 2)
     design = {k: best[k] for k in params.DESIGN}
     design["bucket_count"] = int(round(design["bucket_count"]))
     out = {"design": design, "pareto": [{k: r[k] for k in list(params.DESIGN) + RESPONSES} for r in front],
            "evaluations": len(read_table(os.path.join(HERE, "moga.dat"))), "feasible_evaluations": len(rows)}
     with open(os.path.join(HERE, "chosen_design.json"), "w") as f:
         json.dump(out, f, indent=1)
-    print("Pareto front: %d points, peak %.3f to %.3f hp, energy %.0f to %.0f ft lbf"
+    print("Pareto front: %d points, best second %.0f to %.0f W, 30 s average %.0f to %.0f W"
           % (len(front), min(p), max(p), min(e), max(e)))
     print("chosen:", {k: round(v, 4) for k, v in design.items()})
-    print("        %.3f hp, %.0f ft lbf" % (best["peak_power_hp"], best["energy_ft_lbf"]))
+    print("        %.0f W average, %.0f W best second" % (best["average_W"], best["peak_W"]))
 
 
 if __name__ == "__main__":
@@ -256,9 +257,9 @@ if __name__ == "__main__":
         run("lhs")
         rows = read_table(os.path.join(HERE, "lhs.dat"))
         ok = [r for r in rows if feasible(r)]
-        print("LHS: %d samples, %d feasible (%.0f%%); best feasible %.3f hp, %.0f ft lbf"
+        print("LHS: %d samples, %d feasible (%.0f%%); best feasible %.0f W average, %.0f W best second"
               % (len(rows), len(ok), 100.0 * len(ok) / len(rows),
-                 max(r["peak_power_hp"] for r in ok), max(r["energy_ft_lbf"] for r in ok)))
+                 max(r["average_W"] for r in ok) if ok else 0.0, max(r["peak_W"] for r in ok) if ok else 0.0))
     if "moga" in steps:
         write_seed(read_table(os.path.join(HERE, "lhs.dat")))
         write_moga()
@@ -271,23 +272,23 @@ if __name__ == "__main__":
         run("moga_free")
         limits = [c for c in CONSTRAINTS if c != "g_runaway"]
         rows = [r for r in read_table(os.path.join(HERE, "moga_free.dat")) if all(r[c] <= 1.0 + 1e-9 for c in limits)]
-        best = max(rows, key=lambda r: r["energy_ft_lbf"])
+        best = max(rows, key=lambda r: r["average_W"])
         design = {k: best[k] for k in params.DESIGN}
         extra = turbine.evaluate(design, detail=True)
         with open(os.path.join(HERE, "no_runaway_limit.json"), "w") as f:
-            json.dump({"design": design, "peak_power_hp": best["peak_power_hp"], "energy_ft_lbf": best["energy_ft_lbf"],
+            json.dump({"design": design, "average_W": best["average_W"], "peak_W": best["peak_W"],
                        "speed_rpm": extra["speed_rpm"], "free_run_rpm": extra["free_run_rpm"], "burst_rpm": extra["burst_rpm"],
                        "tip_radius": extra["tip_radius"]}, f, indent=1)
-        print("without the free-run limit: %.3f hp, %.0f ft lbf, free run %.0f rpm, burst %.0f rpm"
-              % (best["peak_power_hp"], best["energy_ft_lbf"], extra["free_run_rpm"], extra["burst_rpm"]))
+        print("without the free-run limit: %.0f W average, %.0f W best second, free run %.0f rpm, burst %.0f rpm"
+              % (best["average_W"], best["peak_W"], extra["free_run_rpm"], extra["burst_rpm"]))
     if "robust" in steps:
         write_robust()
         run("robust")
         rows = read_table(os.path.join(HERE, "robust.dat"))
-        p = sorted(r["peak_power_hp"] for r in rows)
-        e = sorted(r["energy_ft_lbf"] for r in rows)
+        p = sorted(r["peak_W"] for r in rows)
+        e = sorted(r["average_W"] for r in rows)
         n = len(rows)
-        print("robust: peak power 5%% %.3f, median %.3f, 95%% %.3f hp; energy 5%% %.0f, median %.0f, 95%% %.0f ft lbf"
+        print("robust: best second 5%% %.0f, median %.0f, 95%% %.0f W; 30 s average 5%% %.0f, median %.0f, 95%% %.0f W"
               % (p[n // 20], p[n // 2], p[-n // 20], e[n // 20], e[n // 2], e[-n // 20]))
         over = sum(r["free_run_stress_ratio"] > 1.0 for r in rows)
         print("robust: with the brake off, free-run stress passes the print strength in %d of %d samples (%.0f%%)"

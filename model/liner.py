@@ -105,9 +105,16 @@ def sound_speed(design_doc):
     return math.sqrt(1.4 * 287.05 * ((design_doc["performance"]["exhaust_temp_F"] - 32) / 1.8 + 273.15))
 
 
+def tone(design_doc):
+    """The tone the liner is tuned to (Hz). The wheel slows as the tank empties, so the bucket
+    passing frequency falls through the run: the liner takes the tone half way through."""
+    perf = design_doc["performance"]
+    return perf.get("bucket_pass_tuned_hz") or perf["bucket_pass_hz"]
+
+
 def size(design_doc):
     """Pick the cell size and the two hole sizes for the design's bucket passing frequency."""
-    target = design_doc["performance"]["bucket_pass_hz"]
+    target = tone(design_doc)
     c = sound_speed(design_doc)
     chosen = None
     for cell in params.LINER["cell_sizes"]:
@@ -132,7 +139,7 @@ def size_for_cell(design_doc, cell):
     length = window_z + outlet_z                                 # lined run from window to outlet
     c = sound_speed(design_doc)
     g = geometry(ln)
-    target = perf["bucket_pass_hz"]
+    target = tone(design_doc)
     d_endo = math.floor(g["endo_hole_max"] * 200) / 200          # down to 0.005 in
     # Largest exo hole that leaves a printable ligament to the endo hole and to the wall.
     d_max = min(2 * (g["exo_clear_radius"] - ln["hole_clearance"]),

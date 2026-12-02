@@ -1,4 +1,4 @@
-# Multi-objective optimisation of peak power and 30 s energy. Written by run_study.py.
+# Multi-objective optimisation of the two scores: 30 s average and best 1 s of the load power. Written by run_study.py.
 environment
   tabular_data
     tabular_data_file = 'moga.dat'
@@ -24,15 +24,15 @@ method
       num_generations = 40
 
 variables
-  continuous_design = 7
-    descriptors    'throat_dia' 'area_ratio' 'pitch_radius' 'width_ratio' 'exit_angle' 'web_thickness' 'speed_ratio'
-    lower_bounds   0.09 1 1.25 2.6 20 0.15 0.12
-    upper_bounds   0.1562 1.9 2.75 4 35 0.45 0.5
-    initial_point  0.125 1.45 1.9 3.3 20 0.22 0.27
+  continuous_design = 8
+    descriptors    'throat_dia' 'area_ratio' 'pitch_radius' 'width_ratio' 'exit_angle' 'web_thickness' 'load_ohm' 'gear_ratio'
+    lower_bounds   0.08 1 1.25 2.6 20 0.15 0.5 2
+    upper_bounds   0.2 3 3.6 4 35 0.6 80 9
+    initial_point  0.125 1.8 1.9 3.3 20 0.22 8 5
   discrete_design_range = 1
     descriptors    'bucket_count'
     lower_bounds   12
-    upper_bounds   30
+    upper_bounds   36
     initial_point  20
 
 interface
@@ -47,8 +47,8 @@ interface
 responses
   objective_functions = 2
     sense = 'maximize' 'maximize'
-  nonlinear_inequality_constraints = 9
-    upper_bounds = 1 1 1 1 1 1 1 1 1
-  descriptors 'peak_power_hp' 'energy_ft_lbf' 'g_stress' 'g_bearing' 'g_spacing' 'g_expansion' 'g_cup_span' 'g_web' 'g_count' 'g_runaway' 'g_stack'
+  nonlinear_inequality_constraints = 10
+    upper_bounds = 1 1 1 1 1 1 1 1 1 1
+  descriptors 'average_W' 'peak_W' 'g_stress' 'g_bearing' 'g_spacing' 'g_expansion' 'g_cup_span' 'g_web' 'g_count' 'g_runaway' 'g_gen_speed' 'g_gen_current'
   no_gradients
   no_hessians

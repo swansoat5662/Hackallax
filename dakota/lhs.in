@@ -10,10 +10,10 @@ method
     seed = 20261205
 
 variables
-  uniform_uncertain = 8
-    descriptors  'throat_dia' 'area_ratio' 'pitch_radius' 'bucket_count' 'width_ratio' 'exit_angle' 'web_thickness' 'speed_ratio'
-    lower_bounds 0.09 1 1.25 12 2.6 20 0.15 0.12
-    upper_bounds 0.1562 1.9 2.75 30 4 35 0.45 0.5
+  uniform_uncertain = 9
+    descriptors  'throat_dia' 'area_ratio' 'pitch_radius' 'bucket_count' 'width_ratio' 'exit_angle' 'web_thickness' 'load_ohm' 'gear_ratio'
+    lower_bounds 0.08 1 1.25 12 2.6 20 0.15 0.5 2
+    upper_bounds 0.2 3 3.6 36 4 35 0.6 80 9
 
 interface
   analysis_drivers = 'C:/Users/andrewswanson/AppData/Local/Python/pythoncore-3.14-64/python.exe -B driver.py'
@@ -25,7 +25,7 @@ interface
     evaluation_concurrency = 10
 
 responses
-  response_functions = 11
-    descriptors 'peak_power_hp' 'energy_ft_lbf' 'g_stress' 'g_bearing' 'g_spacing' 'g_expansion' 'g_cup_span' 'g_web' 'g_count' 'g_runaway' 'g_stack'
+  response_functions = 12
+    descriptors 'average_W' 'peak_W' 'g_stress' 'g_bearing' 'g_spacing' 'g_expansion' 'g_cup_span' 'g_web' 'g_count' 'g_runaway' 'g_gen_speed' 'g_gen_current'
   no_gradients
   no_hessians
