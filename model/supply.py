@@ -50,14 +50,19 @@ def static_over_total(m):
 
 
 def path(rig):
-    """The pieces between the tank and the nozzle: (kind, flow area m2, f L / D, exit loss)."""
-    area = lambda dia: math.pi / 4 * (dia * IN) ** 2
+    """The pieces between the tank and the nozzle: (kind, flow area m2, f L / D, exit loss, entry loss).
+    hose_count lines (outlet, couplers and hose) feed the manifold side by side; one tube leaves it."""
+    lines = max(int(rig.get("hose_count", 1)), 1)
+    area = lambda dia, n=1: n * math.pi / 4 * (dia * IN) ** 2
     f = rig["friction_factor"]
-    pieces = [("orifice", area(rig["outlet_dia"]), 0.0, 1.0)]                       # regulator and outlet valve of the compressor
-    pieces += [("orifice", area(rig["coupler_dia"]), 0.0, 1.0)] * int(rig["coupler_count"])
-    pieces.append(("pipe", area(rig["hose_id"]), f * rig["hose_length_ft"] * 12 / rig["hose_id"], 1.0))
-    # the tube ends in the push-to-connect fitting and the nozzle's feed bore, which are little wider: part of its head is kept
-    pieces.append(("pipe", area(rig["tube_id"]), f * rig["tube_length_in"] / rig["tube_id"], rig["tube_exit_loss"]))
+    pieces = [("orifice", area(rig["outlet_dia"], lines), 0.0, 1.0, 0.0)]           # regulator and outlet valve of the compressor
+    pieces += [("orifice", area(rig["coupler_dia"], lines), 0.0, 1.0, 0.0)] * int(rig["coupler_count"])
+    pieces.append(("pipe", area(rig["hose_id"], lines), f * rig["hose_length_ft"] * 12 / rig["hose_id"], 1.0, 0.0))
+    # The tube: the air enters it from the manifold through a fitting (a sharp-edged inlet loses part of the
+    # head it has just gained), and it ends in the push-to-connect fitting and the nozzle's feed bore, which
+    # are little wider, so part of its head is kept.
+    pieces.append(("pipe", area(rig["tube_id"]), f * rig["tube_length_in"] / rig["tube_id"], rig["tube_exit_loss"],
+                   rig.get("tube_entry_loss", 0.0)))
     return pieces
 
 
@@ -65,10 +70,15 @@ def through(phi, pieces):
     """Stagnation pressure left after the path, as a fraction of the feed pressure, for the
     flow phi = mdot sqrt(R T0) / p_feed (m2). None if the path cannot pass that much."""
     r = 1.0
-    for kind, area, fld, exit_loss in pieces:
+    for kind, area, fld, exit_loss, entry_loss in pieces:
         m1 = mach_from_flux(phi / (area * r))
         if m1 is None:
             return None
+        if entry_loss:                                        # head lost where the flow enters the piece
+            r *= 1 - entry_loss * (1 - static_over_total(m1))
+            m1 = mach_from_flux(phi / (area * r))
+            if m1 is None:
+                return None
         m2 = m1
         if kind == "pipe":
             left = fanno(m1) - fld

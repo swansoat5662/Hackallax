@@ -5,7 +5,7 @@ grid, a legend whenever there are two series, and a <title> on each mark so hove
 shows its value. Identity never rests on colour alone: context marks are hollow and
 every series is labelled.
 """
-BLUE, BLUE_DARK, GREY, GRID = "#1D70FF", "#16489D", "#6D6C6A", "#DDD8D3"
+BLUE, BLUE_DARK, GREY, GRID = "#1D70FF", "#16489D", "#6D6C6A", "#C8C4BF"
 INK, MUTED, SURFACE = "#0D0C0B", "#6D6C6A", "#FFFFFF"
 FONT = "font-family:'Inter','Helvetica Neue',Arial,sans-serif"
 

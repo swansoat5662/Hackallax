@@ -2,11 +2,11 @@
 # Rebuild the air motor from the model to the documents.
 #
 #   bash run_all.sh                    every stage, in order
-#   bash run_all.sh study              Dakota: Latin hypercube, optimisation, robustness (about 10 min)
+#   bash run_all.sh study              Dakota: Latin hypercube, optimisation, robustness; the rotor's finite element check; the test plan (about 12 min)
 #   bash run_all.sh notebook           build the nTop notebook, colour it, probe the clearances, weigh the prints (25 to 50 min)
 #   bash run_all.sh pictures           render the report and assembly pictures (about 5 min)
 #   bash run_all.sh audit              intersect every pair of parts, prove the clearances and tool access (12 min in a fresh nTop, up to 50)
-#   bash run_all.sh docs               drawing, bill of materials, instructions, report, PDFs
+#   bash run_all.sh docs               drawing, bill of materials, instructions, report, testing guide, PDFs
 #
 # The notebook and pictures stages need nTop running with a notebook open and the Python
 # Console panel open (Ctrl+` in nTop). They replace whatever notebook is open in nTop.
@@ -26,8 +26,10 @@ for stage in $STAGES; do
   case "$stage" in
     study)
       "$PY" -B dakota/run_study.py lhs moga free
-      "$PY" -B model/make_design.py dakota/chosen_design.json   # round, polish on the makeable grid, write design.json
+      "$PY" -B model/make_design.py dakota/chosen_design.json   # round, polish on the makeable grid, check the rotor by finite elements, write design.json
+      "$PY" -B -c "import json,sys; f=json.load(open('ntop/build/design.json'))['rotor_fe']; sys.exit(0 if f['ok'] else 'the rotor fails its finite element check: %s' % f['checks'])"
       "$PY" -B dakota/run_study.py robust                       # rig and physics unknowns, on the built design
+      "$PY" -B model/test_plan.py                               # what each step of the testing guide should read, over the same unknowns
       ;;
     notebook)
       ntc -f ntop/build/nb.py -f ntop/build/build.py -t 6000
@@ -50,8 +52,10 @@ for stage in $STAGES; do
     docs)
       "$PY" -B docs/make_drawing.py
       "$PY" -B docs/make_docs.py
+      "$PY" -B docs/make_readme.py                           # README.md, from the same numbers
+      "$PY" -B docs/make_testing_guide.py                    # the testing guide, from ntop/build/test_plan.json
       if [ -x "$EDGE" ]; then
-        for name in report assembly_instructions; do
+        for name in report assembly_instructions testing_guide; do
           "$EDGE" --headless=new --disable-gpu --no-pdf-header-footer \
             --print-to-pdf="$HERE/docs/${name}.pdf" "file:///$HERE/docs/${name}.html" >/dev/null 2>&1
           echo "docs/${name}.pdf"

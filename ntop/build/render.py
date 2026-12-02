@@ -69,7 +69,7 @@ liner_y = -0.5 * (V["Back Face Offset"] + V["Liner Back Y"])        # middle of 
 FRONT, BACK = (0.9, 1.25, 0.55), (0.9, -1.25, 0.5)
 # the order of assembly: bearing A; fitting and nozzle; shaft, rotor and bearing B; cover; drive pulley and
 # nut; liner and bolts; then the generator's pulley, the belt and the hold-downs
-STEP1, STEP2 = ["Housing Body", "Bearing A"], ["Housing Body", "Bearing A", "Nozzle", "Air Fitting", "Air Tube"]
+STEP1, STEP2 = ["Housing Body", "Bearing A"], ["Housing Body", "Bearing A", "Nozzle", "Air Fitting"]      # the tube goes in last, in step 7
 STEP3 = STEP2 + ["Shaft Screw", "Rotor", "Bearing B"]
 STEP4 = STEP3 + ["Housing Cover"]
 STEP5 = STEP4 + ["Drive Pulley", "Shaft Washer", "Shaft Lock Washer", "Coupling Nut"]

@@ -12,8 +12,9 @@ The polish matters because the genetic algorithm stops a little short of the opt
 (it recombines the samples it started from), and because rounding moves a design off
 the optimum and can break a limit that was exactly met. Starting from the rounded Dakota
 point it steps one variable at a time on the grid (0.01 in, one bucket, one drill size,
-one pulley tooth, one load-bank value) and keeps any step that raises the two scores
-together without breaking a limit, until no step helps.
+0.05 in of pulley diameter, one load-bank value) and keeps any step that raises the two scores
+together without breaking a limit, until no step helps. The load is then swapped for the
+arrangement with the fewest resistors that costs less than half a percent of either score.
 """
 import json
 import math
@@ -26,6 +27,7 @@ import params            # noqa: E402
 import turbine           # noqa: E402
 import liner             # noqa: E402
 import load              # noqa: E402
+import rotor_fe          # noqa: E402
 
 # Standard drill sizes (in) the machined throat and exit are rounded to.
 DRILLS = [0.0781, 0.0810, 0.0820, 0.0860, 0.0890, 0.0935, 0.0960, 0.0980, 0.0995, 0.1015,
@@ -37,10 +39,11 @@ DRILLS = [0.0781, 0.0810, 0.0820, 0.0860, 0.0890, 0.0935, 0.0960, 0.0980, 0.0995
           0.2570, 0.2610, 0.2656, 0.2660, 0.2720, 0.2770, 0.2812, 0.2900, 0.2950, 0.2969, 0.3020, 0.3125]
 # Grid the other variables are made on: (step, decimals)
 GRID = {"pitch_radius": (0.01, 2), "bucket_count": (1, 0), "bucket_width_in": (0.01, 2),
-        "exit_angle": (0.5, 1), "web_thickness": (0.01, 2), "big_pulley_teeth": (1, 0)}
-SMALL = params.DRIVE["small_pulley_teeth"]
-# Load-bank values that take six resistors or fewer: easy to ask for, quick to wire
-LOADS = [ohms for ohms, (text, used, combo) in load.arrangements().items() if used <= 6]
+        "exit_angle": (0.5, 1), "web_thickness": (0.01, 2), "big_pulley_dia": (0.05, 2)}
+SMALL, BELT_T = params.DRIVE["small_pulley_dia"], params.DRIVE["belt_thickness_in"]
+# Load-bank values that take four resistors or fewer: easy to ask for, quick to wire
+LOADS = sorted(load.arrangements())
+LOAD_TOLERANCE = 0.005      # a simpler load is taken if it costs less than this share of either score
 SCORES = ("average_W", "peak_W")
 
 
@@ -53,10 +56,32 @@ def worst(perf, relax=()):
 
 
 def with_ratio(d):
-    return dict(d, gear_ratio=d["big_pulley_teeth"] / SMALL)
+    """The speed ratio of a flat belt is that of the two pitch diameters, which are at the middle of the belt."""
+    return dict(d, gear_ratio=(d["big_pulley_dia"] + BELT_T) / (SMALL + BELT_T))
 
 
-def polish(d, relax=()):
+def simplest_load(d, perf, relax=()):
+    """Of the loads that keep both scores within LOAD_TOLERANCE of this design's, the one with the fewest
+    resistors (then the better score). Every limit must still be met, and no resistor may carry more
+    than 80% of its rating at the top of the run."""
+    a0, p0 = perf["average_W"], perf["peak_W"]
+    best = None
+    for value, (text, used, net) in load.arrangements().items():
+        if not 0.6 * d["load_ohm"] <= value <= 1.6 * d["load_ohm"]:
+            continue
+        t = dict(d, load_ohm=value)
+        r = turbine.evaluate(t, detail=True)
+        if worst(r, relax) > 1.0 or r["average_W"] < (1 - LOAD_TOLERANCE) * a0 or r["peak_W"] < (1 - LOAD_TOLERANCE) * p0:
+            continue
+        if load.worst_resistor_watts(value, r["amps_peak"]) > 0.8 * params.LOAD_BANK["watts_each"]:
+            continue
+        rank = (used, -(r["average_W"] / a0 + r["peak_W"] / p0))
+        if best is None or rank < best[0]:
+            best = (rank, t, r)
+    return (best[1], best[2]) if best else (d, perf)
+
+
+def polish(d, relax=(), hold_load=False):
     """Climb on the grid of makeable sizes. Returns the design and a record of the climb."""
     lo = {k: v[1] for k, v in params.DESIGN.items()}
     hi = {k: v[2] for k, v in params.DESIGN.items()}
@@ -75,7 +100,7 @@ def polish(d, relax=()):
                 if key == "bucket_width_in":
                     if not lo["width_ratio"] * jet - 1e-9 <= n[key] <= hi["width_ratio"] * jet + 1e-9:
                         continue
-                elif key == "big_pulley_teeth":
+                elif key == "big_pulley_dia":
                     n = with_ratio(n)
                     if not lo["gear_ratio"] - 1e-9 <= n["gear_ratio"] <= hi["gear_ratio"] + 1e-9:
                         continue
@@ -83,7 +108,7 @@ def polish(d, relax=()):
                     continue
                 yield n
         i_l = LOADS.index(t["load_ohm"])
-        for step in (1, -1, 3, -3):
+        for step in () if hold_load else (1, -1, 4, -4, 16, -16):
             if 0 <= i_l + step < len(LOADS) and lo["load_ohm"] <= LOADS[i_l + step] <= hi["load_ohm"]:
                 yield dict(t, load_ohm=LOADS[i_l + step])
         i_t, i_e = DRILLS.index(t["throat_dia"]), DRILLS.index(t["exit_dia"])
@@ -126,7 +151,7 @@ def build(design, relax=()):
     for key in ("pitch_radius", "web_thickness", "exit_angle"):
         step, places = GRID[key]
         base[key] = round(round(base[key] / step) * step, places)
-    base["big_pulley_teeth"] = int(round(base["gear_ratio"] * SMALL))
+    base["big_pulley_dia"] = round(round((base["gear_ratio"] * (SMALL + BELT_T) - BELT_T) / 0.05) * 0.05, 2)
     base = with_ratio(base)
     base["load_ohm"] = nearest(base["load_ohm"], LOADS)
     # Round to what can be made and bought: drill sizes for the nozzle, the grid elsewhere.
@@ -144,6 +169,9 @@ def build(design, relax=()):
         jet = turbine.evaluate(d, detail=True)["jet_dia_in"]
         d["bucket_width_in"] = round(base["width_ratio"] * jet, 2)    # from here on the width is a fixed size
         d, record = polish(d, relax)
+        d, perf = simplest_load(d, turbine.evaluate(d, detail=True), relax)
+        d, again = polish(d, relax, hold_load=True)            # the other sizes, once more, round the load now chosen
+        record = dict(record, moves=record["moves"] + again["moves"], evaluations=record["evaluations"] + again["evaluations"])
         perf = turbine.evaluate(d, detail=True)
         d["width_ratio"] = d["bucket_width_in"] / perf["jet_dia_in"]
         results.append((d, perf, record))
@@ -154,39 +182,53 @@ def build(design, relax=()):
 
 
 def belt(d, perf, hw):
-    """The timing belt drive: pulleys, belt length and the distance between the shafts.
-    The generator stands beside the engine, both shafts pointing the same way, so the
-    shafts must be at least a housing and half a generator apart."""
+    """The flat belt drive: pulleys, belt length, the distance between the shafts, and how tight the belt has to
+    be fitted. The generator stands beside the engine, both shafts pointing the same way, so the shafts must be
+    at least a housing and half a generator apart. A flat belt carries its pull by friction: the tight side can
+    be at most e^(friction x wrap) times the slack side, on the small pulley, where the wrap is least."""
     drive = params.DRIVE
-    pitch = drive["belt_pitch_mm"] / 25.4
-    n1, n2 = SMALL, d["big_pulley_teeth"]
-    d1, d2 = n1 * pitch / math.pi, n2 * pitch / math.pi
+    t = drive["belt_thickness_in"]
+    d1, d2 = SMALL, d["big_pulley_dia"]
+    p1, p2 = d1 + t, d2 + t                                                   # pitch diameters
     housing_r = perf["chamber_radius"] + hw["wall"]
     least = housing_r + drive["generator_body_radius"] + drive["side_gap"]
-    lengths_mm = drive["belt_lengths_mm"]
 
     def centre(length):
-        """Centre distance for a belt length (inches), from the exact belt-length relation."""
-        lo, hi = (d2 - d1) / 2 + 1e-6, length
+        """Centre distance for a pitch length (inches), from the exact belt-length relation."""
+        lo, hi = (p2 - p1) / 2 + 1e-6, length
         for _ in range(60):
             c = 0.5 * (lo + hi)
-            a = math.asin((d2 - d1) / (2 * c))
-            got = 2 * c * math.cos(a) + math.pi * (d1 + d2) / 2 + a * (d2 - d1)
+            a = math.asin((p2 - p1) / (2 * c))
+            got = 2 * c * math.cos(a) + math.pi * (p1 + p2) / 2 + a * (p2 - p1)
             lo, hi = (c, hi) if got < length else (lo, c)
         return 0.5 * (lo + hi)
 
-    length_mm = next(mm for mm in lengths_mm if centre(mm / 25.4) >= least)
-    c = centre(length_mm / 25.4)
-    wrap = math.pi - 2 * math.asin((d2 - d1) / (2 * c))                       # belt wrap on the small pulley
-    speed = perf["speed_rpm"] * math.pi / 30 * d1 / 2 * 0.0254                # m/s
-    torque = perf["brake_torque_in_lbf"] * turbine.IN_LBF                    # N m at the engine's shaft, best second
-    pull = torque / (d1 / 2 * 0.0254)                                         # working tension, N
+    inside = next(x for x in drive["belt_lengths_in"] if centre(x + math.pi * t) >= least)
+    c = centre(inside + math.pi * t)
+    lean = math.asin((p2 - p1) / (2 * c))
+    wrap = math.pi - 2 * lean                                                 # belt wrap on the small pulley
+    speed = perf["speed_rpm"] * math.pi / 30 * p1 / 2 * 0.0254                # m/s
+    pull = perf["brake_torque_in_lbf"] * turbine.IN_LBF / (p1 / 2 * 0.0254)   # tight side less slack side at the best second, N
+    stall = perf["stall_torque_in_lbf"] * turbine.IN_LBF / (p1 / 2 * 0.0254)
+    kg_m = drive["belt_density_lb_in3"] * turbine.LBM / turbine.IN ** 3 * drive["belt_width_in"] * t * turbine.IN ** 2
+    fling = kg_m * speed ** 2                                                 # tension that only holds the belt on its circle, N
+    k = math.exp(drive["belt_friction"] * wrap)
+    grip = 2 * (k - 1) / (k + 1)                                              # most pull per unit of fitted tension
+    fitted = fling + drive["belt_service_factor"] * pull / grip               # per side, standing still, N
+    lbf = 4.4482216
     return {
-        "small_teeth": n1, "big_teeth": n2, "ratio": n2 / n1, "pitch_mm": drive["belt_pitch_mm"], "width_mm": drive["belt_width_mm"],
-        "small_pitch_dia": d1, "big_pitch_dia": d2, "belt_length_mm": length_mm, "belt_teeth": int(round(length_mm / drive["belt_pitch_mm"])),
-        "centre_distance": c, "least_centre_distance": least, "wrap_deg": math.degrees(wrap),
-        "teeth_in_mesh": n1 * wrap / (2 * math.pi), "belt_speed_m_s": speed, "belt_pull_lbf": pull / 4.4482216,
-        "shaft_load_lbf": 1.5 * pull / 4.4482216,                             # working pull plus the slack side's share
+        "small_dia": d1, "big_dia": d2, "ratio": p2 / p1, "width_in": drive["belt_width_in"], "thickness_in": t,
+        "small_pitch_dia": p1, "big_pitch_dia": p2, "belt_inside_in": inside, "belt_length_in": inside + math.pi * t,
+        "centre_distance": c, "least_centre_distance": least, "wrap_deg": math.degrees(wrap), "lean_deg": math.degrees(lean),
+        "belt_speed_m_s": speed, "belt_pull_lbf": pull / lbf, "friction": drive["belt_friction"], "tension_ratio_at_slip": k,
+        "fitted_tension_lbf": fitted / lbf, "tight_side_lbf": (fitted + pull / 2) / lbf, "slack_side_lbf": (fitted - pull / 2) / lbf,
+        "fling_lbf": fling / lbf, "slip_pull_lbf": (fitted - fling) * grip / lbf, "stall_pull_lbf": stall / lbf,
+        "slips_at_stall": stall > (fitted - fling) * grip,
+        "belt_rating_lbf": drive["belt_working_lbf_per_in"] * drive["belt_width_in"],
+        "shaft_load_lbf": 2 * fitted * math.cos(lean) / lbf,                  # the two sides add up to twice the fitted tension, running or not
+        "fitted_tension_by_friction": [{"friction": mu, "fitted_tension_lbf": (fling + drive["belt_service_factor"] * pull
+                                                                               * (math.exp(mu * wrap) + 1) / (2 * (math.exp(mu * wrap) - 1))) / lbf}
+                                       for mu in (0.3, 0.4, 0.5, 0.6)],
     }
 
 
@@ -197,13 +239,19 @@ def main(source):
     # Feed bore: the next drill at or above feed_ratio throats. Nose: the next 1/16 in
     # that leaves 0.07 in of wall around it.
     feed = min(s for s in DRILLS if s >= hw["feed_ratio"] * d["throat_dia"] - 1e-6)
-    snout = math.ceil((feed + 0.14) * 16 - 1e-9) / 16
+    snout = math.ceil((feed + 2 * hw["snout_wall"]) * 16 - 1e-9) / 16
+    # The model works the nose out from the throat; from here on the design carries the built size, so the
+    # jet's stand-off in the model is the one in the notebook.
+    d["snout_size_in"] = snout
+    perf = turbine.evaluate(d, detail=True)
+    if worst(perf) > 1.0 + 1e-9:
+        raise SystemExit("the built nose (%.4f in) breaks a limit the polished design met: %.4f" % (snout, worst(perf)))
     # Nose length: the shortest, in steps of 0.05 in, that puts the nozzle's shoulder on housing wall
     # and the four bolts (whose spacing follows from the nozzle) clear of the chamber and of the liner's
     # core. The same three rules are checks in section 09 of the notebook; the sizes are section 00's.
     chamber_r, bolt_z = perf["chamber_radius"], d["pitch_radius"] - perf["nozzle_bar"] / 2
     liner_r = chamber_r + hw["wall"] - params.LINER["rim"]
-    exit_x = math.sqrt((perf["tip_radius"] + 0.04) ** 2 - (d["pitch_radius"] - snout / 2) ** 2)
+    exit_x = turbine.nose_standoff(d, hw, perf["tip_radius"])
     nose = 0.45
     while True:
         shoulder_x = exit_x + nose
@@ -216,8 +264,10 @@ def main(source):
     # The shaft: the shortest standard shoulder screw that carries bearing, rotor, bearing and the
     # drive pulley, whose neck must reach through the cover with a running gap to spare.
     dp = params.DRIVE
-    face = drive["width_mm"] / 25.4 + 2 * dp["face_margin"]
-    pulley_body = 2 * dp["flange_thickness"] + dp["flange_height"] + face
+    face = drive["width_in"] + 2 * dp["face_margin"]
+    # back flange, its cone, the face, and a front flange as long as the generator pulley's (a flange and its cone),
+    # so that the front faces of the two pulleys are level
+    pulley_body = 2 * dp["flange_thickness"] + 2 * dp["flange_height"] + face
     neck_least = hw["bearing_end_float"] + hw["end_wall"] + dp["running_gap"]
     stack = 2 * hw["bearing_width"] + perf["rotor_width"] + hw["hub_boss"] + pulley_body - hw["clamp_gap"]
     shoulder = min(length for length in hw["shoulder_lengths"] if length >= stack + neck_least - 1e-9)
@@ -231,7 +281,7 @@ def main(source):
         "polish": record,
         "performance": perf,
         "rig": params.RIG, "coef": params.COEF, "hardware": hw,
-        "generator": dict(gen, key=params.DRIVE["generator"]),
+        "generator": dict(gen, id=params.DRIVE["generator"]),
         "drive": drive,
         "load": {"ohm": d["load_ohm"], "wiring": text, "resistors": used,
                  "worst_resistor_W": load.worst_resistor_watts(d["load_ohm"], perf["amps_peak"]),
@@ -245,19 +295,47 @@ def main(source):
             "nozzle_bar": perf["nozzle_bar"], "nozzle_clamp_gap": hw["nozzle_clamp_gap"],
             "cup_depth_ratio": hw["cup_depth_ratio"], "cup_length_ratio": hw["cup_length_ratio"],
             "lip_thickness": hw["lip_thickness"], "bucket_back": hw["bucket_back"],
-            "rim_thickness": hw["rim_thickness"], "hub_radius": hw["hub_radius"],
+            "rim_thickness": perf["rim_thickness"], "hub_radius": hw["hub_radius"],
             "tip_clearance": hw["tip_clearance"], "wall": hw["wall"], "end_wall": hw["end_wall"],
-            "small_pulley_teeth": drive["small_teeth"], "big_pulley_teeth": drive["big_teeth"],
-            "belt_pitch": drive["pitch_mm"] / 25.4, "belt_width": drive["width_mm"] / 25.4,
-            "belt_length": drive["belt_length_mm"] / 25.4, "belt_teeth": drive["belt_teeth"],
-            "centre_distance": drive["centre_distance"], "pulley_flange_height": dp["flange_height"],
-            "shoulder_length": shoulder, "hub_boss_height": hw["hub_boss"],
+            "drive_pulley_dia": drive["small_dia"], "generator_pulley_dia": drive["big_dia"],
+            "belt_width": drive["width_in"], "belt_thickness": drive["thickness_in"],
+            "belt_length": drive["belt_length_in"], "belt_inside_length": drive["belt_inside_in"],
+            "centre_distance": drive["centre_distance"], "pulley_flange_height": dp["flange_height"], "crown_height": dp["crown_height"],
+            "shoulder_length": shoulder, "hub_boss_height": hw["hub_boss"], "hub_boss_radius": hw["hub_boss_radius"], "clamp_gap": hw["clamp_gap"],
+            "snout_clearance": hw["snout_clearance"], "web_min_ratio": hw["web_min_ratio"],
             "generator_shaft_dia": gen["shaft_dia"], "generator_shaft_length": gen["shaft_length"], "generator_key": gen["key"],
             "generator_key_length": gen["key_length"], "generator_shaft_height": gen["centre_height"],
             "generator_body_radius": dp["generator_body_radius"],
+            "generator_frame_length": dp["generator_frame_length"],
+            "generator_base_width": dp["generator_base_width"], "generator_base_length": dp["generator_base_length"],
+            "generator_base_setback": dp["generator_base_setback"],
         },
     }
     out["liner"] = liner.size(out)
+    # What the liner's back pressure costs: the same run with nothing in the exhaust's way.
+    out["liner"]["back_pressure_cost"] = 1.0 - perf["average_W"] / turbine.evaluate(d, coef={"exhaust_k": 0.0})["average_W"]
+    # The housing bolts clamp cover, body and liner: the shortest standard length that reaches through them,
+    # two washers and the lock nut with two threads to spare.
+    lin = params.LINER
+    back = perf["rotor_width"] / 2 + hw["bearing_width"] + hw["end_wall"]
+    grip = (perf["nozzle_bar"] / 2 + hw["nozzle_clamp_gap"] + hw["end_wall"] + back + lin["duct_gap"] + lin["facesheet"]
+            + out["liner"]["unit_cell"] + lin["backplate"] + 2 * hw["bolt_washer"])
+    out["notebook"]["bolt_length"] = min(length for length in hw["bolt_lengths"] if length >= grip + hw["bolt_nut"] + 0.10 - 1e-9)
+    out["notebook"]["bolt_grip"] = grip
+    # The clamp that carries the torque: force from the nut's torque, the stress it puts on the printed faces
+    # inside the bearings' inner rings, and the torque friction can carry by its two ways round the stack.
+    force = hw["nut_torque_in_lbf"] / (hw["nut_factor"] * 0.3125)
+    face = math.pi * (hw["hub_boss_radius"] ** 2 - (hw["shaft_dia"] / 2) ** 2)
+    arm = 0.5 * (hw["hub_boss_radius"] + hw["shaft_dia"] / 2)
+    carried = sum(hw["clamp_friction"]) * force * arm
+    out["clamp"] = {"nut_torque_in_lbf": hw["nut_torque_in_lbf"], "force_lbf": force, "face_area_in2": face, "face_stress_psi": force / face,
+                    "face_stress_over_strength": force / face / hw["strength_psi"], "friction_capacity_in_lbf": carried,
+                    "running_torque_in_lbf": perf["brake_torque_in_lbf"], "stall_torque_in_lbf": perf["stall_torque_in_lbf"],
+                    "margin_running": carried / perf["brake_torque_in_lbf"],
+                    "force_to_hold_running_lbf": perf["brake_torque_in_lbf"] / (sum(hw["clamp_friction"]) * arm),
+                    "bolt_torque_in_lbf": hw["bolt_torque_in_lbf"]}
+    # The rotor under spin, by finite elements: what the flat-disc formulas of the sizing model cannot see.
+    out["rotor_fe"] = rotor_fe.check(out)
     # What the free-run limit costs: the same rounding and polish without it.
     free_path = os.path.join(HERE, "..", "dakota", "no_runaway_limit.json")
     if "pareto" in source and os.path.exists(free_path):
@@ -265,13 +343,29 @@ def main(source):
             fd, fp, _ = build(json.load(f)["design"], relax=("g_runaway",))
         out["no_runaway_limit"] = {k: fp[k] for k in ("average_W", "peak_W", "peak_power_hp", "speed_rpm", "free_run_rpm", "burst_rpm",
                                                       "tip_radius", "free_run_stress_ratio")}
-    # The same motor on two and three tanks, and behind a regulator: what the organisers' open choices do to it.
-    cases = {"one tank": {}, "two tanks": {"tank_count": 2}, "three tanks": {"tank_count": 3},
+    # The same motor on what the organisers have left open: the tank at its rating, two and three tanks (on one
+    # hose, or a hose each), and behind a regulator. Each row carries the limits, so a case that breaks one shows.
+    rating = params.RIG["tank_rating_psig"]
+    cases = {"one tank at %.0f psig" % params.RIG["charge_psig"]: {},
+             "one tank at %.0f psig, its rating" % rating: {"charge_psig": rating},
+             "two tanks on one hose": {"tank_count": 2}, "two tanks, a hose each": {"tank_count": 2, "hose_count": 2},
+             "three tanks on one hose": {"tank_count": 3},
              "regulated to 125 psig": {"regulator_psig": 125.0}, "regulated to 90 psig": {"regulator_psig": 90.0}}
     out["what_if"] = {}
     for name, rig in cases.items():
         r = turbine.evaluate(d, rig=rig, detail=True)
-        out["what_if"][name] = {k: r[k] for k in ("average_W", "peak_W", "speed_rpm", "speed_end_rpm", "tank_end_psig", "free_run_rpm", "g_runaway")}
+        row = {k: r[k] for k in ("average_W", "peak_W", "speed_rpm", "speed_end_rpm", "tank_end_psig", "free_run_rpm", "g_runaway",
+                                 "free_run_stress_ratio", "generator_rpm_peak", "volts_peak", "amps_peak", "open_load_generator_rpm",
+                                 "open_load_volts", "g_gen_open")}
+        row["worst_resistor_W"] = load.worst_resistor_watts(d["load_ohm"], r["amps_peak"])
+        row["limits_broken"] = sorted(k for k, v in r.items() if k.startswith("g_") and v > 1.0 + 1e-9)
+        out["what_if"][name] = row
+    # The lost-belt case against the one coefficient that decides it: bucket windage, from a shielded wheel to an open one.
+    out["free_run_by_windage"] = []
+    for vent in (params.UNCERTAIN["vent_coef"][0], 0.02, 0.03, params.COEF["vent_coef"], 0.07, params.UNCERTAIN["vent_coef"][1]):
+        r = turbine.evaluate(d, coef={"vent_coef": vent})
+        out["free_run_by_windage"].append({"vent_coef": vent, "free_run_rpm": r["free_run_rpm"], "stress_ratio": r["free_run_stress_ratio"],
+                                           "average_W": r["average_W"], "peak_W": r["peak_W"]})
     return out
 
 
@@ -281,12 +375,19 @@ if __name__ == "__main__":
         with open(sys.argv[1]) as f:
             src = json.load(f)
     result = main(src)
+    fe = result["rotor_fe"]
+    worst_case = fe["cases"]["belt off"]
+    print("rotor, finite elements, belt off at %.0f rpm: tips move %.3f in along the shaft (%.3f in beside them), rim grows %.3f in, "
+          "peak stress %.2f of strength (model %.2f): %s"
+          % (worst_case["rpm"], abs(worst_case["tip_shift_in"]), fe["side_clearance"], worst_case["growth_dish_edge_in"],
+             worst_case["stress_over_strength"], worst_case["model_stress_over_strength"], "ok" if fe["ok"] else "FAILS %s" % fe["checks"]))
     path = os.path.join(HERE, "..", "ntop", "build", "design.json")
     with open(path, "w") as f:
         json.dump(result, f, indent=1)
     p, r, b = result["performance"], result["polish"], result["drive"]
     print("polish: %d moves, %d evaluations, from %.0f W average / %.0f W best second (worst limit %.3f)"
           % (r["moves"], r["evaluations"], r["start"]["average_W"], r["start"]["peak_W"], r["start"]["worst_limit"]))
-    print("design.json written: %.0f W average, %.0f W best second into %.3g ohm; engine %.0f rpm, generator %.0f rpm, %.1f A; %d:%d teeth, %d mm belt, shafts %.2f in apart; %s in bar"
+    print("design.json written: %.0f W average, %.0f W best second into %.3g ohm; engine %.0f rpm, generator %.0f rpm, %.1f A; pulleys %.2f and %.2f in, "
+          "flat belt %.1f in inside, fitted at %.0f lbf a side (shaft load %.0f lbf), shafts %.2f in apart; %s in bar"
           % (p["average_W"], p["peak_W"], result["load"]["ohm"], p["speed_rpm"], p["generator_rpm_peak"], p["amps_peak"],
-             b["big_teeth"], b["small_teeth"], b["belt_length_mm"], b["centre_distance"], p["nozzle_bar"]))
+             b["small_dia"], b["big_dia"], b["belt_inside_in"], b["fitted_tension_lbf"], b["shaft_load_lbf"], b["centre_distance"], p["nozzle_bar"]))

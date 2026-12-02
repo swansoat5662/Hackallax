@@ -25,7 +25,7 @@ interface
     evaluation_concurrency = 10
 
 responses
-  response_functions = 12
-    descriptors 'average_W' 'peak_W' 'g_stress' 'g_bearing' 'g_spacing' 'g_expansion' 'g_cup_span' 'g_web' 'g_count' 'g_runaway' 'g_gen_speed' 'g_gen_current'
+  response_functions = 15
+    descriptors 'average_W' 'peak_W' 'g_stress' 'g_bearing' 'g_spacing' 'g_expansion' 'g_cup_span' 'g_web' 'g_roll' 'g_seat' 'g_count' 'g_runaway' 'g_gen_speed' 'g_gen_current' 'g_gen_open'
   no_gradients
   no_hessians

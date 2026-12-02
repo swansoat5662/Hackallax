@@ -210,3 +210,47 @@ sharing any of it; sharing is optional.
 - **Workaround:** restart nTop before a long script; run it in the background with a progress file, and give the client a timeout well past the expected time: a client that times out does not stop the script, and a second login would.
 - **Impact:** slowed
 - **Confidence:** high
+
+## 2026-12-02 · Surprising · a Boolean Union of one body never builds
+- **Version:** 6.5.3
+- **Where:** `boolean_union<blend_enum,real_field,list<implicit>>[5.44.0]` with a single body appended to its `Bodies` list
+- **Expected:** The union of one body is that body, or the block reports an error.
+- **Happened:** The block and everything downstream of it stayed `e_DIRTY` with no message. Everything else in a 1,991 block notebook built. The same script with two or more bodies in the list builds.
+- **Repro:** `add_block` the union, `append_to_list` one implicit body, read `block_state`.
+- **Workaround:** wire the single body straight through (here an Intersect that was the only member of the list).
+- **Impact:** slowed (one 17 minute build lost)
+- **Confidence:** high that it stayed dirty; not reduced to a minimal notebook
+
+## 2026-12-02 · Surprising · a Validate block whose condition is false is dirty, not an error
+- **Version:** 6.5.3
+- **Where:** `core.validate<bool,text,message_type_enum>` with message type Error
+- **Expected:** A build state that says the check failed.
+- **Happened:** `block_state` gives `e_DIRTY` for the variable that holds the Validate block when its condition is false, the same state as a block that has not been built yet. The bool wired into it reads False through `get_block_input`, which is the way to tell the two apart.
+- **Workaround:** read the condition, not the state.
+- **Impact:** slowed
+- **Confidence:** high
+
+## 2026-12-02 · Worked · an audit on a notebook that was never saved
+- **Version:** 6.5.3
+- **Where:** a build script that stops before `save_notebook_as` because one check fails; the console session stays open
+- **Happened:** The whole model was still in nTop and the console still held the script's Python names, so the values could be written out from the console and the interference audit (160 intersections with Mass Properties) run on the unsaved notebook. It found a real overlap between two printed parts a full build before it would otherwise have been seen. `min<real,real>` and a `vector<real,real,real>` fed one real variable and two plain numbers (the normal of a tilted plane) also worked as the skills describe.
+- **Impact:** positive
+- **Confidence:** high
+
+## 2026-12-02 · Friction · the Python Console cannot be opened without the keyboard
+- **Version:** 6.5.3
+- **Where:** starting nTop from a script for an unattended rebuild (`ntop.exe <notebook>`), then the console over SSH on port 2222
+- **Expected:** A way to start nTop with the Python Console already open: a command line switch, a setting that is remembered, or the panel's last state restored.
+- **Happened:** The console's SSH server only listens once the panel has been opened with Ctrl+` or the View menu. With the Windows desktop locked no key can be sent to the window, and the window's menus have no names in UI Automation (2,761 elements, all unnamed), so a script that restarts nTop is left with no console. A console that was already open keeps answering through the lock.
+- **Workaround:** post WM_SETFOCUS and the Ctrl+` key messages to nTop's main window from a script (after AttachThreadInput and SetKeyboardState). The port was listening two seconds later.
+- **Impact:** slowed (about 20 minutes; it would have blocked an overnight run)
+- **Confidence:** high
+
+## 2026-12-02 · Surprising · the same script is four times slower in a session that has already built the notebook
+- **Version:** 6.5.3
+- **Where:** an audit script that adds about 400 blocks (intersections and Mass Properties) to a 2,041 block notebook inside one `paused_updates()`
+- **Happened:** 12 minutes in a freshly started nTop on the saved notebook. More than 30 minutes, unfinished, in the session that had just built that notebook from a script, saved it and reopened it; nTop used about 0.6 of one core the whole time and 13 GB of memory with 59 GB free. The same was seen on 1 December (47 minutes against 12).
+- **Workaround:** restart nTop before each long script.
+- **Impact:** slowed
+- **Confidence:** medium (two occasions; cause not found)
+

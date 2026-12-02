@@ -10,6 +10,9 @@ Model, in order:
   tank     a charged tank that blows down with the compressor off: p ~ density^n
   path     compressor outlet, quick-disconnects, hose and push-to-connect tube; the nozzle
            gets a fixed fraction of the feed pressure while it is choked (supply.py)
+  jet      it leaves the nozzle where the square nose meets the bucket tip circle, which is
+           further from the buckets than the nozzle's centreline would allow; the loss grows
+           with that distance
   nozzle   choked converging-diverging nozzle, isentropic to the exit, velocity
            coefficient; jet speed is the momentum-equivalent speed after the jet
            settles to casing pressure. Below the choking pressure it runs as a venturi.
@@ -19,7 +22,10 @@ Model, in order:
            temperature follows from the energy balance
   drive    a direct coupling, or a belt of the given ratio and efficiency
   load     a permanent-magnet DC generator on a resistor: voltage follows speed, current
-           follows voltage, brake torque follows current. Only V^2/R in the resistor scores.
+           follows voltage less a brush drop, brake torque follows current. Only V^2/R in
+           the resistor scores.
+  faults   the belt off (the wheel alone, tank full) and the load circuit open with the belt
+           on (the wheel turning an unloaded generator): each is a limit
   run      (I_rotor + I_drive) dw/dt = T_jet - T_loss - T_brake and dm/dt = -flow,
            integrated from rest for the run
 
@@ -82,7 +88,9 @@ def bucket_geometry(d, hw, jet_dia_in):
         "bucket_thickness": c * (1 - math.sin(chi)) + hw["bucket_back"],
         "bucket_half_length": half_len + hw["lip_thickness"],
     }
-    g["web_radius"] = g["disc_radius"] - hw["rim_thickness"]
+    # the rim: the least thickness, or what leaves a wall between the inner end of the cups and the dish, to 0.01 in
+    g["rim_thickness"] = max(hw["rim_thickness"], math.ceil((a - 0.5 * half_len + hw["rim_min_wall"]) * 100 - 1e-9) / 100)
+    g["web_radius"] = g["disc_radius"] - g["rim_thickness"]
     g["chamber_radius"] = g["tip_radius"] + hw["tip_clearance"]
     # The chamber is made as wide as the nozzle bar so the flat cover can hold the bar
     # down: the smallest standard bar that still leaves the least gap beside the rotor.
@@ -117,6 +125,22 @@ def rotor_mass(d, hw, g):
         inertia += 0.5 * m * (ro * ro + ri * ri)
     m_rim = rho * math.pi * (r_d * r_d - r_w * r_w) * wr
     return mass, inertia, m_b, m_rim
+
+
+def nose_size(d, hw):
+    """Width of the nozzle's square nose (in): the built size if the design carries one, else the next
+    1/16 in that leaves the least wall round the feed bore."""
+    if d.get("snout_size_in"):
+        return d["snout_size_in"]
+    return math.ceil((hw["feed_ratio"] * d["throat_dia"] + 2 * hw["snout_wall"]) * 16 - 1e-9) / 16
+
+
+def nose_standoff(d, hw, tip_radius):
+    """Distance (in) from the nozzle's exit to the point where the jet's centreline touches the pitch
+    circle. The nose is square and runs tangent to the pitch circle, so it has to stop where its inner
+    edge reaches the tip circle, less a clearance."""
+    edge = d["pitch_radius"] - nose_size(d, hw) / 2
+    return math.sqrt(max((tip_radius + hw["snout_clearance"]) ** 2 - edge * edge, 0.0))
 
 
 def generator(d, rig):
@@ -203,7 +227,7 @@ def evaluate(design, rig=None, coef=None, hw=None, detail=False):
                      else 1 - 0.01 * (width_ratio_eff - 3.3))
             eta_cut = 1 - 0.5 * n * hw["lip_thickness"] * IN / (2 * math.pi * r_p)
             eta_m = 1 - d_eff / (2 * r_p)
-            standoff = math.sqrt(max(r_t * r_t - r_p * r_p, 0.0))
+            standoff = nose_standoff(d, hw, gg["tip_radius"]) * IN
             eta_s = 1 - 0.012 * standoff / (exit_dia * IN)
             eta_x = 1 - 0.03 * abs(math.log(expansion))
             # A printed splitter cannot be sharper than one extrusion width. The strip of jet
@@ -280,27 +304,35 @@ def evaluate(design, rig=None, coef=None, hw=None, detail=False):
     ratio, eff = gen["ratio"], gen["efficiency"]
     r_load = max(d["load_ohm"], 0.05)
     r_loop = r_load + gen["winding_ohm"]
-    c_gen = gen["ke"] ** 2 / r_loop + gen["drag_Nm_s"]         # generator torque per rad/s of its own shaft
-    c_brake = c_gen / (ratio * ratio * eff)                    # the same at the engine's shaft
+    v_brush = rig.get("brush_drop_V", 0.0)
     t_fric = gen["friction"] / (ratio * eff)
     i_gen = gen["inertia_kg_m2"] + (params.DRIVE["big_pulley_kg_m2"] if ratio > 1.0 + 1e-9 else 0.0)
     i_tot = ((inertia + rig["coupling_inertia_lb_in2"] + 0.004) * LBM * IN * IN      # rotor, drive and shaft assembly
              + i_gen / (ratio * ratio))
-    volts_per_w = gen["ke"] / ratio * r_load / r_loop          # load voltage per rad/s of engine speed
-    watts_per_w2 = volts_per_w ** 2 / r_load                   # scored power = this x w^2
+
+    def amps(w):
+        """Current in the load (A) at the engine speed w: the generator's EMF less the brush drop, round the loop."""
+        return max(gen["ke"] * w / ratio - v_brush, 0.0) / r_loop
+
+    def brake(w, loaded=True):
+        """Torque the drive takes from the engine's shaft (N m) at the speed w, the generator's own friction
+        included. loaded=False is the load circuit open: no current, so friction and drag only."""
+        t_gen = (gen["ke"] * amps(w) if loaded else 0.0) + gen["drag_Nm_s"] * w / ratio
+        return t_gen / (ratio * eff) + t_fric
 
     def rates(w, m):
         p_tank = p_full * (m / m_full) ** n_poly
         tq, mdot = at(p_tank, w)
         if p_tank <= p_low:
             mdot = 0.0
-        net = tq - c_brake * w - (t_fric if w > 0 else min(t_fric, max(tq, 0.0)))
+        net = tq - (brake(w) if w > 0 else min(t_fric, max(tq, 0.0)))
         return net / i_tot, -mdot
 
     dt, t_end = 0.005, rig["test_seconds"]
     steps = int(round(t_end / dt))
     w, m = 0.0, m_full
     power = [0.0] * (steps + 1)                                # scored electrical power at each step
+    speeds, masses = [0.0] * (steps + 1), [m_full] * (steps + 1)
     w_peak = shaft_peak = shaft_energy = ratio_peak = 0.0
     trace = [(0.0, 0.0, 0.0, 0.0, rig["charge_psig"])]         # time s, engine rpm, shaft hp, load W, tank psig
     w_half = p_half = 0.0
@@ -311,8 +343,9 @@ def evaluate(design, rig=None, coef=None, hw=None, detail=False):
         k4 = rates(w + dt * k3[0], m + dt * k3[1])
         w = max(w + dt * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]) / 6, 0.0)
         m = max(m + dt * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]) / 6, 1e-6)
-        power[i + 1] = watts_per_w2 * w * w
-        shaft = (c_brake * w + t_fric) * w                     # what the engine's shaft gives the drive
+        power[i + 1] = amps(w) ** 2 * r_load
+        speeds[i + 1], masses[i + 1] = w, m
+        shaft = brake(w) * w                                   # what the engine's shaft gives the drive
         shaft_energy += shaft * dt
         shaft_peak = max(shaft_peak, shaft)
         w_peak = max(w_peak, w)
@@ -333,18 +366,20 @@ def evaluate(design, rig=None, coef=None, hw=None, detail=False):
             best, best_at = sums[i] - sums[i - window], i
     average_w, peak_w = total / t_end, best / (window * dt)
     k_peak = max(range(steps + 1), key=lambda i: power[i])
-    w_at_peak = math.sqrt(power[k_peak] / watts_per_w2) if watts_per_w2 > 0 else 0.0
+    w_at_peak = speeds[k_peak]
 
-    def free_run(row):
+    def settle(row, drag=lambda w: 0.0):
+        """Speed at which the turbine's torque (a row of the table) has fallen to a drag torque."""
         lo, hi = 0.0, w_max
         for _ in range(50):
             mid = 0.5 * (lo + hi)
             y = mid * N_W / w_max
             j = min(int(y), N_W - 1)
-            lo, hi = (mid, hi) if row[j] + (row[j + 1] - row[j]) * (y - j) > 0 else (lo, mid)
+            lo, hi = (mid, hi) if row[j] + (row[j + 1] - row[j]) * (y - j) - drag(mid) > 0 else (lo, mid)
         return 0.5 * (lo + hi)
 
-    w_free = free_run(table[0])                               # nothing on the shaft, tank full: the worst case
+    w_free = settle(table[0])                                 # the belt off, nothing on the shaft, tank full: the worst case
+    w_open = settle(table[0], lambda w: brake(w, loaded=False))   # the belt on, the load circuit open, tank full
 
     # ---- stress in the printed rotor ---------------------------------------------------
     rho_m = hw["density_lb_in3"] * LBM / IN ** 3
@@ -353,12 +388,17 @@ def evaluate(design, rig=None, coef=None, hw=None, detail=False):
     r_bore = hw["shaft_dia"] / 2 * IN
 
     def stress(w):
+        """Highest stress in the rotor at the speed w: the web where it meets the hub, or the bore. The
+        bore's is a peak on the web's side of the hub. It is that of a flat disc out to the rim with the
+        buckets' pull on its edge, whatever the dish takes away: a thinner web lowers the average across
+        the hub, not the peak (rotor_fe.py). The factor on it comes from the same finite element check."""
         rim_load = (n * m_b * LBM * r_p + m_rim * LBM * 0.5 * (r_d + r_w)) * w * w / (
             2 * math.pi * r_w * t_web) * 1.25               # 1.25: web sits off the mid-plane
         body = rho_m * w * w * r_w * r_w
         web = 1.2 * ((3 + nu) / 8 * body + rim_load)        # web at the hub fillet
-        bore = ((3 + nu) / 4 * body * (1 + (1 - nu) / (3 + nu) * (r_bore / r_w) ** 2)
-                + 2 * rim_load) * min(1.5 * t_web / w_r, 1.0)
+        disc = rho_m * w * w * r_d * r_d
+        bucket_pull = n * m_b * LBM * r_p * w * w / (2 * math.pi * r_d * w_r)
+        bore = hw["bore_stress_factor"] * ((3 + nu) / 4 * disc * (1 + (1 - nu) / (3 + nu) * (r_bore / r_d) ** 2) + 2 * bucket_pull)
         return max(web, bore)
 
     allow = hw["strength_psi"] * PSI / hw["burst_safety"]
@@ -369,7 +409,7 @@ def evaluate(design, rig=None, coef=None, hw=None, detail=False):
     stage_half = stage(kappa * feed(p_half), tank_temp(p_half), g) if p_half > p_low else stages[-1]
     for st, ww in ((first, w_peak), (stage_half, w_half), (stages[-1] if p_end <= grid[-1] else stage(kappa * feed(p_end), tank_temp(p_end), g), w_end)):
         ratio_peak = max(ratio_peak, 2 * math.pi / max(2 * st["phi"] - 2 * (ww * r_t / st["v_j"]) * math.sin(st["phi"]), 1e-6))
-    amps_peak = gen["ke"] * (w_peak / ratio) / r_loop
+    amps_peak = amps(w_peak)
     isen = lambda p0, t0: CP * t0 * (1 - (p_amb / p0) ** ((GAMMA - 1) / GAMMA))      # J/kg, ideal expansion to the room
 
     out.update({
@@ -382,30 +422,38 @@ def evaluate(design, rig=None, coef=None, hw=None, detail=False):
         "g_expansion": 0.45 / max(stage_half["expansion"], 1e-6),
         "g_cup_span": (g["bucket_width"] / 2) / 0.40,
         "g_web": d["web_thickness"] / (g["rotor_width"] - 0.02),
+        "g_roll": hw["web_min_ratio"] * g["rotor_width"] / d["web_thickness"],
+        "g_seat": hw["seat_min_fraction"] * hw["bearing_width"] / max(hw["bearing_width"] - g["side_clearance"], 1e-6),
         "g_runaway": stress(w_free) * hw["free_run_safety"] / (hw["strength_psi"] * PSI),
         "g_count": hw["bucket_margin"] * ratio_peak / n,
         "g_gen_speed": rpm(w_peak / ratio) / (gen["rated_rpm"] * gen["overspeed"]),
         "g_gen_current": amps_peak / (gen["cont_A"] * gen["overcurrent"]),
+        "g_gen_open": rpm(w_open / ratio) / (gen["rated_rpm"] * gen["overspeed"]),
         # not limits: figures the robustness study and the report use
         "free_run_rpm": rpm(w_free), "free_run_stress_ratio": stress(w_free) / (hw["strength_psi"] * PSI),
+        "open_load_rpm": rpm(w_open), "open_load_generator_rpm": rpm(w_open / ratio), "open_load_volts": gen["ke"] * w_open / ratio,
+        "open_load_stress_ratio": stress(w_open) / (hw["strength_psi"] * PSI),
         "peak_power_hp": shaft_peak / HP, "energy_ft_lbf": shaft_energy / FT_LBF,
         "peak_power_W": shaft_peak, "energy_J": shaft_energy,
     })
     if detail:
         st0 = first
-        f0, temp0, tv0, td0 = st0["torque"](w_at_peak)[1:]
+        # the turbine at the moment of the highest power: the tank as it is then, not full
+        p_pk = p_full * (masses[k_peak] / m_full) ** n_poly
+        st_pk = stage(kappa * feed(p_pk), tank_temp(p_pk), g)
+        f0, temp0, tv0, td0 = st_pk["torque"](w_at_peak)[1:]
         used = m_full - m_end
         out.update({
             # the run
             "energy_load_J": total, "energy_load_ft_lbf": total / FT_LBF,
             "peak_at_s": (best_at - window / 2) * dt, "speed_rpm": rpm(w_peak), "speed_end_rpm": rpm(w_end),
             "speed_half_rpm": rpm(w_half), "generator_rpm_peak": rpm(w_peak / ratio), "generator_rpm_end": rpm(w_end / ratio),
-            "volts_peak": volts_per_w * w_peak, "amps_peak": amps_peak, "amps_end": gen["ke"] * (w_end / ratio) / r_loop,
-            "winding_loss_W_peak": amps_peak ** 2 * gen["winding_ohm"],
+            "volts_peak": amps_peak * r_load, "amps_peak": amps_peak, "amps_end": amps(w_end),
+            "winding_loss_W_peak": amps_peak ** 2 * gen["winding_ohm"], "brush_loss_W_peak": amps_peak * v_brush,
             "generator_friction_W_peak": gen["friction"] * w_peak / ratio,
             "belt_loss_W_peak": (1 - eff) * shaft_peak,
-            "brake_torque_in_lbf": (c_brake * w_peak + t_fric) / IN_LBF,
-            "generator_torque_Nm_peak": c_gen * w_peak / ratio + gen["friction"],
+            "brake_torque_in_lbf": brake(w_peak) / IN_LBF,
+            "generator_torque_Nm_peak": gen["ke"] * amps_peak + gen["drag_Nm_s"] * w_peak / ratio + gen["friction"],
             "load_ohm": r_load, "gear_ratio": ratio, "drive_efficiency": eff, "generator": gen["name"],
             "electrical_share": average_w * t_end / max(shaft_energy, 1e-9),
             # the supply
@@ -417,7 +465,9 @@ def evaluate(design, rig=None, coef=None, hw=None, detail=False):
             "nozzle_inlet_end_psig": kappa * feed(p_end) / PSI - rig["ambient_psia"],
             "flow_scfm": st0["mdot"] / (CFM * RHO_STD), "flow_lb_s": st0["mdot"] / LBM,
             "flow_end_lb_s": at(p_end, w_end)[1] / LBM,
-            # the turbine at the start of the run (full tank) and at the speed of the best second
+            "snout_size_in": nose_size(d, hw), "standoff_in": nose_standoff(d, hw, g["tip_radius"]),
+            "standoff_exit_diameters": nose_standoff(d, hw, g["tip_radius"]) / exit_dia,
+            # the turbine: the jet with a full tank, the power split at the moment of the highest power
             "burst_rpm": rpm(w_peak * math.sqrt(hw["strength_psi"] * PSI / max(stress(w_peak), 1.0))) if w_peak > 0 else 0.0,
             "bucket_power_W": f0 * r_p * w_at_peak, "windage_W": tv0 * w_at_peak, "disc_W": td0 * w_at_peak,
             "bearing_W": t_bearing * w_at_peak,
@@ -435,7 +485,8 @@ def evaluate(design, rig=None, coef=None, hw=None, detail=False):
             "speed_ratio": w_at_peak * r_p / st0["v_j"],
             "jet_power_hp": 0.5 * st0["mdot"] * st0["v_j"] ** 2 / HP,
             "ideal_power_hp": st0["mdot"] * isen(p_full, t_full) / HP,
-            "wheel_efficiency": shaft_peak / (0.5 * st0["mdot"] * st0["v_j"] ** 2),
+            "jet_power_peak_W": 0.5 * st_pk["mdot"] * st_pk["v_j"] ** 2, "tank_at_peak_psig": p_pk / PSI - rig["ambient_psia"],
+            "wheel_efficiency": shaft_peak / (0.5 * st_pk["mdot"] * st_pk["v_j"] ** 2),
             "capture_efficiency": st0["eta_fixed"],
             "back_pressure_psi": st0["dp_exh"] / PSI, "duct_speed_ft_s": st0["v_duct"] / 0.3048,
             "rotor_mass_lb": mass, "rotor_inertia_lb_in2": inertia, "bucket_mass_lb": m_b,

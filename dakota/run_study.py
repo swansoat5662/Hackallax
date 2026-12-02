@@ -88,7 +88,7 @@ responses
         f.write(text)
 
 
-def write_moga(evaluations=6000, population=300, name="moga", relax=()):
+def write_moga(evaluations=9000, population=300, name="moga", relax=()):
     cont = [n for n in params.DESIGN if n != "bucket_count"]
     b = params.DESIGN["bucket_count"]
     text = """# Multi-objective optimisation of the two scores: 30 s average and best 1 s of the load power. Written by run_study.py.
@@ -291,5 +291,5 @@ if __name__ == "__main__":
         print("robust: best second 5%% %.0f, median %.0f, 95%% %.0f W; 30 s average 5%% %.0f, median %.0f, 95%% %.0f W"
               % (p[n // 20], p[n // 2], p[-n // 20], e[n // 20], e[n // 2], e[-n // 20]))
         over = sum(r["free_run_stress_ratio"] > 1.0 for r in rows)
-        print("robust: with the brake off, free-run stress passes the print strength in %d of %d samples (%.0f%%)"
+        print("robust: with the belt off, free-run stress passes the print strength in %d of %d samples (%.0f%%)"
               % (over, n, 100.0 * over / n))

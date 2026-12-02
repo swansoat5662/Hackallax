@@ -1,8 +1,11 @@
 {
  "ok": true,
- "seconds": 712.7,
+ "seconds": 817.4,
  "noise_in3": 1e-05,
  "pairs": 132,
+ "unbuilt_states": {
+  "e_DIRTY": 134
+ },
  "press_fits_found": [
   "Rotor | Shaft Screw",
   "Housing Body | Nozzle",
@@ -24,10 +27,10 @@
    "09 Design Checks",
    "10 Visualization"
   ],
-  "top_level_variables": 485,
-  "parameters": 148,
-  "nested_blocks_walked": 2538,
-  "functions_used": 57,
+  "top_level_variables": 472,
+  "parameters": 157,
+  "nested_blocks_walked": 2560,
+  "functions_used": 58,
   "visible": [
    "View Air Fitting",
    "View Cover",
@@ -43,62 +46,63 @@
  },
  "functions": {
   "abs<real>": 2,
-  "abs<real_field>": 17,
+  "abs<real_field>": 15,
   "acos<real>": 1,
-  "add<real,real>": 258,
-  "add<real_field,real_field>": 71,
-  "and<bool,bool>": 72,
+  "add<real,real>": 285,
+  "add<real_field,real_field>": 53,
+  "and<bool,bool>": 92,
   "array_implicit<implicit,vector,vector>[1.1.0]": 4,
   "asin<real>": 1,
   "asin<real_field>": 4,
-  "atan2<real_field,real_field>": 6,
+  "atan2<real_field,real_field>": 4,
   "atan<real>": 1,
   "axis<point,vector>": 2,
-  "boolean_intersect<blend_enum,real_field,list<implicit>>[5.44.0]": 38,
+  "boolean_intersect<blend_enum,real_field,list<implicit>>[5.44.0]": 35,
   "boolean_subtract<blend_enum,real_field,implicit,list<implicit>>[5.44.0]": 30,
-  "boolean_union<blend_enum,real_field,list<implicit>>[5.44.0]": 38,
-  "box_from_corners<point,point>": 32,
+  "boolean_union<blend_enum,real_field,list<implicit>>[5.44.0]": 40,
+  "box_from_corners<point,point>": 30,
   "clamp<real_field,real_field,real_field>": 4,
-  "cone<point,point,real,real>": 5,
-  "core.list<implicit>": 106,
-  "core.validate<bool,text,message_type_enum>": 23,
+  "cone<point,point,real,real>": 6,
+  "core.list<implicit>": 105,
+  "core.validate<bool,text,message_type_enum>": 25,
   "core.var<axis>": 4,
   "core.var<bool>": 1,
-  "core.var<cylinder>": 2,
-  "core.var<implicit>": 217,
-  "core.var<integer>": 14,
+  "core.var<cylinder>": 4,
+  "core.var<implicit>": 209,
+  "core.var<integer>": 10,
   "core.var<message_type_enum>": 2,
-  "core.var<plane>": 24,
-  "core.var<real>": 530,
-  "core.var<real_field>": 94,
-  "core.var<text>": 23,
-  "cos<real>": 14,
-  "cos<real_field>": 9,
-  "cylinder<point,point,real>": 86,
-  "divide<real,real>": 45,
-  "divide<real_field,real_field>": 11,
-  "greater_than_or_equal_to<real,real>": 66,
-  "less_than_or_equal_to<real,real>": 30,
+  "core.var<plane>": 19,
+  "core.var<real>": 546,
+  "core.var<real_field>": 66,
+  "core.var<text>": 25,
+  "cos<real>": 9,
+  "cos<real_field>": 7,
+  "cylinder<point,point,real>": 89,
+  "divide<real,real>": 39,
+  "divide<real_field,real_field>": 13,
+  "greater_than_or_equal_to<real,real>": 86,
+  "less_than_or_equal_to<real,real>": 32,
   "max<real,real>": 1,
   "max<real_field,real_field>": 9,
+  "min<real,real>": 1,
   "min<real_field,real_field>": 1,
-  "mod<real_field,real_field>": 10,
-  "multiply<real,real>": 402,
-  "multiply<real_field,real_field>": 75,
-  "plane_from_normal<point,vector>[1.1.0]": 12,
-  "point<real,real,real>": 258,
+  "mod<real_field,real_field>": 4,
+  "multiply<real,real>": 420,
+  "multiply<real_field,real_field>": 57,
+  "plane_from_normal<point,vector>[1.1.0]": 10,
+  "point<real,real,real>": 260,
   "polar_array_implicit<implicit,real,integer,axis>": 8,
-  "sin<real>": 9,
+  "sin<real>": 5,
   "sin<real_field>": 6,
   "sphere<point,real>": 1,
-  "sqrt<real>": 11,
-  "sqrt<real_field>": 17,
-  "subtract<real,real>": 189,
-  "subtract<real_field,real_field>": 76,
+  "sqrt<real>": 12,
+  "sqrt<real_field>": 12,
+  "subtract<real,real>": 217,
+  "subtract<real_field,real_field>": 59,
   "tan<real>": 4,
   "torus<point,vector,real,real>": 1,
   "translate<spatial3d,vector>": 17,
-  "vector<real,real,real>": 29
+  "vector<real,real,real>": 27
  },
  "checks": [
   {
@@ -152,7 +156,7 @@
   {
    "group": "interference",
    "check": "Rotor | Shaft Screw",
-   "volume_in3": 0.0025199357296414784,
+   "volume_in3": 0.0029376790381130755,
    "built": true,
    "expected": "rotor bore printed under size, reamed at assembly",
    "ok": true
@@ -232,7 +236,7 @@
   {
    "group": "interference",
    "check": "Housing Body | Nozzle",
-   "volume_in3": 0.00039350824285296375,
+   "volume_in3": 0.00044973727401125956,
    "built": true,
    "expected": "crush ribs in the nozzle slot",
    "ok": true
@@ -240,7 +244,7 @@
   {
    "group": "interference",
    "check": "Housing Body | Bearing A",
-   "volume_in3": 0.00011943406851786988,
+   "volume_in3": 0.00011801411688982005,
    "built": true,
    "expected": "crush ribs in the bearing A seat",
    "ok": true
@@ -344,7 +348,7 @@
   {
    "group": "interference",
    "check": "Housing Cover | Bearing B",
-   "volume_in3": 0.00013935233850708134,
+   "volume_in3": 0.00013733419625993958,
    "built": true,
    "expected": "crush ribs in the bearing B seat",
    "ok": true
@@ -721,7 +725,7 @@
    "group": "interference",
    "check": "Shaft Screw | Shaft Washer",
    "volume_in3": 0.0,
-   "built": true,
+   "built": false,
    "expected": "empty",
    "ok": true
   },
@@ -752,7 +756,7 @@
   {
    "group": "interference",
    "check": "Shaft Screw | Drive Pulley",
-   "volume_in3": 0.0033965758409695455,
+   "volume_in3": 0.004719109676806949,
    "built": true,
    "expected": "drive pulley bore printed under size, reamed at assembly",
    "ok": true
@@ -1167,7 +1171,7 @@
   },
   {
    "group": "clearance",
-   "check": "rotor envelope grown 0.035 in against body, cover, liner and nozzle",
+   "check": "rotor envelope grown 0.045 in against body, cover, liner and nozzle",
    "volume_in3": 0.0,
    "built": true,
    "expected": "empty",
@@ -1175,7 +1179,7 @@
   },
   {
    "group": "clearance",
-   "check": "rotor envelope grown 0.093 in against body, cover and liner",
+   "check": "rotor envelope grown 0.095 in against body, cover and liner",
    "volume_in3": 0.0,
    "built": true,
    "expected": "empty",
@@ -1183,15 +1187,55 @@
   },
   {
    "group": "clearance",
-   "check": "rotor envelope grown 0.108 in against body, cover and liner (must touch: proves the test bites)",
-   "volume_in3": 0.7380519903508328,
+   "check": "rotor envelope grown 0.110 in against body, cover and liner (must touch: proves the test bites)",
+   "volume_in3": 0.685785487437041,
    "built": true,
    "expected": "not empty",
    "ok": true
   },
   {
    "group": "clearance",
-   "check": "jet tube, 0.122 in radius, nozzle exit to wheel centre line, against body, cover and liner",
+   "check": "jet tube, 0.118 in radius, nozzle exit to wheel centre line, against body, cover and liner",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "moving",
+   "check": "shaft screw's head, grown 0.03 in, against everything that stands still",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "moving",
+   "check": "drive pulley's neck, grown 0.03 in, through the cover",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "moving",
+   "check": "drive pulley, washers and coupling nut, swept and grown 0.03 in",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "moving",
+   "check": "generator pulley with the belt on it and its set screw, swept and grown 0.05 in, against everything that stands still",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "moving",
+   "check": "the set screw's swept ring against the belt",
    "volume_in3": 0.0,
    "built": false,
    "expected": "empty",
@@ -1201,7 +1245,7 @@
    "group": "access",
    "check": "7/16 in socket (0.68 in outside) on the four bolt heads, from the front",
    "volume_in3": 0.0,
-   "built": true,
+   "built": false,
    "expected": "empty",
    "ok": true
   },
@@ -1231,7 +1275,31 @@
   },
   {
    "group": "access",
-   "check": "3/16 in hex key into the screw head from the back, liner not yet fitted",
+   "check": "3/16 in hex key (0.24 in round) into the screw head from the back, through the liner's access hole",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "access",
+   "check": "a 1/4 in flat washer at each end of each hold-down slot",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "access",
+   "check": "a 7/16 in open-end wrench's way in from the front to each hold-down screw (1 in wide, 0.3 in high, 2.75 in long)",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "access",
+   "check": "a straightedge's edge across the front faces of both pulleys (0.06 in round, 0.005 in off the faces)",
    "volume_in3": 0.0,
    "built": false,
    "expected": "empty",
@@ -1240,6 +1308,102 @@
   {
    "group": "access",
    "check": "a hand's room, 1.5 in across and 3 in long, round the air tube and fitting",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "printing",
+   "check": "Rotor: plastic on its bed face",
+   "volume_in3": 0.10601651977607453,
+   "built": true,
+   "expected": "not empty",
+   "ok": true
+  },
+  {
+   "group": "printing",
+   "check": "Rotor: nothing beyond its bed face",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "printing",
+   "check": "Housing Body: plastic on its bed face",
+   "volume_in3": 0.16514938418758116,
+   "built": true,
+   "expected": "not empty",
+   "ok": true
+  },
+  {
+   "group": "printing",
+   "check": "Housing Body: nothing beyond its bed face",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "printing",
+   "check": "Housing Cover: plastic on its bed face",
+   "volume_in3": 0.1674615412869778,
+   "built": true,
+   "expected": "not empty",
+   "ok": true
+  },
+  {
+   "group": "printing",
+   "check": "Housing Cover: nothing beyond its bed face",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "printing",
+   "check": "Exhaust Liner: plastic on its bed face",
+   "volume_in3": 0.16683735048500675,
+   "built": true,
+   "expected": "not empty",
+   "ok": true
+  },
+  {
+   "group": "printing",
+   "check": "Exhaust Liner: nothing beyond its bed face",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "printing",
+   "check": "Drive Pulley: plastic on its bed face",
+   "volume_in3": 0.004096021457759671,
+   "built": true,
+   "expected": "not empty",
+   "ok": true
+  },
+  {
+   "group": "printing",
+   "check": "Drive Pulley: nothing beyond its bed face",
+   "volume_in3": 0.0,
+   "built": false,
+   "expected": "empty",
+   "ok": true
+  },
+  {
+   "group": "printing",
+   "check": "Generator Pulley: plastic on its bed face",
+   "volume_in3": 0.07613025300530066,
+   "built": true,
+   "expected": "not empty",
+   "ok": true
+  },
+  {
+   "group": "printing",
+   "check": "Generator Pulley: nothing beyond its bed face",
    "volume_in3": 0.0,
    "built": false,
    "expected": "empty",
@@ -1256,7 +1420,7 @@
   {
    "group": "ground",
    "check": "skids on the ground",
-   "volume_in3": 0.010493959764871644,
+   "volume_in3": 0.02060068284838973,
    "built": true,
    "expected": "not empty",
    "ok": true

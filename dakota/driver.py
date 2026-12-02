@@ -21,8 +21,8 @@ import params      # noqa: E402
 import turbine     # noqa: E402
 
 RESPONSES = ["average_W", "peak_W", "g_stress", "g_bearing", "g_spacing", "g_expansion", "g_cup_span",
-             "g_web", "g_count", "g_runaway", "g_gen_speed", "g_gen_current"]
-EXTRA = ["free_run_rpm", "free_run_stress_ratio"]          # sampling studies only
+             "g_web", "g_roll", "g_seat", "g_count", "g_runaway", "g_gen_speed", "g_gen_current", "g_gen_open"]
+EXTRA = ["free_run_rpm", "free_run_stress_ratio", "open_load_generator_rpm"]          # sampling studies only
 
 
 def read_params(path):

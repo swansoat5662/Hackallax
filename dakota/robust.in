@@ -11,10 +11,10 @@ method
     seed = 20261205
 
 variables
-  uniform_uncertain = 18
-    descriptors  'charge_psig' 'blowdown_exponent' 'outlet_dia' 'coupler_dia' 'hose_length_ft' 'tube_length_in' 'tube_id' 'noload_factor' 'belt_efficiency' 'nozzle_cd' 'nozzle_cv' 'bucket_k' 'splitter_loss' 'vent_coef' 'disc_cm' 'bearing_drag_in_lbf' 'exhaust_k' 'strength_psi'
-    lower_bounds 160 1 0.14 0.16 10 8 0.16 0.7 0.9 0.94 0.92 0.6 0.1 0.01 0.004 0.02 1.5 4500
-    upper_bounds 200 1.4 0.3 0.25 50 48 0.18 1.5 0.98 0.99 0.98 0.85 0.5 0.11 0.009 0.1 8 6500
+  uniform_uncertain = 21
+    descriptors  'charge_psig' 'blowdown_exponent' 'friction_factor' 'tube_entry_loss' 'brush_drop_V' 'outlet_dia' 'coupler_dia' 'hose_length_ft' 'tube_length_in' 'tube_id' 'noload_factor' 'belt_efficiency' 'nozzle_cd' 'nozzle_cv' 'bucket_k' 'splitter_loss' 'vent_coef' 'disc_cm' 'bearing_drag_in_lbf' 'exhaust_k' 'strength_psi'
+    lower_bounds 160 1.1 0.014 0.2 0 0.14 0.16 10 8 0.16 0.7 0.9 0.94 0.92 0.5 0.1 0.01 0.004 0.02 1.5 4500
+    upper_bounds 200 1.4 0.03 0.8 2 0.3 0.25 50 48 0.18 1.5 0.98 0.99 0.98 0.85 0.5 0.11 0.009 0.1 8 6500
 
 interface
   analysis_drivers = 'C:/Users/andrewswanson/AppData/Local/Python/pythoncore-3.14-64/python.exe -B driver.py'
@@ -26,7 +26,7 @@ interface
     evaluation_concurrency = 10
 
 responses
-  response_functions = 14
-    descriptors 'average_W' 'peak_W' 'g_stress' 'g_bearing' 'g_spacing' 'g_expansion' 'g_cup_span' 'g_web' 'g_count' 'g_runaway' 'g_gen_speed' 'g_gen_current' 'free_run_rpm' 'free_run_stress_ratio'
+  response_functions = 18
+    descriptors 'average_W' 'peak_W' 'g_stress' 'g_bearing' 'g_spacing' 'g_expansion' 'g_cup_span' 'g_web' 'g_roll' 'g_seat' 'g_count' 'g_runaway' 'g_gen_speed' 'g_gen_current' 'g_gen_open' 'free_run_rpm' 'free_run_stress_ratio' 'open_load_generator_rpm'
   no_gradients
   no_hessians

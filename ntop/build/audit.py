@@ -16,10 +16,21 @@ C. Clearance. The rotor must lie wholly inside its envelope (an exact cylinder p
    hub boss). The envelope, grown by the running gap, is then intersected with every
    stationary part: an empty result proves the gap all the way round. The same for the
    jet's path from the nozzle to the wheel.
+   Everything else that turns is treated the same way: the shaft screw's head, the drive
+   pulley's neck where it passes through the cover, the drive pulley with its washers and
+   nut, and the generator pulley with the belt on it and its set screw are each swept round
+   their axis, grown by a running gap and intersected with everything that stands still.
+E. Printing. Each printed part must have plastic on the plane it prints on and none beyond
+   it: it sits flat on the bed.
 D. Access. Puts a socket-sized cylinder on every bolt head and nut, on the coupling nut,
-   on the generator pulley's set screw and on the hex key path, and a hand's room round the
-   air tube at the fitting; nothing may be in the way. Nothing may reach below the ground
-   and the skids must touch it.
+   on the generator pulley's set screw and on the hex key's path through the liner, a washer
+   and a wrench's path on each hold-down slot, a straightedge's path across the front faces
+   of the two pulleys, and a hand's room round the air tube at the fitting; nothing may be
+   in the way. Nothing may reach below the ground and the skids must touch it.
+
+The method is tested as it runs: every press fit must be found (a pair that should overlap
+and does not means the measurement missed it), two checks must come out not empty, and a
+measurement that is left unbuilt must be waiting, not failed.
 
 Everything is added in a temporary section, measured with Mass Properties (no meshing)
 and deleted again. Writes ntop/build/audit.json. nTop never builds the volume of an
@@ -251,6 +262,25 @@ with nbk.paused_updates():
     jet_r = 0.65 * V["Exit Diameter"]
     measure("clearance", "jet tube, %.3f in radius, nozzle exit to wheel centre line, against body, cover and liner" % jet_r,
             boolean("intersect", [cyl((V["Nozzle Exit X"] - 0.005, 0, -rp), (0, 0, -rp), jet_r), "Audit Still"]), "empty")
+    # ---- C, continued: everything else that turns, swept round its axis and grown by a running gap
+    nbk.add_variable("Audit Standing", boolean("union", STILL + ["Nozzle", "Fasteners", "Air Fitting", "Air Tube", "Generator Frame"]))
+    run = 0.03
+    y_screw = -(V["Bearing A Offset"] + V["Screw Head Height"])
+    measure("moving", "shaft screw's head, grown %.2f in, against everything that stands still" % run,
+            boolean("intersect", [cyl((0, y_screw - run, 0), (0, -V["Bearing A Offset"] - 0.002, 0), 0.5 * V["Screw Head Diameter"] + run), "Audit Standing"]), "empty")
+    measure("moving", "drive pulley's neck, grown %.2f in, through the cover" % run,
+            boolean("intersect", [cyl((0, V["Bearing B Outer Y"] + 0.002, 0), (0, V["Drive Pulley Flange Y"], 0), V["Hub Boss Radius"] + run), "Audit Standing"]), "empty")
+    y_nut = V["Coupling Nut Start Y"] + V["Coupling Nut Length"]
+    r_drive = max(V["Drive Pulley Flange Radius"], 0.5 * V["Shaft Washer Diameter"], 0.5 * V["Coupling Nut Width"] / 0.866)
+    measure("moving", "drive pulley, washers and coupling nut, swept and grown %.2f in" % run,
+            boolean("intersect", [cyl((0, V["Drive Pulley Flange Y"] - run, 0), (0, y_nut + run, 0), r_drive + run), "Audit Standing"]), "empty")
+    g_x, g_z = V["Generator X"], V["Generator Z"]
+    r_screw = V["Key Top Radius"] + V["Set Screw Length"] + V["Bolt Head Height"]          # the set screw's head, at its furthest from the shaft
+    hub_sweep = cyl((g_x, V["Generator Pulley Front Y"] + 0.002, g_z), (g_x, V["Generator Pulley Hub End Y"] + 0.05, g_z), r_screw + 0.05)
+    rim_sweep = cyl((g_x, V["Generator Pulley Back Y"] - 0.05, g_z), (g_x, V["Generator Pulley Front Y"], g_z), max(V["Generator Pulley Flange Radius"], V["Generator Pulley Outer Radius"] + V["Belt Thickness"]) + 0.05)
+    measure("moving", "generator pulley with the belt on it and its set screw, swept and grown 0.05 in, against everything that stands still",
+            boolean("intersect", [boolean("union", [hub_sweep, rim_sweep]), "Audit Standing"]), "empty")
+    measure("moving", "the set screw's swept ring against the belt", boolean("intersect", [hub_sweep, "Belt"]), "empty")
     # ---- D: tool access and the ground
     bx, bz = V["Bolt X"], V["Bolt Z"]
     y_head, y_nut = V["Bolt Head Seat Y"], -V["Bolt Nut Seat Y"]
@@ -267,10 +297,35 @@ with nbk.paused_updates():
     measure("access", "7/16 in socket (0.68 in outside) on the generator pulley's set screw, from above",
             boolean("intersect", [cyl((gx, ys, z_head + 0.01), (gx, ys, z_head + 1.5), 0.34), "Audit Not Set Screw"]), "empty")
     y_key = -(V["Bearing A Offset"] + V["Screw Head Height"])
-    measure("access", "3/16 in hex key into the screw head from the back, liner not yet fitted",
-            boolean("intersect", [cyl((0, y_key - 0.01, 0), (0, y_key - 3.0, 0), 0.12), boolean("union", ["Housing Body", "Housing Cover", "Nozzle", "Fasteners"])]), "empty")
+    measure("access", "3/16 in hex key (0.24 in round) into the screw head from the back, through the liner's access hole",
+            boolean("intersect", [cyl((0, y_key - 0.01, 0), (0, y_key - 3.0, 0), 0.12), boolean("union", ["Housing Body", "Housing Cover", "Nozzle", "Fasteners", "Exhaust Liner"])]), "empty")
+    # the hold-down screws: a washer at each end of each slot, and a wrench's way in from the front
+    z_top, y_slot = V["Skid Top Z"], V["Cover Boss Y"] + 0.5 * V["Skid Front Extension"]
+    washers, wrenches = [], []
+    for side in (-1, 1):                                       # the generator's side, then the copy on the air inlet's side
+        x_mid = -(V["Skid Offset"] + V["Foot Slot Offset"]) + (side + 1) * V["Skid Offset"]
+        for end in (-0.5, 0.5):
+            x = x_mid + end * V["Foot Slot Travel"]
+            washers.append(cyl((x, y_slot, z_top + 0.003), (x, y_slot, z_top + 0.003 + V["Washer Thickness"]), 0.5 * V["Washer Outer Diameter"]))
+        wrenches.append(box((x_mid - 0.5, y_slot + 0.25, z_top + 0.08), (x_mid + 0.5, y_slot + 3.0, z_top + 0.40)))
+    measure("access", "a 1/4 in flat washer at each end of each hold-down slot", boolean("intersect", [boolean("union", washers), "Audit Everything"]), "empty")
+    measure("access", "a 7/16 in open-end wrench's way in from the front to each hold-down screw (1 in wide, 0.3 in high, 2.75 in long)",
+            boolean("intersect", [boolean("union", wrenches), "Audit Everything"]), "empty")
+    # a straightedge laid across the front faces of the two pulleys, under the coupling nut and under the generator pulley's hub
+    y_face = V["Drive Pulley End Y"] + 0.035
+    fall = (gz - 1.6 + 0.46) / gx                              # the line passes 0.46 in under the motor's shaft and 1.6 in under the generator's
+    measure("access", "a straightedge's edge across the front faces of both pulleys (0.06 in round, 0.005 in off the faces)",
+            boolean("intersect", [cyl((0.6, y_face, -0.46 + 0.6 * fall), (gx - 1.2, y_face, -0.46 + (gx - 1.2) * fall), 0.03), "Audit Everything"]), "empty")
     measure("access", "a hand's room, 1.5 in across and 3 in long, round the air tube and fitting",
             boolean("intersect", [cyl((V["Nozzle Inlet X"] + 0.01, 0, -rp), (V["Nozzle Inlet X"] + 3.0, 0, -rp), 0.75), "Audit Not Air Line"]), "empty")
+    # ---- E: each printed part on its bed face (y of the face, and which way is down)
+    beds = [("Rotor", -hw, -1), ("Housing Body", -V["Back Face Offset"], -1), ("Housing Cover", V["Chamber Half Width"], -1),
+            ("Exhaust Liner", -V["Liner Back Y"], -1), ("Drive Pulley", V["Drive Pulley End Y"], 1), ("Generator Pulley", V["Generator Pulley Back Y"], -1)]
+    for part, y_bed, down in beds:
+        on_bed = box((-20, min(y_bed, y_bed - down * 0.004), -20), (20, max(y_bed, y_bed - down * 0.004), 20))
+        beyond = box((-20, min(y_bed + down * 0.002, y_bed + down * 20), -20), (20, max(y_bed + down * 0.002, y_bed + down * 20), 20))
+        measure("printing", "%s: plastic on its bed face" % part, boolean("intersect", [on_bed, part]), "not empty")
+        measure("printing", "%s: nothing beyond its bed face" % part, boolean("intersect", [beyond, part]), "empty")
     g = V["Ground Z"]
     measure("ground", "anything below the ground", boolean("intersect", [box((-20, -20, -20), (20, 20, g - 0.002)), "Audit Everything"]), "empty")
     measure("ground", "skids on the ground", boolean("intersect", [box((-20, -20, g - 0.002), (20, 20, g + 0.004)), "Housing Body"]), "not empty")
@@ -290,6 +345,15 @@ while pending and time.time() - last < QUIET and time.time() - t_read < 1200:
 note("%d measurements never built: empty bodies" % len(pending))
 if not volume:                                # the press fits alone must give four volumes
     problems.append("no measurement built at all: the audit did not run")
+states = {}
+for i in sorted(pending):                     # an empty body leaves its volume waiting; anything else is a failure of the method
+    st = nbk.block_state(jobs[i][2])["buildState"]
+    states[st] = states.get(st, 0) + 1
+    if st != "e_DIRTY":
+        problems.append("%s: its measurement is %s, not waiting on an empty body" % (jobs[i][1], st))
+note("unbuilt measurements by state: %s" % states)
+if abs(V["Generator Pulley Front Y"] - V["Drive Pulley End Y"]) > 1e-6:
+    problems.append("the front faces of the two pulleys are not level: the straightedge instruction of step 7 would misalign them")
 results, failed = [], []
 for i, (group, label, var, expected) in enumerate(jobs):
     vol = volume.get(i, 0.0)              # an empty body never builds a volume
@@ -297,6 +361,8 @@ for i, (group, label, var, expected) in enumerate(jobs):
         ok = vol <= NOISE or bool(expected)
     else:
         ok = (vol <= NOISE) if expected == "empty" else (vol > NOISE)
+    if group == "interference" and expected and vol <= NOISE:
+        ok = False                            # a press fit that is not found: the measurement did not resolve it
     results.append({"group": group, "check": label, "volume_in3": vol, "built": i in volume, "expected": expected or "empty", "ok": ok})
     if not ok:
         failed.append(label)
@@ -307,13 +373,13 @@ overlaps = [r for r in pairs if r["volume_in3"] > NOISE]
 print("B. interference: %d pairs, %d overlap" % (len(pairs), len(overlaps)))
 for r in overlaps:
     print("   %s %-34s %.6f in3  %s" % (" " if r["ok"] else "!", r["check"], r["volume_in3"], r["expected"] if r["ok"] else "NOT EXPECTED"))
-for group, title in (("clearance", "C. clearance"), ("access", "D. access"), ("ground", "   ground")):
+for group, title in (("clearance", "C. clearance"), ("moving", "C. moving"), ("access", "D. access"), ("printing", "E. printing"), ("ground", "   ground")):
     for r in results:
         if r["group"] == group:
             print("%s  %s %s: %.6f in3 (%s)" % (title, " " if r["ok"] else "!", r["check"], r["volume_in3"], r["expected"]))
 ok = not problems and not failed
 with open(ROOT + "/ntop/build/audit.json", "w") as f:
-    json.dump({"ok": ok, "seconds": round(time.time() - t0, 1), "noise_in3": NOISE, "pairs": len(pairs),
+    json.dump({"ok": ok, "seconds": round(time.time() - t0, 1), "noise_in3": NOISE, "pairs": len(pairs), "unbuilt_states": states,
                "press_fits_found": [r["check"] for r in overlaps if r["ok"]], "hygiene": hygiene,
                "functions": dict(sorted(census.items())), "checks": results}, f, indent=1)
 print("AUDIT CLEAN" if ok else "AUDIT FOUND PROBLEMS: %s" % (problems + failed), "in", round(time.time() - t0, 1), "s; sections left:", len(nbk.list_sections()))

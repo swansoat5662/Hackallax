@@ -19,8 +19,14 @@ Checks:
   liner holes  the middle of an endo hole and of an exo hole, and the channel just behind
                each, must be air (the hole opens into a cell)
   facesheet    a point between holes must be solid
-  thread hand  one point on each thread that is metal only if the helix is right-handed,
-               and one that is metal only if it is left-handed
+  thread hand  one point on each thread (shaft, housing bolt, air inlet and the generator
+               pulley's set screw) that is metal only if the helix is right-handed, and one
+               that is metal only if it is left-handed
+  access hole  points on the shaft's axis through the liner's facesheet, core and back
+               must be air: the hex key's hole is open all the way
+  belt         points all the way round the outside of the belt, on both of its edges, must
+               be 0.10 in or more from everything that stands still (housing, bolts, air
+               fitting, the generator's body): a flat belt's slack side flutters
 """
 import json
 import math
@@ -71,6 +77,42 @@ for hand, s in (("thread right", 1.0), ("thread left", -1.0)):
     probes.append((hand, "Shaft Thread Field", (0.0, 18 * p_s - 0.25 * p_s, s * r_s)))
     probes.append((hand, "Bolt Thread Field", (-V["Bolt X"], -0.25 * p_b, -V["Bolt Z"] + s * r_b)))
     probes.append((hand, "Inlet Thread Field", (V["Nozzle Inlet X"] - depth, 0.0, -rp - s * r_n)))
+    # the set screw's thread runs along Z, about the axis (Generator X, Set Screw Y)
+    z_ss = math.floor((V["Generator Z"] + V["Key Top Radius"] + 0.35) / p_b) * p_b - 0.25 * p_b
+    probes.append((hand, "Set Screw Thread Field", (V["Generator X"], V["Set Screw Y"] + s * r_b, z_ss)))
+for y in (y_face, y_core, -(V["Core Back Y"] + 0.5 * V["Backplate Thickness"])):
+    probes.append(("access hole", "Exhaust Liner", (0.0, y, 0.0)))
+# the belt's outside, all the way round: both pulleys and both spans
+g_x, g_z, t_b = V["Generator X"], V["Generator Z"], V["Belt Thickness"]
+r_1, r_2 = V["Drive Pulley Outer Radius"], V["Generator Pulley Outer Radius"]
+dist = math.hypot(g_x, g_z)
+e_x, e_z = g_x / dist, g_z / dist                       # along the line of centres
+n_x, n_z = e_z, -e_x                                     # square to it
+if n_z < 0:
+    n_x, n_z = -n_x, -n_z                                # upward
+lean = math.asin((r_2 - r_1) / dist)
+ring = []
+for k in range(8):
+    a = 2 * math.pi * k / 8
+    ring.append(((r_1 + t_b) * math.cos(a), (r_1 + t_b) * math.sin(a)))
+for k in range(12):
+    a = 2 * math.pi * k / 12
+    ring.append((g_x + (r_2 + t_b) * math.cos(a), g_z + (r_2 + t_b) * math.sin(a)))
+for side in (1.0, -1.0):                                 # upper span, lower span
+    m_x, m_z = -math.sin(lean) * e_x + side * math.cos(lean) * n_x, -math.sin(lean) * e_z + side * math.cos(lean) * n_z
+    t_x, t_z = math.cos(lean) * e_x + side * math.sin(lean) * n_x, math.cos(lean) * e_z + side * math.sin(lean) * n_z
+    for k in range(7):
+        s_ = dist * math.cos(lean) * k / 6.0
+        ring.append(((r_1 + t_b) * m_x + s_ * t_x, (r_1 + t_b) * m_z + s_ * t_z))
+for y in (V["Belt Back Y"], V["Belt Front Y"]):
+    for x, z in ring:
+        probes.append(("belt", "Verify Belt Neighbours", (x, y, z)))
+# the rims of the generator pulley's two flanges, which turn: nothing that stands still may be near them
+r_f = V["Generator Pulley Flange Radius"]
+for y in (V["Generator Pulley Back Y"], V["Generator Pulley Front Y"]):
+    for k in range(12):
+        a = 2 * math.pi * k / 12
+        probes.append(("flanges", "Verify Belt Neighbours", (g_x + r_f * math.cos(a), y, g_z + r_f * math.sin(a))))
 
 for s in notebook.list_sections():                            # noqa: F821
     if s["name"].startswith("99 "):
@@ -85,6 +127,11 @@ with notebook.paused_updates():                               # noqa: F821
         notebook.append_to_list(body, u, "Bodies")            # noqa: F821
     notebook.add_variable("Verify Stationary", u)             # noqa: F821
     notebook.set_block_visibility("Verify Stationary", False)  # noqa: F821
+    u = notebook.add_block("boolean_union<blend_enum,real_field,list<implicit>>[5.44.0]", sec)["id"]   # noqa: F821
+    for body in ("Housing Body", "Housing Cover", "Exhaust Liner", "Nozzle", "Fasteners", "Air Fitting", "Generator Frame"):
+        notebook.append_to_list(body, u, "Bodies")            # noqa: F821
+    notebook.add_variable("Verify Belt Neighbours", u)        # noqa: F821
+    notebook.set_block_visibility("Verify Belt Neighbours", False)  # noqa: F821
     for i, (check, body, point) in enumerate(probes):
         b = notebook.add_block("evaluate_field<real_field,point>", sec)["id"]   # noqa: F821
         notebook.connect_block_property(body, "", b, "Scalar field")            # noqa: F821
@@ -104,7 +151,8 @@ for (check, body, point), v in zip(probes, values):
     s["max"] = v if s["max"] is None else max(s["max"], v)
 # least clearance each check must show; "inside" checks must be negative everywhere instead
 need = {"jet path": 0.05, "tip": V["Tip Clearance"] - 0.005, "side A": V["Side Clearance"] - 0.005,
-        "side B": V["Side Clearance"] - 0.005, "exhaust": 0.08, "liner holes": 0.005, "thread left": 0.0}
+        "side B": V["Side Clearance"] - 0.005, "exhaust": 0.08, "liner holes": 0.005, "thread left": 0.0,
+        "access hole": 0.5 * V["Liner Access Hole Diameter"] - 0.03, "belt": 0.10, "flanges": 0.10}
 inside = ("facesheet", "thread right")
 ok = (all(summary[k]["min"] is not None and summary[k]["min"] >= need[k] for k in need)
       and all(summary[k]["max"] is not None and summary[k]["max"] < 0 for k in inside))

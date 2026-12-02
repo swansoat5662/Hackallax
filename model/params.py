@@ -11,11 +11,15 @@ the questions for the organisers. Nothing here has been measured.
 RIG = {
     # Air: a Husky C202H tank, charged, then the compressor is switched off and the engine
     # blows the tank down for the 30 s run.
-    "charge_psig": 200.0,       # "full pressure": the C202H cuts out at 200 psi (owner's manual; cut-in 160)
+    "charge_psig": 200.0,       # ASSUMED "full pressure" is the C202H's cut-out: 200 psi max, cut-in 160 (the owner's manual
+                                # the specs link to). The specs' own figure is the tank's rating, below.
+    "tank_rating_psig": 225.0,  # "rated 225 psi max": nothing on the engine may be rated lower, and the limits are reported there too
     "tank_gal": 20.0,           # each tank (2.67 ft3)
     "tank_count": 1,            # "one (possibly two or three)": designed for one
+    "hose_count": 1,            # ASSUMED one outlet, pair of couplers and hose feeds the manifold, however many tanks
     "regulator_psig": 0.0,      # ASSUMED 0 = regulator wide open, hose at tank pressure; else its set pressure
-    "blowdown_exponent": 1.2,   # ASSUMED p ~ density^n in the tank over 30 s: 1.0 warm walls, 1.4 no heat at all
+    "blowdown_exponent": 1.25,  # ASSUMED p ~ density^n in the tank over 30 s: 1.0 warm walls, 1.4 no heat at all. Natural
+                                # convection inside a 20 gal tank at 10 to 15 bar gives 1.2 to 1.3 for a 30 s discharge.
     "supply_temp_F": 68.0,      # the charged tank has cooled to the room
     "ambient_psia": 14.696,
     # The path to the nozzle: "1/4 in shop hose with 1/4 in industrial quick-disconnects feeds
@@ -27,6 +31,7 @@ RIG = {
     "hose_length_ft": 25.0,     # ASSUMED
     "tube_id": 0.17,            # 1/4 in OD push-to-connect tubing: 0.170 in bore (nylon, polyethylene; polyurethane is 0.160)
     "tube_length_in": 18.0,     # ASSUMED manifold to engine; ours to keep short
+    "tube_entry_loss": 0.5,     # ASSUMED share of the tube's dynamic head lost where the air enters it from the manifold
     "tube_exit_loss": 0.5,      # share of the tube's dynamic head lost in the fitting and the nozzle's feed bore
     "friction_factor": 0.020,   # Darcy, smooth hose and tube at these Reynolds numbers
     "test_seconds": 30.0,       # the timed run, started from rest
@@ -34,13 +39,18 @@ RIG = {
     # Between the engine and the generator
     "coupling_inertia_lb_in2": 0.03,   # the small pulley and the belt, which the engine also has to spin up
     "noload_factor": 1.0,       # the generator's no-load torque against the "approx." figure in the specs
+    "brush_drop_V": 1.0,        # ASSUMED volts lost at the brushes, on top of the specs' winding resistance: Baldor's performance
+                                # table for the CDP3450 shows about 1 V more than current x resistance at 10 A
 }
 
 # --- The four generators offered (brushed permanent-magnet DC motors) -------------------
 # kv, kt, winding resistance, no-load torque and continuous current are the organisers'
 # table. Inertia and the Pittmans' viscous drag are from the makers' data sheets. The specs
 # give no speed or overload limit: "overspeed" and "overcurrent" are ASSUMED multiples of
-# the rated speed and of the continuous current that a 30 s run may reach.
+# the rated speed and of the continuous current that a 30 s run may reach. Baldor's own
+# performance table for the CDP3450 runs to 29 A (three times its rated current) and gives
+# no top speed. "overspeed" is also the most the generator may reach if the load comes
+# open while the belt is on (g_gen_open in turbine.py).
 GENERATORS = {
     "pittman_12v": {"name": "Pittman 14203S010 (12 V)", "rated_W": 46.0, "rated_rpm": 3000.0, "kv_V_per_rpm": 0.00342,
                     "kt_Nm_per_A": 0.0327, "winding_ohm": 0.37, "noload_Nm": 0.011, "drag_Nm_s": 1.2e-5, "cont_A": 4.5,
@@ -52,7 +62,8 @@ GENERATORS = {
                     "overspeed": 2.0, "overcurrent": 2.0},
     "baldor_1hp": {"name": "Baldor CDP3450 (1 hp, 90 V)", "rated_W": 746.0, "rated_rpm": 2500.0, "kv_V_per_rpm": 0.0333,
                    "kt_Nm_per_A": 0.318, "winding_ohm": 0.425, "noload_Nm": 0.22, "drag_Nm_s": 0.0, "cont_A": 9.7,
-                   "inertia_kg_m2": 3.20e-3,          # 10.9 lb in2 (a distributor's copy of the Baldor data)
+                   "inertia_kg_m2": 3.20e-3,          # 10.9 lb in2. Baldor's catalogue page gives "Armature Inertia 10.926 lb-ft2",
+                                                      # which for an armature of this size can only be lb in2.
                    "shaft_dia": 0.625, "shaft_length": 2.06, "key": 0.1875, "key_length": 1.38, "centre_height": 3.47,
                    "overspeed": 1.5, "overcurrent": 2.0},
     "baldor_2hp": {"name": "Baldor CDP3590 (2 hp, 180 V)", "rated_W": 1492.0, "rated_rpm": 2500.0, "kv_V_per_rpm": 0.0715,
@@ -66,18 +77,34 @@ LOAD_BANK = {"ohms": [1.0] * 6 + [10.0] * 4 + [33.0] * 2, "watts_each": 1000.0}
 
 # How the engine drives the generator (gear_ratio in DESIGN: engine speed / generator speed).
 DRIVE = {
-    "generator": "baldor_1hp",  # chosen 1 Dec 2026: the 1 hp Baldor, turned through a timing belt
-    "belt_efficiency": 0.95,    # timing belt; a direct coupling (ratio 1) loses nothing
-    "belt_pitch_mm": 5.0,       # HTD 5M, 15 mm wide: common, strong enough, and its teeth print well
-    "belt_width_mm": 15.0,
-    "small_pulley_teeth": 16,   # on the engine's shaft: the fewest teeth that leave wall round a 3/8 in bore
-    "big_pulley_kg_m2": 4.0e-4, # printed pulley on the generator's shaft, which the engine also spins up
-    # the drive pulley on the engine's shaft, along the shaft: neck, back flange, 45 degree cone, toothed face, front flange
-    "flange_thickness": 0.05, "flange_height": 0.08, "face_margin": 0.04, "running_gap": 0.04,
-    "generator_body_radius": 3.4,   # the 56C frame is about 6.6 in across; the engine stands beside it
-    "side_gap": 0.6,            # least gap between the engine's housing and the generator's frame
-    "belt_lengths_mm": [350, 375, 400, 425, 450, 475, 500, 525, 535, 550, 565, 575, 600, 615, 635, 650, 670,
-                        700, 710, 740, 750, 800, 835, 850, 890, 900, 925, 950, 1000, 1050, 1125, 1200],   # stock HTD 5M lengths
+    "generator": "baldor_1hp",  # chosen 1 Dec 2026: the 1 hp Baldor, turned through a belt
+    # A flat belt, chosen 2 Dec 2026 in place of the toothed one: no teeth to print, no tooth whine, and under
+    # an overload it slips instead of breaking. It works by friction, so it has to be fitted tight.
+    "belt_efficiency": 0.96,    # flat belt on a small pulley, creep included; a direct coupling (ratio 1) loses nothing
+    "belt_width_in": 0.75,      # 3/4 in
+    "belt_thickness_in": 0.0625,   # 1/16 in
+    "belt_density_lb_in3": 0.043,  # rubber or urethane on a fabric or cord core (1.2 g/cm3)
+    "belt_friction": 0.40,      # ASSUMED rubber or urethane on a printed PETG face. With the wrap on the small pulley it
+                                # decides how tight the belt must be fitted; 0.3 to 0.6 is the range to expect.
+    "belt_service_factor": 1.3, # the belt carries this many times the pull of the best second before it slips
+    "belt_working_lbf_per_in": 40.0,   # tension a cord or fabric cored flat belt of this thickness takes, per inch of width;
+                                       # a plain elastic urethane belt takes about a quarter of it and would slip
+    "small_pulley_dia": 1.00,   # on the engine's shaft: the smallest that leaves wall round the bore and suits a 1/16 in belt
+    "big_pulley_kg_m2": 4.0e-4, # printed pulley on the generator's shaft, which the engine also spins up. The pulley as built
+                                # (220 g with its flanges) works out nearer 6e-4; beside the armature's 3.2e-3 the
+                                # difference moves the scores by 0.04%, so the study was not run again for it
+    # Both pulleys have a flange each side of the belt (the generator's were added 2 Dec 2026, so the belt cannot run
+    # off it). The drive pulley on the engine's shaft, along the shaft: neck, back flange, 45 degree cone, face, and a
+    # front flange as thick as a flange and its cone, which is what the generator pulley has in front of its face.
+    "flange_thickness": 0.05, "flange_height": 0.10, "face_margin": 0.04, "running_gap": 0.04,
+    "crown_height": 0.020,      # the generator pulley's face is this much larger in radius at its middle: the belt climbs to it and stays on
+    # The generator, from Baldor's drawing 34LY5990: its body is 5.81 in across at the mounting face and 6.19 in
+    # at the far end, 12.52 in long behind the face, on a base 6.75 x 5.50 in that starts 2.00 in behind the face.
+    "generator_body_radius": 3.1,   # the largest radius of the body; the engine's housing stands beside it
+    "generator_frame_length": 12.52,
+    "generator_base_width": 6.75, "generator_base_length": 5.50, "generator_base_setback": 2.00,
+    "side_gap": 0.5,            # least gap between the engine's housing and the generator's body
+    "belt_lengths_in": [x / 2 for x in range(40, 81)],   # inside lengths a flat belt is made to: 20 to 40 in by halves
 }
 
 # --- Model coefficients (engineering estimates, sampled in the LHS study) -----------
@@ -99,24 +126,43 @@ HW = {
     "shaft_dia": 0.375,         # shoulder screw, 3/8 in shoulder, 5/16-18 thread
     "bearing_width": 0.28125,   # R6-2Z: 3/8 x 7/8 x 9/32 in
     "shoulder_lengths": [1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0],   # standard 3/8 in shoulder screws
-    "clamp_gap": 0.03,          # shoulder stops this far short of the outer face of bearing B
+    "clamp_gap": 0.05,          # the shoulder stops this far short of the front face of the drive pulley: the screw's
+                                # +0.005 in on length, two bearings, two printed parts and their squeeze add up to 0.03 in
     "min_hub_boss": 0.02,       # least hub boss that still clears the bearing outer ring
     "hub_boss": 0.03,           # boss on the cover side of the rotor hub, against the inner race of bearing B
+    "hub_boss_radius": 0.25,    # of that boss and of the drive pulley's neck: inside the bearing's inner ring (0.52 in across)
+    # The coupling nut clamps bearing, rotor, bearing and drive pulley; friction in that stack carries the torque.
+    "nut_torque_in_lbf": 20.0,  # on the coupling nut: more would crush the printed hub
+    "nut_factor": 0.20,         # torque = factor x thread diameter x clamp force (dry steel)
+    "clamp_friction": (0.20, 0.15),   # steel on PETG (rotor to bearing B to pulley), steel on steel (through the screw's head and the nut)
+    "bolt_torque_in_lbf": 20.0, # on the housing bolts and the pulley's screw, above what it takes to turn the lock nut
     "bearing_end_float": 0.02,  # axial gap in front of bearing B in its seat
+    "seat_min_fraction": 0.60,  # least share of bearing A's width inside its printed seat: the rest stands into the chamber
+                                # by the gap beside the rotor, which grows with the nozzle bar
+    # the four housing bolts: the shortest standard length that passes the nut by two threads
+    "bolt_lengths": [2.0, 2.25, 2.5, 2.75, 3.0, 3.5], "bolt_washer": 0.065, "bolt_nut": 0.3125,
     "bearing_limit_rpm": 30000.0,   # 75% of the 40,000 rpm grease limit of an R6-2Z
     "density_lb_in3": 0.0459,   # PETG, printed solid (1.27 g/cm3)
     "strength_psi": 6500.0,     # PETG tensile strength in the layer plane (45 MPa)
+    "bore_stress_factor": 1.05, # the bore's peak hoop stress over the flat-disc formula, from the finite element check (rotor_fe.py)
+    "web_min_ratio": 0.58,      # least web thickness / rotor width. The web lies on one face, so the rim's pull rolls the
+                                # rim over as it spins; below this the bucket tips reach the back wall at the free-run
+                                # speed and the rim's far edge carries as much stress as the bore (rotor_fe.py).
     "poisson": 0.38,
     "burst_safety": 2.0,        # on stress at the running speed (1.41 on speed)
-    "free_run_safety": 1.25,    # on stress if the brake lets go and the rotor runs away
+    "free_run_safety": 1.25,    # on stress if the belt comes off and the rotor runs away
     "bucket_margin": 1.4,       # buckets over the fewest that catch the whole jet
     "feed_ratio": 1.6,          # nozzle feed bore / throat diameter
+    "snout_wall": 0.07,         # least wall round the feed bore in the nozzle's square nose (the nose is the next 1/16 in up)
+    "snout_clearance": 0.05,    # nose to the bucket tip circle: the rim grows 0.03 in at the free-run speed (rotor_fe.py).
+                                # With the nose's width it sets how far the jet travels.
     "lip_thickness": 0.035,     # bucket lip
     "splitter_edge": 0.0165,    # the splitter is modelled sharp; it prints one 0.42 mm extrusion wide
     "bucket_back": 0.060,       # wall behind the cup
     "cup_depth_ratio": 1.25,    # cup semi-axis along the jet / semi-axis across it
     "cup_length_ratio": 1.60,   # cup semi-axis along the radius / semi-axis across it
-    "rim_thickness": 0.20,      # full-width ring under the buckets; keeps the cups out of the dish
+    "rim_thickness": 0.20,      # full-width ring under the buckets, at the least; keeps the cups out of the dish
+    "rim_min_wall": 0.04,       # wall left between the deepest reach of a cup and the dish: wide cups reach further in, and the rim grows to suit
     "hub_radius": 0.45,
     "tip_clearance": 0.10,      # rotor to chamber wall, radial
     "nozzle_bars": [0.75, 0.875, 1.0],   # square bar sizes the nozzle can be cut from
@@ -164,7 +210,10 @@ DESIGN = {
 # unknowns move the result most: name -> (low, high)
 UNCERTAIN = {
     "charge_psig":         (160.0, 200.0),     # cut-in to cut-out: how full the tank really is at the start
-    "blowdown_exponent":   (1.0, 1.4),
+    "blowdown_exponent":   (1.1, 1.4),
+    "friction_factor":     (0.014, 0.030),
+    "tube_entry_loss":     (0.2, 0.8),
+    "brush_drop_V":        (0.0, 2.0),
     "outlet_dia":          (0.14, 0.30),
     "coupler_dia":         (0.16, 0.25),
     "hose_length_ft":      (10.0, 50.0),
@@ -174,7 +223,7 @@ UNCERTAIN = {
     "belt_efficiency":     (0.90, 0.98),
     "nozzle_cd":           (0.94, 0.99),
     "nozzle_cv":           (0.92, 0.98),
-    "bucket_k":            (0.60, 0.85),
+    "bucket_k":            (0.50, 0.85),
     "splitter_loss":       (0.10, 0.50),
     "vent_coef":           (0.01, 0.11),
     "disc_cm":             (0.004, 0.009),

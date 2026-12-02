@@ -8,7 +8,9 @@ nTop (open a new notebook first), then reopen the file. A copy of the file as it
 kept next to it as <name>.before_recolor.ntop until the recoloured file has been checked.
 
 Palette: Field Blue 900 and 500, white, off-white and three greys. No black parts (the belt
-is medium grey), and parts that touch never share a colour.
+is medium grey), and parts that touch never share a colour. Every other body in the file,
+the hidden construction bodies, is given light grey, so nothing keeps a colour from outside
+the palette even if it is switched on.
 """
 import os
 import shutil
@@ -64,14 +66,17 @@ def recolor(path):
     for _, fn in nf.json_chunks(data, "fn"):
         for c in fn.get("code", []):
             names.setdefault(c["id"], c["name"])
-    wanted, done = colour_map(), []
+    wanted, done, others = colour_map(), [], 0
     for entry in view:
         name = names.get(entry["id"])
-        if name in wanted:
-            for a in entry["attributes"]:
-                if a["name"] == "color":
+        for a in entry["attributes"]:
+            if a["name"] == "color":
+                if name in wanted:
                     a["value"] = rgba(wanted[name])
                     done.append(name)
+                else:                                   # a construction body: hidden, but still in the palette
+                    a["value"] = rgba(PALETTE["light_gray"])
+                    others += 1
     backup = path[:-5] + ".before_recolor.ntop"
     shutil.copyfile(path, backup)
     with open(path, "wb") as f:
@@ -82,7 +87,7 @@ def recolor(path):
     (_, view2), = nf.json_chunks(check, "view")
     assert len(view2) == len(view)
     missing = sorted(set(wanted) - set(done))
-    print("recoloured %d bodies in %s" % (len(done), os.path.basename(path)))
+    print("recoloured %d bodies in %s, and %d construction bodies light grey" % (len(done), os.path.basename(path), others))
     if missing:
         print("not found in the file:", ", ".join(missing))
     shown = [m for m in missing if m.split()[0] in ("View", "Section", "Exploded")]

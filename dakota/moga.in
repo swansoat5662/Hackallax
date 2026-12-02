@@ -7,7 +7,7 @@ method
   moga
     seed = 20261205
     population_size = 300
-    max_function_evaluations = 6000
+    max_function_evaluations = 9000
     initialization_type flat_file = 'moga_init.dat'
     crossover_type shuffle_random
       num_offspring = 2
@@ -47,8 +47,8 @@ interface
 responses
   objective_functions = 2
     sense = 'maximize' 'maximize'
-  nonlinear_inequality_constraints = 10
-    upper_bounds = 1 1 1 1 1 1 1 1 1 1
-  descriptors 'average_W' 'peak_W' 'g_stress' 'g_bearing' 'g_spacing' 'g_expansion' 'g_cup_span' 'g_web' 'g_count' 'g_runaway' 'g_gen_speed' 'g_gen_current'
+  nonlinear_inequality_constraints = 13
+    upper_bounds = 1 1 1 1 1 1 1 1 1 1 1 1 1
+  descriptors 'average_W' 'peak_W' 'g_stress' 'g_bearing' 'g_spacing' 'g_expansion' 'g_cup_span' 'g_web' 'g_roll' 'g_seat' 'g_count' 'g_runaway' 'g_gen_speed' 'g_gen_current' 'g_gen_open'
   no_gradients
   no_hessians

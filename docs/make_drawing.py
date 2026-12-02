@@ -4,10 +4,12 @@
 
 Every size is read from ntop/build/notebook_values.json, which the notebook build writes
 from the values nTop holds, so the drawing cannot drift from the model. The tolerances
-are set here. Inch units, ASME Y14.5 style. Datums A (the face that sits on the slot
-floor), B (the lower side face) and C (the shoulder) are the three faces that locate the
-nozzle in the printed housing; the throat is positioned from A and B with basic
-dimensions.
+are set here. Inch units, ASME Y14.5 style. Datum A is the face that sits on the slot
+floor and datum C the shoulder that stops against the housing: those two seat. Datum B
+is a side face: in the housing the bar is gripped between crush ribs on both side walls,
+so B is the face the machinist measures from, not a seat. The throat is positioned from
+A and B with basic dimensions. The views are scaled to the bar, so a 3/4, 7/8 or 1 in
+bar fills the same sheet.
 """
 import json
 import math
@@ -21,7 +23,7 @@ from matplotlib.patches import Arc, Polygon, Rectangle
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from drills import drill_name   # noqa: E402
+from drills import drill_name, NUMBER_DRILLS   # noqa: E402
 with open(os.path.join(HERE, "..", "ntop", "build", "notebook_values.json")) as f:
     V = json.load(f)["values"]
 
@@ -156,7 +158,7 @@ prof = [(0, d_e / 2), (u_thr0, d_t / 2), (u_thr1, d_t / 2), (u_feed, d_f / 2),
         (u_plen_cone, d_f / 2), (u_plen, d_tap / 2), (total, d_tap / 2)]
 
 # ---- Section A-A (front view): to the right is toward the inlet, Z up -------------------
-S, ox, oy = 2.3, 2.6, 5.0                     # view scale, and where the exit centre sits on the sheet
+S, ox, oy = round(2.0 / bar, 1), 2.6, 5.0     # view scale (the bar is drawn 2 in across), and where the exit centre sits on the sheet
 P = lambda u, z: (ox + S * u, oy + S * z)     # noqa: E731
 bottom, topf = oy - S * bar / 2, oy + S * bar / 2
 notch = [(u_notch + r_notch * math.cos(math.pi * i / 24), bar / 2 - r_notch * math.sin(math.pi * i / 24)) for i in range(25)]
@@ -170,17 +172,16 @@ for i in range(1, 8):                          # the pipe thread, shown as fine 
     u = total - thread_len * i / 8
     line([P(u, d_tap / 2), P(u, d_tap / 2 + 0.035)], 0.5, DIM), line([P(u, -d_tap / 2), P(u, -d_tap / 2 - 0.035)], 0.5, DIM)
 centre([P(-0.25, 0), P(total + 0.25, 0)])
-text(ox + S * total / 2, bottom - 1.28, "SECTION A-A", 10, color=INK, weight="bold")
+text(ox + S * total / 2, bottom - 1.28, "SECTION S-S", 10, color=INK, weight="bold")
 dim_h(P(0, 0)[0], P(nose_len, 0)[0], bottom - 0.42, "%s %s.003" % (fmt(nose_len), PM), oy - S * nose / 2, above=False)
 dim_h(P(nose_len, 0)[0], P(total, 0)[0], bottom - 0.42, "%s %s.010" % (fmt(block_len), PM), bottom, above=False)
 dim_h(P(0, 0)[0], P(total, 0)[0], bottom - 0.86, "(%s)" % fmt(total), bottom, above=False)
 dim_h(P(nose_len, 0)[0], P(u_notch, 0)[0], topf + 0.45, "%s %s.005" % (fmt(u_notch - nose_len), PM), topf)
 dim_h(P(total - plenum_depth, 0)[0], P(total, 0)[0], topf + 0.45, fmt(plenum_depth, 2), topf)
 dim_v(P(0, -nose / 2)[1], P(0, nose / 2)[1], ox - 0.5, "%s %s.003" % (fmt(nose), PM), ox)
-leader(P(u_notch - r_notch * 0.7, bar / 2 - r_notch * 0.7), (P(u_notch, 0)[0] - 0.75, topf + 1.0),
+leader(P(u_notch - r_notch * 0.7, bar / 2 - r_notch * 0.7), (P(u_notch, 0)[0] - 1.15, topf + 1.0),
        "R%s NOTCH, FULL WIDTH," % fmt(r_notch), ha="right")
-text(P(u_notch, 0)[0] - 1.05, topf + 0.83, "CENTRE ON THIS FACE", 8.5, ha="right")
-leader(P(total - 0.2, -d_tap / 2), (P(total, 0)[0] + 0.3, bottom + 0.25), "%s%s TAP DRILL" % (DIA, fmt(d_tap, 4)))
+text(P(u_notch, 0)[0] - 1.45, topf + 0.83, "CENTRE ON THIS FACE %s.005" % PM, 8.5, ha="right")
 bxx = P((nose_len + total) / 2 + 0.3, 0)[0]
 datum(bxx, bottom, "B", "down")
 fcf(bxx + 0.3, bottom - 0.64, "perpendicular", ".003", ("A",))
@@ -189,7 +190,7 @@ ax.add_patch(plt.Circle(P(u_feed / 2 + 0.02, 0), S * 0.2, fc="none", ec=BLUE, lw
 text(P(u_feed / 2 + 0.02, 0)[0] - S * 0.2 - 0.12, oy - S * 0.2 - 0.12, "F", 10, color=INK, weight="bold")
 
 # ---- Top view, above the section ---------------------------------------------------------
-ty = topf + 2.55 + S * bar / 2
+ty = topf + 2.15 + S * bar / 2
 T = lambda u, y: (ox + S * u, ty + S * y)     # noqa: E731
 line([T(0, -nose / 2), T(nose_len, -nose / 2), T(nose_len, -bar / 2), T(total, -bar / 2), T(total, bar / 2),
       T(nose_len, bar / 2), T(nose_len, nose / 2), T(0, nose / 2), T(0, -nose / 2)], 1.2)
@@ -199,10 +200,10 @@ for sgn in (1, -1):                            # hidden outline of the air passa
     line([T(u, sgn * r) for u, r in prof], 0.6, DIM, ls=(0, (5, 3)))
 centre([T(-0.25, 0), T(total + 0.25, 0)])
 centre([T(u_notch, -bar / 2 - 0.12), T(u_notch, bar / 2 + 0.12)])
-for u in (-0.42, total + 0.42):                # cutting plane A-A
+for u in (-0.42, total + 0.42):                # cutting plane S-S (not A: A is a datum)
     line([T(u, 0), T(u, -0.02)], 1.6, BLUE)
     arrow(T(u, 0), T(u, 0.22), BLUE)
-    text(T(u, 0)[0], T(0, 0.33)[1], "A", 10, color=INK, weight="bold")
+    text(T(u, 0)[0], T(0, 0.33)[1], "S", 10, color=INK, weight="bold")
 dim_v(T(0, -bar / 2)[1], T(0, bar / 2)[1], T(total, 0)[0] + 1.05, "%s %s.003" % (fmt(bar), PM), T(total, 0)[0], left=False)
 dim_v(T(0, -nose / 2)[1], T(0, nose / 2)[1], ox - 0.5, "%s %s.003" % (fmt(nose), PM), ox)
 ax_x = T((nose_len + total) / 2 + 0.3, 0)[0]
@@ -231,10 +232,12 @@ datum(ex - S * bar / 2, ey + S * bar * 0.28, "A", "left")
 datum(ex + S * bar * 0.3, ey - S * bar / 2, "B", "down")
 text(ex, ey - S * bar / 2 - 0.95, "INLET END VIEW", 10, color=INK, weight="bold")
 leader(E(0.19, 0.19), (ex + 1.05, ey + S * bar / 2 + 0.45), "1/4-18 NPT, %s EFFECTIVE THREAD" % fmt(thread_len, 2))
+text(ex + 1.35, ey + S * bar / 2 + 0.28, "7/16 (%s) TAP DRILL, %s DEEP" % (fmt(d_tap), fmt(plenum_depth, 2)), 8.5, ha="left")
 fcf(ex + 1.35, ey + S * bar / 2 + 0.62, "position", DIA + ".015", ("A", "B"))
 leader(E(-d_f / 2 * 0.7, -d_f / 2 * 0.7), (ex - 1.0, ey - S * bar / 2 - 0.18),
        "%s%s DRILL, %s %s.005 DEEP" % (DIA, fmt(d_f), fmt(drill_depth), PM), ha="right")
 text(ex - 1.3, ey - S * bar / 2 - 0.36, "FROM THE INLET FACE TO FULL DIAMETER", 7.5, ha="right")
+fcf(ex - 2.55, ey - S * bar / 2 - 0.80, "position", DIA + ".010", ("A", "B"))
 
 # ---- Detail F: the throat, enlarged -------------------------------------------------------
 K, bx, by = 8.0, 10.5, 7.72
@@ -246,7 +249,7 @@ centre([B(-0.05, 0), B(span + 0.03, 0)])
 right, mid_thr = bx + K * span, (u_thr0 + u_thr1) / 2
 dim_v(B(0, -d_e / 2)[1], B(0, d_e / 2)[1], bx - 0.45, "%s%s +.0020/-.0000" % (DIA, fmt(d_e, 4)), bx)
 arrow(B(mid_thr, 0), B(mid_thr, d_t / 2)), arrow(B(mid_thr, 0), B(mid_thr, -d_t / 2))
-leader(B(mid_thr, d_t / 2), (right + 0.35, by + 1.05), "%s%s +.0010/-.0000 THROAT" % (DIA, fmt(d_t, 4)))
+leader(B(mid_thr, d_t / 2), (right + 0.35, by + 1.05), "%s%s +.0020/-.0000 THROAT" % (DIA, fmt(d_t, 4)))
 fcf(right + 0.65, by + 0.62, "position", DIA + ".004", ("A", "B"))
 w = fcf(right + 0.65, by - 0.25, "perpendicular", ".002", ("A", "B"))
 text(right + 0.65 + w + 0.1, by - 0.12, "EXIT FACE", 8, ha="left")
@@ -261,27 +264,34 @@ leader(B((u_thr1 + u_feed) / 2, -(d_t + d_f) / 4), (right + 0.35, by - 0.95), "%
 text(bx + K * span / 2, by + K * hh + 0.75, "DETAIL F   SCALE %g : 1" % K, 10, color=INK, weight="bold")
 
 # ---- Notes and title block ---------------------------------------------------------------
+_sizes = sorted(set(NUMBER_DRILLS) | {k / 64 for k in range(4, 21)})
+d_nogo = min(x for x in _sizes if x >= d_t + 0.0020 - 1e-9)        # the next drill up that is past the throat's tolerance
+go, nogo = (drill_name(x).upper().replace(" IN", "") for x in (d_t, d_nogo))
 notes = [
     "NOTES",
     "1. MATERIAL: 6061-T6 ALUMINUM, %s IN SQUARE COLD FINISHED BAR. THE FOUR LONG FACES MAY" % fmt(bar),
     "   STAY AS STOCK IF THE BAR MEASURES %s %s.003 BOTH WAYS; OTHERWISE MILL TO SIZE, SQUARE WITHIN .003." % (fmt(bar), PM),
     "2. DIMENSIONS IN INCHES. INTERPRET PER ASME Y14.5-2018. THIRD ANGLE PROJECTION. BOXED DIMENSIONS ARE BASIC.",
-    "3. DATUMS A, B, C ARE THE FACES THAT SEAT IN THE PRINTED HOUSING. THE THROAT IS LOCATED FROM A AND B.",
+    "3. IN THE PRINTED HOUSING DATUM A SEATS ON THE SLOT FLOOR AND DATUM C AGAINST A STEP. THE TWO SIDE FACES",
+    "   (DATUM B AND THE ONE OPPOSITE) ARE GRIPPED BETWEEN CRUSH RIBS. THE THROAT IS LOCATED FROM A AND B.",
     "4. NOSE: %s SQUARE, SYMMETRICAL ABOUT THE THROAT WITHIN .005." % fmt(nose),
-    "5. THROAT, CONES AND EXIT BORE: 32 MICROINCH Ra OR BETTER. ALL OTHER MACHINED SURFACES 125.",
+    "5. THROAT, CONES AND EXIT BORE: 63 MICROINCH Ra OR BETTER. ALL OTHER MACHINED SURFACES 125.",
     "6. EXIT EDGE SHARP AND BURR FREE: NO CHAMFER. BREAK ALL OTHER EDGES .010 MAX.",
     "7. DIVERGING CONE: %g DEGREE PER SIDE TAPERED END MILL FROM THE EXIT FACE, OR HELICAL INTERPOLATION." % div_half,
     "   CUT THROAT AND CONE IN ONE SETUP: CONE CONCENTRIC WITH THE THROAT WITHIN .002 TIR.",
-    "8. THREE SETUPS ON A 3 AXIS MILL. (1) EXIT END UP: MILL THE NOSE, DRILL THE THROAT, CUT THE CONE.",
-    "   (2) INLET END UP: FEED DRILL, TAP DRILL, 1/4-18 NPT TAP TO L1 GAUGE. (3) FLAT ON DATUM A: PLUNGE A",
-    "   9/32 END MILL THROUGH AT THE EDGE FOR THE NOTCH, WHICH CLEARS A 1/4-20 BOLT.",
-    "9. BLOW OUT THE BORE. THE SHANK OF A %s DRILL (%s) MUST JUST PASS THE THROAT." % (drill_name(d_t).upper().replace(" IN", ""), fmt(d_t, 4)),
+    "8. THREE SETUPS ON A 3 AXIS MILL. (1) EXIT END UP: MILL THE NOSE, SPOT AND PECK DRILL THE THROAT %s (%s)" % (go, fmt(d_t, 4)),
+    "   %s DEEP, CUT THE CONE. (2) INLET END UP: FEED DRILL TO DEPTH (IT MEETS THE THROAT), 7/16 TAP DRILL," % fmt(u_feed + 0.10, 2),
+    "   CHAMFER THE MOUTH .03 x 45%s, TAP 1/4-18 NPT TO L1 GAUGE. (3) FLAT ON DATUM A: PLUNGE A 9/32 END MILL THROUGH" % DEG,
+    "   AT THE EDGE FOR THE NOTCH, WHICH CLEARS A 1/4-20 BOLT (OR DRILL 9/32 ON THE JOINT WITH A SCRAP BLOCK CLAMPED ON).",
+    "9. BLOW OUT THE BORE. THE SHANK OF A %s DRILL (%s) MUST PASS THE THROAT; A %s (%s) MUST NOT." % (go, fmt(d_t, 4), nogo, fmt(d_nogo, 4)),
 ]
+y_notes = bottom - 1.28 - 0.30
+pitch = min(0.158, (y_notes - 0.52) / (len(notes) - 1))
 for i, n in enumerate(notes):
-    text(0.6, bottom - 1.28 - 0.3 - 0.158 * i, n, 6.9, ha="left", color=INK, weight="bold" if i == 0 else "normal")
+    text(0.6, y_notes - pitch * i, n, 6.9 if pitch > 0.14 else 6.4, ha="left", color=INK, weight="bold" if i == 0 else "normal")
 tb = [("UNLESS NOTED", ".XX %s.01    .XXX %s.005    ANGLES %s1%s" % (PM, PM, PM, DEG)),
       ("SCALE", "%.1f : 1  (DETAIL F %g : 1) ON A 17 x 11 SHEET" % (S, K)),
-      ("PART", "NOZZLE, AIR MOTOR"), ("DRAWING", "HACKALLAX-AM-005  REV B"), ("QUANTITY", "1")]
+      ("PART", "NOZZLE, AIR MOTOR"), ("DRAWING", "HACKALLAX-AM-005  REV C"), ("QUANTITY", "1")]
 ax.add_patch(Rectangle((11.1, 0.35), 5.55, 1.75, fc=PAPER, ec=INK, lw=1.0, zorder=4))
 for i, (k, v) in enumerate(tb):
     y = 0.35 + 1.75 - 0.35 * (i + 1)

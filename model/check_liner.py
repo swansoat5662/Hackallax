@@ -5,6 +5,9 @@ lattice walls. Pure arithmetic on the same fields the notebook builds; no nTop n
 
 Reads ntop/build/notebook_values.json, writes ntop/build/liner_check.json.
 
+The hole on the shaft's axis is the hex key's access hole, which runs through the whole liner:
+it is counted on its own and is not one of the tuned holes.
+
 For each hole (not a sample: all of them) the whole footprint of the hole is tested at
 several depths behind the facesheet. It must be air, in the channel network the hole is
 meant to feed (endo for cell-centre holes, exo for cell-corner holes), and the hole must
@@ -48,6 +51,9 @@ idx = np.arange(-n, n + 1)
 cx, cz = np.meshgrid(idx * a, idx * a)
 centres = np.column_stack([cx.ravel(), cz.ravel()])
 endo = centres[np.hypot(centres[:, 0], centres[:, 1]) <= r_perf]
+d_access = V.get("Liner Access Hole Diameter", 0.0)
+if d_access:                                             # the middle cell's hole is the access hole
+    endo = endo[np.hypot(endo[:, 0], endo[:, 1]) > 1e-6]
 corners = centres + a / 2
 exo = corners[np.hypot(corners[:, 0], corners[:, 1]) <= r_perf]
 
@@ -111,7 +117,9 @@ gx, gz, gd = np.meshgrid(*(np.linspace(0, a, m, endpoint=False) + a / (2 * m),) 
 solid = float((wall(gx, gz, gd) < 0).mean())
 
 out = {
-    "endo_holes": len(endo), "exo_holes": len(exo),
+    "endo_holes": len(endo), "exo_holes": len(exo), "access_holes": 1 if d_access else 0, "access_hole_diameter_in": d_access,
+    "access_hole_share_of_outlet_area": (math.pi / 4 * d_access ** 2) / (V["Outlet Width"] * V["Duct Gap"]),
+    "access_hole_to_nearest_exo_hole_in": a * math.sqrt(2) / 2 - d_access / 2 - d_exo / 2,
     "endo_blocked": blocked_endo, "exo_blocked": blocked_exo, "endo_wrong_network": wrong_endo, "exo_wrong_network": wrong_exo,
     "endo_least_wall_clearance_in": float(w_endo.min()), "exo_least_wall_clearance_in": float(w_exo.min()),
     "least_hole_edge_to_rim_in": min(edge_endo, edge_exo), "least_ligament_between_holes_in": ligament,
@@ -120,7 +128,8 @@ out = {
     "wall_thickness_max_in": float(thick.max()), "wall_points_measured": int(len(thick)), "solid_fraction": solid,
     "depths_tested_in": depths, "points_per_hole": int(len(disc) * len(depths)),
 }
-out["all_holes_open"] = (blocked_endo + blocked_exo + wrong_endo + wrong_exo == 0) and out["least_hole_edge_to_rim_in"] > 0
+out["all_holes_open"] = ((blocked_endo + blocked_exo + wrong_endo + wrong_exo == 0) and out["least_hole_edge_to_rim_in"] > 0
+                         and out["access_hole_to_nearest_exo_hole_in"] >= V["Minimum Printable Wall"])
 out["walls_printable"] = out["wall_thickness_min_in"] >= V["Minimum Printable Wall"] - 0.002
 with open(os.path.join(BUILD, "liner_check.json"), "w") as fh:
     json.dump(out, fh, indent=1)
