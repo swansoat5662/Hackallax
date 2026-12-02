@@ -1,19 +1,19 @@
 {
  "design": {
-  "throat_dia": 0.1412739571,
-  "area_ratio": 1.577936681,
-  "pitch_radius": 2.430626244,
-  "bucket_count": 17.0,
-  "width_ratio": 3.093560205,
-  "exit_angle": 20.00270658,
-  "web_thickness": 0.3892263373,
-  "load_ohm": 6.418164097,
-  "gear_ratio": 8.715498673
+  "throat_dia": 0.1408466493,
+  "area_ratio": 1.559209715,
+  "pitch_radius": 2.409132399,
+  "bucket_count": 18.0,
+  "width_ratio": 2.976010466,
+  "exit_angle": 20.01825905,
+  "web_thickness": 0.3754119124,
+  "load_ohm": 6.5316696,
+  "gear_ratio": 8.927493231
  },
- "average_W": 437.7901235,
- "peak_W": 623.2799177,
- "speed_rpm": 17923.617004532018,
- "free_run_rpm": 33471.19538378967,
- "burst_rpm": 31687.49183932793,
- "tip_radius": 2.7025570267601036
+ "average_W": 423.5107663,
+ "peak_W": 598.6044039,
+ "speed_rpm": 18133.866872317743,
+ "free_run_rpm": 34198.05476526684,
+ "burst_rpm": 31839.35686597392,
+ "tip_radius": 2.6556717766711815
 }

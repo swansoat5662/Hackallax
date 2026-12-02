@@ -1,4 +1,5 @@
-"""Draw the toleranced drawing of the machined nozzle: docs/nozzle_drawing.pdf, .svg, .png.
+"""Draw the toleranced drawing of the machined nozzle: docs/nozzle_drawing.pdf, .svg, .png,
+and a second, small sheet for the one flat cut on the shaft screw: docs/shaft_flat_drawing.*.
 
     python docs/make_drawing.py
 
@@ -304,3 +305,101 @@ line([(12.35, 0.35), (12.35, 2.1)], 0.6, INK, z=5)
 for ext in ("pdf", "svg", "png"):
     fig.savefig(os.path.join(HERE, "nozzle_drawing." + ext), dpi=150, facecolor=PAPER)
 print("nozzle drawing written: length %s, nose %s x %s, throat %s, exit %s" % (fmt(total), fmt(nose), fmt(nose_len), fmt(d_t, 4), fmt(d_e, 4)))
+
+
+# =============================================================================================
+# Second sheet: the flat on the shaft screw. The screw is a purchased part; the flat is the one
+# thing cut on it. docs/shaft_flat_drawing.pdf, .svg, .png
+# =============================================================================================
+sh_d, sh_len = V["Shaft Diameter"], V["Shoulder Length"]
+head_d, head_h = V["Screw Head Diameter"], V["Screw Head Height"]
+thr_d, thr_len = V["Shaft Thread Diameter"], V["Shaft Thread Length"]
+flat_depth, flat_len = V["Shaft Flat Depth"], V["Shaft Flat Length"]
+AS_BOUGHT = 0.372                                   # the shoulder as it measures: 0.371 to 0.373 in
+across = AS_BOUGHT - flat_depth
+flat_max = math.floor((sh_len - V["Bearing Width"] - 0.02) * 20) / 20          # bearing A runs on the rest of the shoulder
+flat_min = math.ceil((V["Shoulder End Y"] - V["Rotor Land Start Y"] + 0.05) * 20) / 20   # it must reach behind the rotor's land
+
+fig2 = plt.figure(figsize=(11, 6.4))
+ax = fig2.add_axes([0, 0, 1, 1])
+ax.set_xlim(0, 11), ax.set_ylim(0, 6.4), ax.axis("off")
+ax.add_patch(Rectangle((0, 0), 11, 6.4, fc=PAPER, ec="none"))
+ax.add_patch(Rectangle((0.3, 0.3), 10.4, 5.8, fc="none", ec=INK, lw=1.2))
+
+# ---- side view: head on the left, thread on the right, the flat uppermost -------------------
+S2, sx0, sy0 = 1.9, 0.95, 4.25
+X = lambda u: sx0 + S2 * u                    # noqa: E731  (u from the back of the head)
+Y = lambda z: sy0 + S2 * z                    # noqa: E731
+r_sh, u_sh0, u_sh1 = sh_d / 2, head_h, head_h + sh_len
+u_f0 = u_sh1 - flat_len
+line([(X(0), Y(-head_d / 2)), (X(0), Y(head_d / 2)), (X(head_h), Y(head_d / 2)), (X(head_h), Y(-head_d / 2)), (X(0), Y(-head_d / 2))], 1.2)
+line([(X(u_sh0), Y(r_sh)), (X(u_f0), Y(r_sh)), (X(u_f0), Y(r_sh - flat_depth)), (X(u_sh1), Y(r_sh - flat_depth))], 1.2)
+line([(X(u_sh0), Y(-r_sh)), (X(u_sh1), Y(-r_sh)), (X(u_sh1), Y(r_sh - flat_depth))], 1.2)
+line([(X(u_f0), Y(r_sh)), (X(u_sh1), Y(r_sh))], 0.5, DIM, ls=(0, (2, 3)))                      # the round that was there
+t0, t1 = u_sh1, u_sh1 + thr_len
+line([(X(t0), Y(thr_d / 2)), (X(t1 - 0.03), Y(thr_d / 2)), (X(t1), Y(thr_d / 2 - 0.03)), (X(t1), Y(-thr_d / 2 + 0.03)),
+      (X(t1 - 0.03), Y(-thr_d / 2)), (X(t0), Y(-thr_d / 2))], 1.2)
+for sgn in (1, -1):                                                                             # thread root, thin
+    line([(X(t0), Y(sgn * (thr_d / 2 - 0.034))), (X(t1), Y(sgn * (thr_d / 2 - 0.034)))], 0.5, DIM)
+for sgn in (1, -1):                                                                             # the hex socket, hidden
+    line([(X(0), Y(sgn * V["Hex Socket Size"] / 2)), (X(V["Hex Socket Depth"]), Y(sgn * V["Hex Socket Size"] / 2))], 0.6, DIM, ls=(0, (5, 3)))
+line([(X(V["Hex Socket Depth"]), Y(-V["Hex Socket Size"] / 2)), (X(V["Hex Socket Depth"]), Y(V["Hex Socket Size"] / 2))], 0.6, DIM, ls=(0, (5, 3)))
+centre([(X(-0.12), Y(0)), (X(t1 + 0.12), Y(0))])
+top = Y(head_d / 2)
+dim_h(X(u_f0), X(u_sh1), top + 0.55, "%s +%s/-%s FLAT" % (fmt(flat_len, 2), fmt(flat_max - flat_len, 2), fmt(flat_len - flat_min, 2)), Y(r_sh))
+dim_h(X(u_sh0), X(u_sh1), Y(-head_d / 2) - 0.42, "(%s) SHOULDER, %s%s AS BOUGHT" % (fmt(sh_len), DIA, fmt(AS_BOUGHT)), Y(-r_sh), above=False)
+dim_h(X(u_sh1), X(t1), Y(-head_d / 2) - 0.42, "(%s)" % fmt(thr_len, 2), Y(-thr_d / 2), above=False)
+leader((X(u_sh0 + V["Bearing Width"] / 2), Y(r_sh)), (X(u_sh0 + 0.1), top + 0.95), "KEEP ROUND: BEARING A RUNS ON THE FIRST %s" % fmt(sh_len - flat_max, 2), ha="left")
+fcf(X(u_f0) + 0.3, top + 0.1, "flatness", ".003")
+leader((X(t0 + thr_len / 2), Y(thr_d / 2)), (X(t0 + 0.05), top + 0.28), "5/16-18 UNC", ha="left", size=7.5)
+u_cut = u_f0 + 0.55 * flat_len                                                                 # cutting plane B-B
+for z in (head_d / 2 + 0.16, -head_d / 2 - 0.02):
+    line([(X(u_cut), Y(z)), (X(u_cut), Y(z - 0.14))], 1.6, BLUE)
+arrow((X(u_cut), Y(head_d / 2 + 0.09)), (X(u_cut) + 0.25, Y(head_d / 2 + 0.09)), BLUE)
+arrow((X(u_cut), Y(-head_d / 2 - 0.09)), (X(u_cut) + 0.25, Y(-head_d / 2 - 0.09)), BLUE)
+text(X(u_cut) - 0.12, Y(head_d / 2 + 0.09), "B", 10, color=INK, weight="bold")
+text(X(u_cut) - 0.12, Y(-head_d / 2 - 0.09), "B", 10, color=INK, weight="bold")
+text(X((u_sh0 + u_sh1) / 2), Y(-head_d / 2) - 0.95, "SIDE VIEW   SCALE %g : 1" % S2, 10, color=INK, weight="bold")
+
+# ---- section B-B, enlarged --------------------------------------------------------------------
+K2, cx2, cy2 = 5.0, 9.05, 4.2
+rr = AS_BOUGHT / 2
+a0 = math.asin((rr - flat_depth) / rr)
+arc = [(cx2 + K2 * rr * math.cos(a), cy2 + K2 * rr * math.sin(a)) for a in [math.pi - a0 + (math.pi + 2 * a0) * i / 60 for i in range(61)]]
+hatched(arc)
+ax.add_patch(Arc((cx2, cy2), 2 * K2 * rr, 2 * K2 * rr, theta1=math.degrees(a0), theta2=180 - math.degrees(a0), ec=DIM, lw=0.5, ls=(0, (2, 3)), zorder=3))
+centre([(cx2 - K2 * rr - 0.15, cy2), (cx2 + K2 * rr + 0.15, cy2)]), centre([(cx2, cy2 - K2 * rr - 0.15), (cx2, cy2 + K2 * rr + 0.15)])
+y_flat, y_bot, half_chord = cy2 + K2 * (rr - flat_depth), cy2 - K2 * rr, K2 * rr * math.cos(a0)
+dim_v(y_bot, y_flat, cx2 + K2 * rr + 0.45, "%s +.000/-.008" % fmt(across), cx2 + half_chord, left=False)
+dim_h(cx2 - half_chord, cx2 + half_chord, y_flat + 0.5, "(%s)" % fmt(2 * half_chord / K2, 2), y_flat)
+text(cx2, cy2 - K2 * rr - 0.45, "SECTION B-B   SCALE %g : 1" % K2, 10, color=INK, weight="bold")
+
+# ---- notes and title block ----------------------------------------------------------------------
+notes2 = [
+    "NOTES",
+    "1. PURCHASED PART, MODIFIED: SHOULDER SCREW, %s SHOULDER x %s LONG, 5/16-18 THREAD" % (fmt(sh_d), fmt(sh_len)),
+    "   (BILL OF MATERIALS ITEM 8). ALLOY STEEL, OR 18-8 STAINLESS, WHICH IS STRONG ENOUGH AND FILES EASILY.",
+    "2. CUT ONE FLAT ON THE SHOULDER, FROM ITS THREAD END, UNTIL THE SCREW MEASURES %s ACROSS IT." % fmt(across),
+    "   NEVER SHALLOWER: THE ROTOR AND THE DRIVE PULLEY HAVE A MATCHING FLAT IN THEIR BORE AND MUST",
+    "   SLIDE ON BY HAND.",
+    "3. MILL IT (CARBIDE END MILL, THE SCREW HELD BY ITS SHOULDER IN THE NOZZLE'S VICE), OR GRIND OR FILE IT.",
+    "   TO GRIND OR FILE, RUN THE HEX NUT (ITEM 12) UP AGAINST THE SHOULDER FIRST: IT GUARDS THE THREAD",
+    "   AND STOPS THE FILE. KEEP IT COOL. THE LAST %s NEXT TO THE THREAD MAY RUN OUT SHALLOW." % fmt(V["Pulley Land Setback"] - V["Clamp Gap"], 2),
+    "4. THE FLAT MUST END BEFORE THE FIRST %s OF THE SHOULDER NEXT TO THE HEAD: BEARING A RUNS THERE." % fmt(sh_len - flat_max, 2),
+    "5. BREAK THE FLAT'S EDGES .005. DIMENSIONS IN INCHES; THOSE IN BRACKETS ARE FOR REFERENCE.",
+]
+for i, n in enumerate(notes2):
+    text(0.5, 2.25 - 0.165 * i, n, 6.9, ha="left", color=INK, weight="bold" if i == 0 else "normal")
+tb2 = [("UNLESS NOTED", ".XX %s.01    .XXX %s.005" % (PM, PM)), ("SCALE", "%g : 1  (SECTION B-B %g : 1) ON AN 11 x 6.4 SHEET" % (S2, K2)),
+       ("PART", "SHAFT SCREW: THE FLAT"), ("DRAWING", "HACKALLAX-AM-008  REV A"), ("QUANTITY", "1")]
+ax.add_patch(Rectangle((6.6, 0.3), 4.1, 1.5, fc=PAPER, ec=INK, lw=1.0, zorder=4))
+for i, (k, v) in enumerate(tb2):
+    y = 0.3 + 1.5 - 0.30 * (i + 1)
+    if i < len(tb2) - 1:
+        line([(6.6, y), (10.7, y)], 0.6, INK, z=5)
+    text(6.7, y + 0.15, k, 6.5, ha="left")
+    text(7.75, y + 0.15, v, 7.5, ha="left", color=INK, weight="bold" if k == "PART" else "normal")
+line([(7.65, 0.3), (7.65, 1.8)], 0.6, INK, z=5)
+for ext in ("pdf", "svg", "png"):
+    fig2.savefig(os.path.join(HERE, "shaft_flat_drawing." + ext), dpi=160, facecolor=PAPER)
+print("shaft flat drawing written: %s across the flat, %s long (%s to %s)" % (fmt(across), fmt(flat_len, 2), fmt(flat_min, 2), fmt(flat_max, 2)))

@@ -18,6 +18,8 @@ skids; the cover and the output are on the +Y side (the front). The exhaust line
 round panel bolted to the back of the body by the same four bolts. The output is a small
 flanged pulley on the front of the shaft; a flat belt runs from it to a larger, crowned
 pulley on the generator, which stands beside the motor on the -X side, away from the air inlet.
+The shaft screw has one flat on its shoulder (it is on the +Z side as the model stands); a land
+in the bore of the rotor and of the drive pulley sits on it, so neither can turn on the shaft.
 """
 import json
 import math
@@ -128,6 +130,7 @@ with nb.paused_updates():
         ("Bucket Exit Angle", N["exit_angle"], "deg", "Angle the air leaves the cup at, from straight back. Smaller turns the jet further; it is also the overhang the upper cup lip prints at, so keep 20 or more and print at 0.1 mm layers or finer.", "20 to 35"),
         ("Cup Depth Ratio", N["cup_depth_ratio"], "", "Cup semi-axis along the jet over the semi-axis across it. Deeper cups turn the air more gently.", "1.0 to 1.5"),
         ("Cup Length Ratio", N["cup_length_ratio"], "", "Cup semi-axis along the radius over the semi-axis across it. Longer cups keep the jet in the cup as the bucket swings through.", "1.0 to 2.0"),
+        ("Splitter Thickness", N["splitter_land"], "in", "Flat left between the two cups of a bucket at its face, where they come closest (1 mm). With none the ridge between the cups is a knife edge there, which prints as one thin line or not at all. Wider is sturdier, but the strip of jet that meets it is turned less well: 0.04 in costs about 4% of the power.", "0.02 to 0.06"),
         ("Bucket Lip Thickness", N["lip_thickness"], "in", "Wall at the cup lips and at the top and bottom faces of the rotor.", "0.030 to 0.060"),
         ("Bucket Back Wall", N["bucket_back"], "in", "Wall behind the deepest point of the cup.", "0.040 to 0.120"),
         ("Rim Thickness", N["rim_thickness"], "in", "Full-width ring under the buckets that carries their pull into the web. It must be thick enough that the cups do not break through into the dish (section 09 checks this).", "0.15 to 0.30"),
@@ -139,7 +142,7 @@ with nb.paused_updates():
         ("Relief Depth", 0.04, "in", "Depth of the ring cut in the flat face so the rotor touches only the inner race of bearing A. It is on the print bed face and prints as a short bridge, so it is deep enough to stay clear if that sags.", "0.03 to 0.06"),
         ("Relief Inner Radius", 0.27, "in", "Inner radius of that relief ring (just outside the bearing inner ring).", "0.26 to 0.30"),
         ("Relief Outer Radius", 0.47, "in", "Outer radius of that relief ring (outside the bearing outer ring).", "0.45 to 0.55"),
-        # --- shaft: a shoulder screw, washer and coupling nut (purchased) ---
+        # --- shaft: a shoulder screw with one flat, two washers and a hex nut (purchased) ---
         ("Shaft Diameter", 0.375, "in", "Nominal shoulder diameter of the shoulder screw that is the shaft (3/8 in; the ground shoulder measures 0.371 to 0.373).", "0.375"),
         ("Shoulder Length", N["shoulder_length"], "in", "Shoulder length of the screw: the shortest standard length (they step by 1/4 in) that carries both bearings, the rotor and the drive pulley. The neck of the pulley makes up the difference.", "1.25 to 3.00"),
         ("Screw Head Diameter", 0.5625, "in", "Head diameter of a 3/8 shoulder screw.", "0.5625"),
@@ -151,10 +154,15 @@ with nb.paused_updates():
         ("Shaft Thread Length", 0.50, "in", "Thread length of a 3/8 shoulder screw.", "0.50"),
         ("Shaft Washer Diameter", 0.6875, "in", "Outside diameter of the 5/16 SAE flat washer on the front face of the drive pulley (11/16 in). It spreads the clamp over the printed face.", "0.56 to 0.75"),
         ("Shaft Washer Thickness", 0.065, "in", "Thickness of that washer.", "0.05 to 0.08"),
-        ("Shaft Lock Washer Diameter", 0.583, "in", "Outside diameter of the 5/16 split lock washer between the flat washer and the coupling nut. Its spring takes up a little of what the printed hub gives as it relaxes; the nut still has to be checked and tightened again.", "0.55 to 0.60"),
+        ("Shaft Lock Washer Diameter", 0.583, "in", "Outside diameter of the 5/16 split lock washer between the flat washer and the hex nut. Its spring takes up a little of what the printed hub gives as it relaxes; the nut still has to be checked and tightened again.", "0.55 to 0.60"),
         ("Shaft Lock Washer Thickness", 0.078, "in", "Thickness of the split lock washer.", "0.07 to 0.09"),
-        ("Coupling Nut Width", 0.5, "in", "Width across flats of the 5/16-18 coupling nut that clamps the stack: bearing, rotor, bearing and drive pulley. A 1/2 in wrench fits it.", "0.5"),
-        ("Coupling Nut Length", 0.875, "in", "Length of the coupling nut.", "0.875"),
+        ("Shaft Nut Width", 0.5, "in", "Width across flats of the standard 5/16-18 hex nut that clamps the stack: bearing, rotor, bearing and drive pulley. A 1/2 in wrench fits it.", "0.5"),
+        ("Shaft Nut Height", 0.2656, "in", "Height of that hex nut (17/64 in).", "0.2656"),
+        ("Shaft Flat Depth", N["shaft_flat_depth"], "in", "Depth of the one flat filed or milled on the shoulder of the shaft screw (3/64 in): the screw then measures 0.325 in across it. The rotor and the drive pulley each have a land in their bore that sits on this flat, so neither can turn on the shaft whatever the nut's clamp does.", "0.031 to 0.062"),
+        ("Shaft Flat Length", N["shaft_flat_length"], "in", "Length of that flat, measured from the thread end of the shoulder. It runs under the drive pulley and bearing B to the front of the rotor's hub, and stops short of bearing A (section 09 checks both).", "2.05 to 2.40"),
+        ("Rotor Land Length", N["rotor_land_length"], "in", "Length of the land in the rotor's bore, from the dish-side face of the hub. It is kept to the front of the hub because the spin stress at the bore is under half its peak there; the peak is at the print-bed face (model/rotor_fe.py checks it).", "0.15 to 0.30"),
+        ("Pulley Land Setback", N["land_setback"], "in", "The land in the drive pulley's bore stops this far short of the pulley's front face, clear of the end of the shoulder, where a filed flat runs out.", "0.15 to 0.30"),
+        ("Flat Clearance", N["flat_clearance"], "in", "Gap between the shaft's flat and the two lands that sit on it.", "0.002 to 0.008"),
         # --- bearings (purchased, R6-2Z) ---
         ("Bearing Outer Diameter", 0.875, "in", "Outside diameter of the R6-2Z bearing.", "0.875"),
         ("Bearing Width", 0.28125, "in", "Width of the R6-2Z bearing (9/32 in).", "0.28125"),
@@ -163,7 +171,7 @@ with nb.paused_updates():
         ("Bearing Ball Diameter", 0.15625, "in", "Ball diameter (5/32 in).", "0.15625"),
         ("Bearing Ball Count", 7, "", "Number of balls.", "7"),
         # --- fits between parts ---
-        ("Bore Ream Allowance", 0.006, "in", "The rotor bore is modelled and printed this much under 3/8 in, on diameter, so a standard 3/8 in reamer always cuts and leaves a round bore that slides on the 0.371 to 0.373 in shoulder.", "0.004 to 0.010"),
+        ("Shaft Bore Clearance", N["bore_clearance"], "in", "The bores of the rotor and the drive pulley are modelled this much over 3/8 in, on diameter. Printed holes come out a few thousandths small and the shoulder measures 0.371 to 0.373 in, so they slide on. They are not reamed or drilled: that would cut the lands away.", "0.004 to 0.010"),
         ("Bearing Seat Clearance", 0.012, "in", "Printed bearing seat over the bearing, on diameter. Large enough that a seat printed 0.004 in small still clears the bearing between ribs.", "0.010 to 0.016"),
         ("Crush Rib Interference", 0.010, "in", "How far the crush ribs stand inside the bearing diameter, on diameter. Large enough that a seat printed 0.004 in large still grips. The ribs yield as the bearing is pressed in. The nozzle slot has the same ribs.", "0.008 to 0.014"),
         ("Crush Rib Radius", 0.03, "in", "Radius of each crush rib.", "0.02 to 0.04"),
@@ -171,24 +179,27 @@ with nb.paused_updates():
         ("Slot Rib Inset", 0.11, "in", "How far the crush ribs of the nozzle slot stand in from each end of the slot's straight walls.", "0.08 to 0.20"),
         ("Print Clearance", 0.008, "in", "Gap left on each side between mating printed faces (0.2 mm).", "0.006 to 0.012"),
         ("Bearing End Float", 0.020, "in", "Axial gap between bearing B and the lip in front of it, so the two printed halves cannot squeeze the bearings together even if the lip, a short overhang, droops.", "0.015 to 0.030"),
-        ("Clamp Gap", N["clamp_gap"], "in", "How far the shoulder stops short of the front face of the drive pulley, so the coupling nut clamps the stack and not the shoulder. The screw's length tolerance, two bearings, two printed parts and their squeeze under the nut can take 0.03 in of it.", "0.04 to 0.08"),
+        ("Clamp Gap", N["clamp_gap"], "in", "How far the shoulder stops short of the front face of the drive pulley, so the hex nut clamps the stack and not the shoulder. The screw's length tolerance, two bearings, two printed parts and their squeeze under the nut can take 0.03 in of it.", "0.04 to 0.08"),
         # --- housing (printed) ---
         ("Tip Clearance", N["tip_clearance"], "in", "Radial gap between bucket tips and the chamber wall. Small keeps windage down.", "0.06 to 0.15"),
         ("Nozzle Clamp Gap", N["nozzle_clamp_gap"], "in", "How far the front face of the nozzle bar sits below the front face of the body. The cover closes on the body, then holds the bar down on the slot floor. The chamber is as wide as the bar plus twice this, which also sets the gap beside the rotor (Side Clearance in section 02).", "0.004 to 0.012"),
         ("Wall Thickness", N["wall"], "in", "Printed ring around the chamber. It is sized for a bucket that breaks off at running speed, not for a burst rotor: see the report. Thicker moves the liner core toward the bolt holes (section 09 checks this).", "0.12 to 0.22"),
         ("End Wall Thickness", N["end_wall"], "in", "Flat end walls of the body and the cover (2 mm). Each is also the lip behind a bearing outer ring.", "0.064 to 0.15"),
         ("Bearing Boss Wall", 0.12, "in", "Printed wall around each bearing seat.", "0.10 to 0.20"),
-        ("Stiffening Rib Thickness", 0.08, "in", "Thickness of the radial ribs that tie each bearing boss to the rim of its end wall. Without them a 10 lbf push on the shaft would bend the 2 mm end walls far enough for the rotor to rub.", "0.064 to 0.12"),
-        ("Stiffening Rib Count", 8, "", "Ribs on each end wall. On the cover they run toward the bolts and stop short of the heads so a socket still fits.", "6 to 12"),
+        ("Stiffening Rib Thickness", 0.08, "in", "Thickness of the ribs that stiffen the two end walls: the radial ribs inside the body, and the spokes and rings on the front of the cover. Without them a 10 lbf push on the shaft would bend the 2 mm end walls far enough for the rotor to rub.", "0.064 to 0.12"),
+        ("Stiffening Rib Count", 8, "", "Radial ribs on each end wall. On the cover they are the spokes of the dome pattern: a hub, spokes, a middle ring and an outer ring, like a segmented skylight.", "6 to 12"),
+        ("Cover Middle Ring Ratio", 0.55, "", "Radius of the middle ring of the cover's ribbing, as a share of the outer ring's radius.", "0.40 to 0.70"),
+        ("Cover Rim Rib Height", 0.10, "in", "Height of the cover's ribbing at its outer ring. The ribbing is as tall as the bearing boss at the middle and falls away on a sphere to this height at the outer ring.", "0.06 to 0.20"),
         ("Shaft Opening Diameter", 0.76, "in", "Hole through each lip, for the screw head at the back and the neck of the drive pulley at the front. Smaller than the bearing.", "0.72 to 0.80"),
         ("Nozzle Boss Wall", 0.14, "in", "Printed wall around the nozzle slot. The bar presses in against ribs on the upper and lower walls, which bend across the print's layers, so they are thicker than the other walls.", "0.10 to 0.18"),
-        ("Ground Clearance", 0.35, "in", "Gap between the round housing and the ground. It lifts the air fitting clear of the floor and leaves room for the skid under the nozzle boss.", "0.20 to 0.50"),
+        ("Ground Clearance", 0.50, "in", "Gap between the round housing and the ground. It lifts the air fitting clear of the floor and leaves room for the thick skid under the nozzle boss.", "0.47 to 0.70"),
         ("Skid Offset", 1.90, "in", "Distance of each skid's web from the shaft, along X. Wider is harder to tip; too wide and the web runs into a bolt lobe.", "1.2 to 2.6"),
         ("Skid Width", 1.30, "in", "Width of each skid. Wide enough for a hold-down slot beside the web.", "0.9 to 1.5"),
         ("Skid Nozzle Side Reach", 0.35, "in", "How far each skid reaches from the middle of its web toward the air inlet's side (+X). The rest of its width is on the generator's side. On the skid under the nozzle this edge stops short of the nozzle boss.", "0.25 to 0.45"),
-        ("Skid Thickness", 0.20, "in", "Thickness of each skid, and of the rear foot under the liner. The belt's pull tries to tip the motor toward the generator, and the far skid's hold-down screw lifts on this plate with 15 to 25 lbf.", "0.16 to 0.25"),
+        ("Skid Thickness", 0.375, "in", "Thickness of each skid, and of the rear foot under the liner (3/8 in). The belt's pull tries to tip the motor toward the generator, and the far skid's hold-down screw lifts on this plate with 15 to 25 lbf; it is this thick so that a C-clamp can be closed hard on the end of a skid.", "0.25 to 0.45"),
         ("Skid Web Thickness", 0.16, "in", "Thickness of the web that joins each skid to the housing. In front of the cover it runs on as a gusset to the skid's front end, beside the hold-down slot.", "0.10 to 0.25"),
-        ("Skid Front Extension", 0.50, "in", "How far the skids reach forward of the cover. Each has a hold-down slot there: the belt pulls the motor toward the generator, so it has to be held down.", "0.4 to 1.0"),
+        ("Skid Front Extension", 0.50, "in", "How far each skid's gusset reaches forward of the cover. The hold-down slot is beside it, in the middle of this length: the belt pulls the motor toward the generator, so it has to be held down.", "0.4 to 1.0"),
+        ("Clamp Pad Length", 1.00, "in", "Flat end of each skid in front of the gusset and the slot: a pad 1 in long and as wide as the skid for a C-clamp, for a bench that cannot be drilled.", "0.75 to 1.50"),
         ("Foot Hole Diameter", 0.281, "in", "Width of the slot in the front of each skid, for a 1/4 in hex head hold-down screw.", "0.20 to 0.344"),
         ("Foot Slot Travel", 0.25, "in", "The hold-down slots are this much longer than they are wide, along X: with the screws started, the motor slides this far to take up the belt before they are tightened.", "0.10 to 0.40"),
         ("Foot Slot Offset", 0.52, "in", "Distance of the middle of each slot from the middle of its web, toward the generator's side. It leaves room for a washer beside the gusset.", "0.45 to 0.65"),
@@ -250,23 +261,42 @@ with nb.paused_updates():
         ("Generator Shaft Length", N["generator_shaft_length"], "in", "Length of the generator's shaft from the face of its frame.", "2.06"),
         ("Generator Key Size", N["generator_key"], "in", "Width and height of the square key in the generator's shaft (3/16 in).", "0.1875"),
         ("Generator Key Length", N["generator_key_length"], "in", "Length of that key.", "1.38"),
-        ("Generator Frame Radius", N["generator_body_radius"], "in", "Radius of the generator's body at its largest (6.19 in across at the far end, 5.81 in at the mounting face; Baldor drawing 34LY5990). Reference only: it decides how far apart the two shafts must be.", "2.9 to 3.6"),
-        ("Generator Frame Length", 9.0, "in", "Length of the generator's body that is drawn. The real one is %.2f in long behind its mounting face (14.58 in over all); the rest would only hide the motor in the pictures. Reference only." % N["generator_frame_length"], "6.0 to 13.0"),
-        ("Generator Base Width", N["generator_base_width"], "in", "Width of the generator's base across its feet. Reference only.", "6.0 to 7.5"),
-        ("Generator Base Length", N["generator_base_length"], "in", "Length of the generator's base along its shaft. Reference only.", "4.0 to 6.0"),
-        ("Generator Base Setback", N["generator_base_setback"], "in", "How far the front of the base is behind the mounting face. Reference only.", "1.5 to 3.0"),
+        ("Generator Frame Radius", N["generator_body_radius"], "in", "Radius the generator's body is taken to have when the distance between the shafts is chosen: just over its fan cover, the largest part. Reference only.", "3.1 to 3.6"),
+        ("Generator Frame Length", N["generator_frame_length"], "in", "Length of the generator's body behind its mounting face: 14.58 in over all less the 2.06 in of shaft (Baldor drawing 34LY5990, type 3428P). Reference only.", "12.52"),
+        ("Generator Body Diameter", N["generator_frame_dia"], "in", "Diameter of the generator's body. Reference only.", "5.81"),
+        ("Generator Fan Cover Diameter", N["generator_fan_cover_dia"], "in", "Diameter of the fan cover at the far end of the generator, its largest part. Reference only.", "6.19"),
+        ("Generator Fan Cover Length", N["generator_fan_cover_length"], "in", "Length of the fan cover. Scaled from the drawing, which gives no figure. Reference only.", "2.0 to 2.6"),
+        ("Generator Pilot Diameter", N["generator_pilot_dia"], "in", "Diameter of the raised pilot on the generator's mounting face (4.500 to 4.497 in). Reference only.", "4.5"),
+        ("Generator Pilot Height", N["generator_pilot_height"], "in", "How far that pilot stands in front of the mounting face. The generator pulley must clear it. Reference only.", "0.13"),
+        ("Generator Face Bolt Circle", N["generator_face_bolt_circle"], "in", "Circle of the four 3/8-16 tapped holes in the generator's mounting face, at 45 degrees. Not used by this motor. Reference only.", "5.88"),
+        ("Generator Face Ear Radius", 0.40, "in", "Radius of the ear round each of those four holes. Scaled from the drawing. Reference only.", "0.35 to 0.45"),
+        ("Generator Face Hole Depth", 0.56, "in", "Depth of those four holes, and the thickness the ears are drawn with. Reference only.", "0.56"),
+        ("Generator Base Width", N["generator_base_width"], "in", "Width of the generator's base across its feet. Reference only.", "6.75"),
+        ("Generator Base Length", N["generator_base_length"], "in", "Length of the generator's base along its shaft. Reference only.", "5.50"),
+        ("Generator Base Setback", N["generator_base_setback"], "in", "How far the front of the base is behind the mounting face. Reference only.", "2.00"),
+        ("Generator Base Thickness", N["generator_base_thickness"], "in", "Thickness of the base plate. Reference only.", "0.25"),
+        ("Generator Foot Slot Width", N["generator_foot_slot"], "in", "Width of the six mounting slots in the base, drawn as round holes. They take 5/16 in screws. Reference only.", "0.34"),
+        ("Generator Foot Spacing", N["generator_foot_spacing"], "in", "Distance between the two rows of mounting slots, across the shaft. Reference only.", "4.88"),
+        ("Generator Foot Setback", N["generator_foot_setback"], "in", "Distance of the first slot of each row behind the mounting face. Reference only.", "2.75"),
+        ("Generator Foot Pitch", N["generator_foot_pitches"][0], "in", "Distance from the first slot of each row to the second. Reference only.", "3.00"),
+        ("Generator Foot Second Pitch", N["generator_foot_pitches"][1], "in", "Distance from the first slot of each row to the third. Reference only.", "4.00"),
+        ("Generator Pedestal Width", 3.60, "in", "Width of the block drawn between the base plate and the body, in place of the generator's two formed feet. Scaled from the drawing. Reference only.", "3.0 to 4.0"),
+        ("Generator Box Top", N["generator_box_top"], "in", "Height of the top of the lead box above the generator's shaft. Reference only.", "4.01"),
+        ("Generator Box Setback", N["generator_box_setback"], "in", "Distance of the middle of the lead box from the far end of the generator. Reference only.", "3.36"),
+        ("Generator Box Size", 2.30, "in", "Width and length of the lead box. Scaled from the drawing. Reference only.", "2.0 to 2.6"),
         ("Generator Key Setback", 0.10, "in", "How far the end of the key is drawn from the end of the shaft. Reference only.", "0.0 to 0.3"),
         ("Pulley Bore Clearance", 0.004, "in", "The generator pulley's bore and keyway are modelled this much over the shaft and the key. Printed holes come out small: the bore is opened with a 5/8 in drill and the keyway with a file until the pulley slides on.", "0.002 to 0.008"),
-        ("Pulley Hub Radius", 1.05, "in", "Radius of the generator pulley's hub. It has to hold the key, a captive nut and the wall outside the nut.", "0.95 to 1.30"),
-        ("Pulley Hub Extension", 0.72, "in", "How far the hub stands beyond the front flange, for the set screw and its captive nut. The screw is at the middle of it, so 0.72 in puts the screw far enough from the flange for a 7/16 in socket (0.68 in outside).", "0.72 to 0.90"),
+        ("Pulley Hub Radius", 1.05, "in", "Radius of the generator pulley's hub. It has to hold the key, the two captive nuts and the wall outside them.", "0.95 to 1.30"),
+        ("Pulley Hub Extension", 0.72, "in", "How far the hub stands beyond the front flange, for the two set screws and their captive nuts. The screws are at the middle of it, so 0.72 in puts them far enough from the flange for a 7/16 in socket (0.68 in outside).", "0.72 to 0.90"),
         ("Pulley Web Thickness", 0.14, "in", "Thickness of the web between the generator pulley's hub and its rim. It sits on the print bed face.", "0.10 to 0.25"),
         ("Pulley Rim Thickness", 0.16, "in", "Thickness of the generator pulley's rim under the edge of its face.", "0.12 to 0.25"),
         ("Lightening Hole Count", 6, "", "Round holes through the web of the generator pulley, to save plastic.", "4 to 8"),
         ("Lightening Hole Margin", 0.12, "in", "Plastic left between each lightening hole and the hub, and between it and the rim.", "0.08 to 0.25"),
-        ("Nut Pocket Floor", 0.10, "in", "Plastic left between the top of the key and the captive nut of the set screw.", "0.08 to 0.15"),
-        ("Nut Pocket Clearance", 0.030, "in", "The captive nut's pocket is this much taller than the nut: lock nuts vary by 0.03 in in height and the pocket's roof is a printed bridge.", "0.02 to 0.05"),
-        ("Nut Pocket Back Reach", 0.27, "in", "How far the nut's pocket runs behind the set screw's axis: half the nut across its corners and a little more.", "0.26 to 0.32"),
-        ("Set Screw Length", 0.75, "in", "Length of the 1/4-20 hex head cap screw that holds the generator pulley on its shaft. It turns in a captive lock nut and bears on the key.", "0.75"),
+        ("Nut Pocket Floor", 0.10, "in", "Plastic left under the captive nut of each set screw: above the key for the first, above the shaft for the second.", "0.08 to 0.15"),
+        ("Nut Pocket Clearance", 0.030, "in", "Each captive nut's pocket is this much taller than the nut: lock nuts vary by 0.03 in in height.", "0.02 to 0.05"),
+        ("Nut Pocket Back Reach", 0.27, "in", "How far each nut's pocket runs behind its set screw's axis: half the nut across its corners and a little more.", "0.26 to 0.32"),
+        ("Set Screw Length", 0.75, "in", "Length of the two 1/4-20 hex head cap screws that hold the generator pulley on its shaft, a quarter turn apart. Each turns in a captive lock nut. The first bears on the key; the second bears on the shaft and takes up the play in the bore.", "0.75"),
+        ("Set Screw Flat Depth", 0.10, "in", "Depth of the flat on the hub under the head of the second set screw. The shaft is lower than the top of the key, so without the flat that screw's head would meet the hub before its tip met the shaft.", "0.08 to 0.14"),
         # --- exhaust liner: a round Schwarz P acoustic liner on the back of the housing (printed) ---
         ("Unit Cell Size", LN["unit_cell"], "in", "Schwarz P unit cell, cubic. The core is one cell deep. Smaller cells raise the tuned frequency; below 0.25 in the channels get too small to print clean.", "0.25 to 0.50"),
         ("TPMS Wall Thickness", LN["tpms_wall"], "in", "Nominal wall of the Schwarz P sheet. The built wall is up to 5% thinner than this in places (model/check_liner.py measures it), so the default still prints as two lines everywhere.", "0.034 to 0.050"),
@@ -283,7 +313,7 @@ with nb.paused_updates():
         ("Gradient Floor", 0.3, "", "Lower limit on the lattice field gradient, which keeps the wall thickness finite at the saddle points.", "0.2 to 0.5"),
         ("Rear Foot Width", 0.80, "in", "Width of the tab under the liner that stops the motor tipping backward.", "0.5 to 1.5"),
         ("Rear Foot Gap", 0.02, "in", "How far the rear foot stops short of the ground, so the motor stands on its skids and the foot only touches if it tips.", "0.01 to 0.05"),
-        ("Liner Access Hole Diameter", 0.26, "in", "Hole through the liner on the shaft's axis, for the 3/16 in hex key that holds the shaft screw while the coupling nut is tightened, so the nut can be checked without taking the liner off. It replaces the facesheet hole of the middle cell. Open, it passes about a twentieth of the outlet's area.", "0.24 to 0.30"),
+        ("Liner Access Hole Diameter", 0.26, "in", "Hole through the liner on the shaft's axis, for the 3/16 in hex key that holds the shaft screw while the hex nut is tightened, so the nut can be checked without taking the liner off. It replaces the facesheet hole of the middle cell. Open, it passes about a twentieth of the outlet's area.", "0.24 to 0.30"),
         ("Minimum Printable Wall", 0.032, "in", "Thinnest wall the printer makes: two lines from a 0.4 mm nozzle.", "0.032 to 0.048"),
         ("Minimum Printable Hole", 0.060, "in", "Smallest hole that prints round (the thesis used 1/16 in).", "0.050 to 0.070"),
         # --- views ---
@@ -318,11 +348,11 @@ with nb.paused_updates():
     hw, hc, BW = "Half Rotor Width", "Chamber Half Width", "Bearing Width"
     back, Ro, Rc, Rl = "Back Face Offset", "Housing Outer Radius", "Chamber Radius", "Liner Radius"
     var("Lip Parameter", atan(mul("Cup Depth Ratio", tan("Bucket Exit Angle"))), "Position on the cup ellipse where the lip is cut, so the air leaves at Bucket Exit Angle.")
-    var("Cup Semi Axis Across", div("Bucket Width", mul(cos("Lip Parameter"), 4.0)), "Cup ellipsoid semi-axis along the shaft.")
+    var("Cup Semi Axis Across", div(sub("Bucket Width", "Splitter Thickness"), mul(cos("Lip Parameter"), 4.0)), "Cup ellipsoid semi-axis along the shaft: the two cups share the bucket's width less the land between them.")
     var("Cup Semi Axis Deep", mul("Cup Depth Ratio", "Cup Semi Axis Across"), "Cup ellipsoid semi-axis along the jet.")
     var("Cup Semi Axis Long", mul("Cup Length Ratio", "Cup Semi Axis Across"), "Cup ellipsoid semi-axis along the radius.")
     var("Cup Centre Offset", mul("Cup Semi Axis Deep", sin("Lip Parameter")), "Cup centre ahead of the bucket face. This is what makes the lips and the splitter lean at the exit angle.")
-    var("Cup Centre Spacing", mul("Cup Semi Axis Across", cos("Lip Parameter")), "Cup centre off the rotor mid-plane. The two cups meet at the splitter, which lands on the bucket face.")
+    var("Cup Centre Spacing", add(mul("Cup Semi Axis Across", cos("Lip Parameter")), half("Splitter Thickness")), "Cup centre off the rotor mid-plane. At the bucket's face the two cups stop half the splitter thickness short of the mid-plane, each side.")
     var("Cup Half Length", mul("Cup Semi Axis Long", cos("Lip Parameter")), "Half the length of the cup opening along the radius.")
     var("Rotor Width", add("Bucket Width", twice("Bucket Lip Thickness")), "Width of the rotor along the shaft.")
     var(hw, half("Rotor Width"), "Half the rotor width.")
@@ -352,13 +382,19 @@ with nb.paused_updates():
     var("Cover Boss Y", add("Bearing B Floor Y", "End Wall Thickness"), "Front of the bearing boss on the cover: the foremost printed face.")
     var(Ro, add("Chamber Radius", "Wall Thickness"), "Outside radius of the round housing, the cover and the liner.")
     var("Seat Radius", half(add("Bearing Outer Diameter", "Bearing Seat Clearance")), "Radius of the printed bearing seats.")
+    var("Shaft Bore Radius", half(add("Shaft Diameter", "Shaft Bore Clearance")), "Radius of the bore of the rotor and of the drive pulley.")
+    var("Shaft Flat Offset", sub(half("Shaft Diameter"), "Shaft Flat Depth"), "Distance from the shaft's axis to its flat.")
+    var("Land Offset", add("Shaft Flat Offset", "Flat Clearance"), "Distance from the shaft's axis to the face of the two lands that sit on the flat.")
     var("Bearing Boss Radius", add("Seat Radius", "Bearing Boss Wall"), "Outside radius of the boss around each bearing seat.")
     var("Bearing Pitch Radius", mul(add("Shaft Diameter", "Bearing Outer Diameter"), 0.25), "Radius of the ball centres.")
     var("Shoulder End Y", sub("Shoulder Length", "Bearing A Offset"), "Where the shoulder of the shaft screw ends.")
+    var("Shaft Flat Start Y", sub("Shoulder End Y", "Shaft Flat Length"), "Back end of the flat on the shaft screw.")
+    var("Rotor Land Start Y", sub(hw, "Rotor Land Length"), "Back end of the land in the rotor's bore.")
     var("Drive Pulley Flange Y", add("Bearing B Outer Y", "Drive Pulley Neck Length"), "Back of the drive pulley's back flange, where its neck ends.")
     var("Drive Pulley Face Y", add(add("Drive Pulley Flange Y", "Pulley Flange Thickness"), "Pulley Flange Height"), "Back edge of the drive pulley's face.")
     var("Drive Pulley Face End Y", add("Drive Pulley Face Y", "Pulley Face Width"), "Front edge of the drive pulley's face.")
     var("Drive Pulley End Y", add("Bearing B Outer Y", "Drive Pulley Length"), "Front face of the drive pulley, where the shaft washer sits.")
+    var("Pulley Land End Y", sub("Drive Pulley End Y", "Pulley Land Setback"), "Front end of the land in the drive pulley's bore.")
     var("Belt Plane Y", add("Drive Pulley Face Y", half("Pulley Face Width")), "Y of the middle of the belt.")
     var("Belt Back Y", sub("Belt Plane Y", half("Belt Width")), "Back edge of the belt.")
     var("Belt Front Y", add("Belt Plane Y", half("Belt Width")), "Front edge of the belt.")
@@ -384,11 +420,18 @@ with nb.paused_updates():
     var("Nozzle Boss Start X", sub(sqrt(sub(sq("Chamber Radius"), sq(add("Pitch Radius", "Nose Slot Half Size")))), "Nozzle Boss Wall"),
         "Where the boss around the nozzle nose starts: just before the nose tunnel is wholly inside the chamber.")
     var("Bolt Circle Radius", sqrt(add(sq("Bolt X"), sq("Bolt Z"))), "Distance of each bolt from the shaft.")
-    var("Cover Rib Outer Radius", sub("Bolt Circle Radius", mul("Bolt Head Width", 0.9)), "Where the cover ribs stop: short of the bolts, so a socket fits over each head.")
+    var("Cover Rib Outer Radius", sub("Bolt Circle Radius", mul("Bolt Head Width", 0.9)), "Outside radius of the cover's ribbing, its outer ring: short of the bolts, so a socket fits over each head.")
+    var("Cover Middle Ring Radius", mul("Cover Rib Outer Radius", "Cover Middle Ring Ratio"), "Radius of the middle of the cover's middle ring.")
+    var("Cover Dome Drop", sub(sub("Cover Boss Y", "Cover Front Y"), "Cover Rim Rib Height"), "How much lower the cover's ribbing is at its outer ring than at the bearing boss.")
+    var("Cover Dome Reach", half(add(div(sub(sq("Cover Rib Outer Radius"), sq("Bearing Boss Radius")), "Cover Dome Drop"), "Cover Dome Drop")),
+        "Distance along the shaft from the centre of the dome's sphere to the top of the bearing boss. It follows from making the sphere pass through the rim of the boss and through the top of the outer ring.")
+    var("Cover Dome Radius", sqrt(add(sq("Cover Dome Reach"), sq("Bearing Boss Radius"))), "Radius of the sphere the tops of the cover's ribs lie on.")
+    var("Cover Dome Centre Y", sub("Cover Boss Y", "Cover Dome Reach"), "Y of that sphere's centre, far behind the motor.")
     var("Nozzle Boss End X", add("Bolt X", "Bolt Boss Radius"), "Outer end of the nozzle boss. The bar sticks out past it so a wrench or a vice can hold it.")
     var("Ground Z", mul(add(Ro, "Ground Clearance"), -1.0), "Z of the ground the skids stand on.")
     var("Skid Web Top Z", mul(sub(sqrt(sub(sq(Ro), sq("Skid Offset"))), half("Wall Thickness")), -1.0), "Top of each skid web: half way into the housing wall above it.")
-    var("Skid Front Y", add("Cover Boss Y", "Skid Front Extension"), "Front end of the skids.")
+    var("Skid Gusset End Y", add("Cover Boss Y", "Skid Front Extension"), "Where each skid's gusset ends and its clamp pad starts.")
+    var("Skid Front Y", add("Skid Gusset End Y", "Clamp Pad Length"), "Front end of the skids.")
     var("Duct Back Y", add(back, "Duct Gap"), "The front face of the liner facesheet is at -this.")
     var("Core Front Y", add("Duct Back Y", "Facesheet Thickness"), "The back of the facesheet, where the core starts, is at -this.")
     var("Core Back Y", add("Core Front Y", "Unit Cell Size"), "The back of the core is at -this: one cell deep.")
@@ -421,13 +464,20 @@ with nb.paused_updates():
     var("Skid Gusset Top Z", fmin(mul(add(sqrt(sub(sq(Ro), sq(sub("Skid Offset", half("Skid Web Thickness"))))), twice("Print Clearance")), -1.0),
                                   mul(add(add(add("Pitch Radius", "Nose Slot Half Size"), "Nozzle Boss Wall"), twice("Print Clearance")), -1.0)),
         "Top of the gusset where it starts, at the front face of the body: just under the edge of the cover and under the cover's ear round the nozzle's nose, which both overhang it there. Both skids are the same, so both gussets stop under the lower of the two.")
-    var("Skid Gusset Slope", div(sub("Skid Gusset Top Z", "Skid Top Z"), sub("Skid Front Y", hc)), "Fall of the gusset in front of the body, from under the cover's edge to the top of the skid at its front end, per inch.")
+    var("Skid Gusset Slope", div(sub("Skid Gusset Top Z", "Skid Top Z"), sub("Skid Gusset End Y", hc)), "Fall of the gusset in front of the body, from under the cover's edge to the top of the skid where the clamp pad starts, per inch.")
     var("Nozzle Boss Bottom Z", mul(add(add("Pitch Radius", "Bar Slot Half Size"), "Nozzle Boss Wall"), -1.0), "Z of the underside of the nozzle boss and of the cover's ear over it.")
     var("Generator Pulley Hub End Y", add("Generator Pulley Front Y", "Pulley Hub Extension"), "Front end of the generator pulley's hub, flush with the end of the generator's shaft.")
     var("Generator Face Y", sub("Generator Pulley Hub End Y", "Generator Shaft Length"), "Y of the face of the generator's frame, where its shaft comes out.")
     var("Set Screw Y", add("Generator Pulley Front Y", half("Pulley Hub Extension")), "Y of the set screw in the generator pulley's hub.")
     var("Key Top Radius", add(half("Generator Shaft Diameter"), half("Generator Key Size")), "Distance from the generator shaft's axis to the top of its key.")
-    var("Nut Pocket Radius", add("Key Top Radius", "Nut Pocket Floor"), "Distance from the generator shaft's axis to the bottom of the captive nut's pocket.")
+    var("Nut Pocket Radius", add("Key Top Radius", "Nut Pocket Floor"), "Distance from the generator shaft's axis to the bottom of the first captive nut's pocket, over the key.")
+    var("Second Nut Pocket Radius", add(half("Generator Shaft Diameter"), "Nut Pocket Floor"), "Distance from the generator shaft's axis to the bottom of the second captive nut's pocket, over the bare shaft.")
+    var("Hub Flat Radius", sub("Pulley Hub Radius", "Set Screw Flat Depth"), "Distance from the generator shaft's axis to the flat on the hub under the second set screw's head.")
+    var("Second Screw Seat Radius", add(half("Generator Shaft Diameter"), "Set Screw Length"), "Distance from the generator shaft's axis to the underside of the second set screw's head when its tip is tight on the shaft.")
+    var("Generator Back Y", sub("Generator Face Y", "Generator Frame Length"), "Y of the far end of the generator.")
+    var("Generator Fan Cover Y", add("Generator Back Y", "Generator Fan Cover Length"), "Y where the generator's fan cover meets its body.")
+    var("Generator Base Top Z", add("Ground Z", "Generator Base Thickness"), "Z of the top of the generator's base plate.")
+    var("Generator Face Hole Offset", mul("Generator Face Bolt Circle", 0.35355339), "Distance of each mounting-face hole from the generator's axis along X and along Z: half the bolt circle times cos 45 degrees.")
     var("Fitting End X", add(add(add("Nozzle Inlet X", "Fitting Hex Length"), "Fitting Body Length"), "Fitting Collar Length"), "X of the mouth of the air fitting, where the tube goes in.")
     log("derived")
 
@@ -435,7 +485,9 @@ with nb.paused_updates():
     section("03 Rotor",
             "03 ROTOR. One printed piece: a disc with Pelton buckets, flat on one face for the print bed. Each "
             "bucket is an ellipsoid shell cut flat on the face the jet hits, with two ellipsoidal cups split by "
-            "a ridge. One bucket is built at the bottom of the wheel, where the jet meets it, then patterned.")
+            "a ridge that keeps a printable land at its crest. One bucket is built at the bottom of the wheel, "
+            "where the jet meets it, then patterned. A land in the front of the bore sits on the flat of the "
+            "shaft screw, so the rotor cannot turn on the shaft.")
     zj = R("Pitch Radius", "negative")                       # height of the jet axis
     dz = add("Z", "Pitch Radius")                            # height above the jet axis, as a field
     var("Bucket Field", fmax(sub(mul(sqrt(add(sq(div("X", "Bucket Thickness")), sq(div(dz, "Bucket Half Length")))), "Bucket Thickness"), "Bucket Thickness"), "X"),
@@ -444,7 +496,7 @@ with nb.paused_updates():
     var("Cup Pair Field", sub(mul(sqrt(add(add(sq(div(sub("X", "Cup Centre Offset"), "Cup Semi Axis Deep")), sq(div(dz, "Cup Semi Axis Long"))),
                                            sq(div(sub(fabs("Y"), "Cup Centre Spacing"), "Cup Semi Axis Across")))), "Cup Semi Axis Across"), "Cup Semi Axis Across"),
         "Field of the two cups of one bucket: one ellipsoid mirrored about the rotor mid-plane by using |Y|. Negative inside the cups.")
-    var("Cup Pair", R("Cup Pair Field", "body"), "The two cups of one bucket. They overlap at the splitter.")
+    var("Cup Pair", R("Cup Pair Field", "body"), "The two cups of one bucket. At the bucket's face they are Splitter Thickness apart where they come closest.")
     var("Bucket Solids", F(POLAR, "Bucket Solid", "Bucket Pitch Angle", "Bucket Count", "Shaft Axis"), "The bucket patterned round the shaft: all the buckets.")
     var("Cup Cuts", F(POLAR, "Cup Pair", "Bucket Pitch Angle", "Bucket Count", "Shaft Axis"), "The cup pair patterned round the shaft: all the cups.")
     var("Rotor Blank", uni(ycyl(Z0, Z0, neg(hw), hw, "Disc Radius"), "Bucket Solids",
@@ -453,18 +505,27 @@ with nb.paused_updates():
     var("Lightening Dish", subt(ycyl(Z0, Z0, sub("Web Thickness", hw), BIG, "Web Radius"), ycyl(Z0, Z0, NBIG, BIG, "Hub Radius")),
         "Pocket on the cover side between hub and rim. It leaves the web on the flat face.")
     var("Rotor Dished", subt("Rotor Blank", "Lightening Dish", blend="Root Fillet Radius"), "Blank with the dish cut and filleted.")
-    var("Rotor", inter(subt("Rotor Dished", "Cup Cuts",
-                            ycyl(Z0, Z0, NBIG, BIG, half(sub("Shaft Diameter", "Bore Ream Allowance"))),
-                            subt(ycyl(Z0, Z0, NBIG, sub("Relief Depth", hw), "Relief Outer Radius"), ycyl(Z0, Z0, NBIG, BIG, "Relief Inner Radius"))),
-                       uni(ycyl(Z0, Z0, neg(hw), hw, "Tip Radius"), ycyl(Z0, Z0, Z0, "Bearing B Inner Y", "Hub Boss Radius"))),
-        "PRINTED PART 3 (bill of materials item 3). The rotor as printed: cups, bore (under size, reamed at assembly) and bearing relief cut, then trimmed to the tip radius and the two faces. Only the hub boss stands beyond the faces.")
+    var("Above Shaft Flat", box(NBIG, NBIG, "Land Offset", BIG, BIG, BIG),
+        "Everything on the flat's side of the plane the two lands end at: the flat of the shaft screw, less the clearance. The flat is on the +Z side as the model stands.")
+    var("Rotor Land Lead Plane", F(PLANE, pt(Z0, "Rotor Land Start Y", "Shaft Bore Radius"), vec(0.0, -1.0, -1.0)),
+        "Plane at 45 degrees through the bore's wall where the rotor's land starts.")
+    var("Rotor Land Lead", R("Rotor Land Lead Plane", "body"), "Everything in front of that plane. It turns the back end of the land into a 45 degree ramp, which prints without support.")
+    var("Rotor Land", inter("Above Shaft Flat", ycyl(Z0, Z0, "Rotor Land Start Y", "Bearing B Inner Y", add("Shaft Bore Radius", EPS)), "Rotor Land Lead"),
+        "The land in the rotor's bore: the part of the bore above the shaft's flat, over the front of the hub and its boss. It sits on the flat, so the rotor cannot turn on the shaft.")
+    var("Rotor", uni(inter(subt("Rotor Dished", "Cup Cuts",
+                                ycyl(Z0, Z0, NBIG, BIG, "Shaft Bore Radius"),
+                                subt(ycyl(Z0, Z0, NBIG, sub("Relief Depth", hw), "Relief Outer Radius"), ycyl(Z0, Z0, NBIG, BIG, "Relief Inner Radius"))),
+                           uni(ycyl(Z0, Z0, neg(hw), hw, "Tip Radius"), ycyl(Z0, Z0, Z0, "Bearing B Inner Y", "Hub Boss Radius"))),
+                     "Rotor Land"),
+        "PRINTED PART 3 (bill of materials item 3). The rotor as printed: cups, bore and bearing relief cut, trimmed to the tip radius and the two faces, and the land that sits on the shaft's flat left in the front of the bore. Only the hub boss stands beyond the faces. The bore is printed to slide on the shaft and is not reamed.")
     log("rotor")
 
     # ------------------------------------------------------------------------------------
     section("04 Housing",
             "04 HOUSING. Two printed parts. The body is a round ring with a flat back wall: it holds bearing A, "
             "the nozzle slot, the exhaust window and the two skids the motor stands on, and it prints on its "
-            "back face with no support. The cover is a flat disc that holds bearing B and prints on its inner "
+            "back face with no support. The cover is a flat disc that holds bearing B, stiffened by ribbing "
+            "laid out like a skylight dome, and prints on its inner "
             "face. The body's back wall sits close to the rim and the buckets and steps away over the web, "
             "where a thin wall is enough; the cover is flat. Bearing, rotor and nozzle drop into the body from "
             "the front; the cover closes it.")
@@ -496,8 +557,8 @@ with nb.paused_updates():
     skid_x1 = sub(skid_x2, "Skid Width")
     slot_x = mul(add(sx, "Foot Slot Offset"), -1.0)
     slot_z1, slot_z2 = sub("Ground Z", EPS), add("Skid Top Z", EPS)
-    var("Skid Gusset Plane", F(PLANE, pt(neg(sx), "Skid Front Y", "Skid Top Z"), vec(0.0, "Skid Gusset Slope", 1.0)),
-        "Sloping plane from just under the cover's edge, at the front face of the body, down to the top of the skid at its front end.")
+    var("Skid Gusset Plane", F(PLANE, pt(neg(sx), "Skid Gusset End Y", "Skid Top Z"), vec(0.0, "Skid Gusset Slope", 1.0)),
+        "Sloping plane from just under the cover's edge, at the front face of the body, down to the top of the skid where its clamp pad starts.")
     var("Under Skid Gusset", R("Skid Gusset Plane", "body"), "Everything under that plane.")
     var("Foot Slot", uni(F(CYL, pt(sub(slot_x, half("Foot Slot Travel")), hole_y, slot_z1), pt(sub(slot_x, half("Foot Slot Travel")), hole_y, slot_z2), half("Foot Hole Diameter")),
                          F(CYL, pt(add(slot_x, half("Foot Slot Travel")), hole_y, slot_z1), pt(add(slot_x, half("Foot Slot Travel")), hole_y, slot_z2), half("Foot Hole Diameter")),
@@ -508,11 +569,11 @@ with nb.paused_updates():
                                    box(mul(add(sx, half("Skid Web Thickness")), -1.0), neg(back), "Ground Z",
                                        mul(sub(sx, half("Skid Web Thickness")), -1.0), hc, "Skid Web Top Z"),
                                    inter(box(mul(add(sx, half("Skid Web Thickness")), -1.0), sub(hc, EPS), "Ground Z",
-                                             mul(sub(sx, half("Skid Web Thickness")), -1.0), "Skid Front Y", "Skid Gusset Top Z"),
+                                             mul(sub(sx, half("Skid Web Thickness")), -1.0), "Skid Gusset End Y", "Skid Gusset Top Z"),
                                          "Under Skid Gusset")),
                                "Foot Slot"),
                    Q((2, 1, 1)), vec(twice(sx), Z0, Z0)),
-        "The stand: two flat skids on the ground, each joined to the housing by one web. In front of the body the web runs on, under the cover's edge, as a gusset to the skid's front end, and a slot beside it takes a hold-down screw: the belt pulls the motor toward the generator and tries to tip it, so the far skid's screw is in tension.")
+        "The stand: two thick skids on the ground, each joined to the housing by one web. In front of the body the web runs on, under the cover's edge, as a gusset, and a slot beside it takes a hold-down screw: the belt pulls the motor toward the generator and tries to tip it, so the far skid's screw is in tension. Beyond the gusset and the slot each skid runs on as a flat pad for a C-clamp.")
     var("Exhaust Window", inter(ycyl(Z0, Z0, NBIG, mul(sub(hc, EPS), -1.0), Rc), box(NBIG, NBIG, NBIG, BIG, BIG, neg("Exhaust Window Z"))),
         "The exhaust window: the bottom segment of the chamber circle, cut through the back wall beside the buckets the jet has just filled.")
     seat_a = ycyl(Z0, Z0, neg("Bearing A Offset"), Z0, "Seat Radius")
@@ -544,12 +605,20 @@ with nb.paused_updates():
     var("Body Ribs", F(POLAR, box(sub("Bearing Boss Radius", EPS), mul(add("Bearing A Offset", EPS), -1.0), mul(rib_half, -1.0),
                                   add("Web Radius", EPS), neg(hc), rib_half), rib_step, "Stiffening Rib Count", "Shaft Axis"),
         "Radial ribs inside the body, from the bearing A boss to the thick rim of the back wall. They make the thin back wall stiff along the shaft.")
-    var("Cover Ribs", F(POLAR, box(sub("Bearing Boss Radius", EPS), sub("Cover Front Y", EPS), mul(rib_half, -1.0),
-                                   "Cover Rib Outer Radius", "Cover Boss Y", rib_half), rib_step, "Stiffening Rib Count", "Shaft Axis"),
-        "Radial ribs on the front of the cover, from the bearing B boss toward the bolts, as tall as the boss. They print upward from the cover plate.")
+    rib_y1, ring_cut = sub("Cover Front Y", EPS), lambda r: ycyl(Z0, Z0, NBIG, BIG, r)
+    var("Cover Spokes", F(POLAR, box(sub("Bearing Boss Radius", EPS), rib_y1, mul(rib_half, -1.0),
+                                     sub("Cover Rib Outer Radius", EPS), "Cover Boss Y", rib_half), rib_step, "Stiffening Rib Count", "Shaft Axis"),
+        "The spokes of the cover's ribbing: radial ribs from the bearing B boss to the outer ring, before they are trimmed to the dome.")
+    var("Cover Rings", uni(subt(ycyl(Z0, Z0, rib_y1, "Cover Boss Y", "Cover Rib Outer Radius"), ring_cut(sub("Cover Rib Outer Radius", "Stiffening Rib Thickness"))),
+                           subt(ycyl(Z0, Z0, rib_y1, "Cover Boss Y", add("Cover Middle Ring Radius", rib_half)), ring_cut(sub("Cover Middle Ring Radius", rib_half)))),
+        "The two rings of the cover's ribbing, before they are trimmed to the dome: the outer one stops short of the bolts, the middle one ties the spokes together half way out.")
+    var("Cover Dome", F(SPH, pt(Z0, "Cover Dome Centre Y", Z0), "Cover Dome Radius"),
+        "The sphere the tops of the cover's ribs lie on: level with the top of the bearing boss at its rim, Cover Rim Rib Height above the plate at the outer ring.")
+    var("Cover Ribs", inter(uni("Cover Spokes", "Cover Rings"), "Cover Dome"),
+        "The ribbing on the front of the cover, laid out like a segmented skylight dome: the bearing boss is the hub, with spokes, a middle ring and an outer ring, all trimmed to a shallow dome. It stays inside the bolts, so a socket fits over every bolt head, and it prints upward from the cover plate with no support.")
     body, cover = uni(body, "Body Ribs"), uni(cover, "Cover Ribs")
     var("Housing Body", body, "PRINTED PART 1 (bill of materials item 1). Housing body: round ring and back wall, bearing A boss and its ribs, exhaust window, nozzle slot, four bolt lobes and the two skids. Prints on its back face.")
-    var("Housing Cover", cover, "PRINTED PART 2 (bill of materials item 2). Cover: a flat disc with the bearing B boss and its ribs, four bolt lobes and an ear that closes the nozzle slot and holds the nozzle down. Prints on its inner face.")
+    var("Housing Cover", cover, "PRINTED PART 2 (bill of materials item 2). Cover: a flat disc with the bearing B boss, the dome ribbing round it (spokes and two rings), four bolt lobes and an ear that closes the nozzle slot and holds the nozzle down. Prints on its inner face.")
     log("housing")
 
     # ------------------------------------------------------------------------------------
@@ -647,7 +716,7 @@ with nb.paused_updates():
     # ------------------------------------------------------------------------------------
     section("07 Hardware",
             "07 HARDWARE. Purchased parts, modelled so fits and wrench access can be checked: two R6-2Z ball "
-            "bearings, the 3/8 shoulder screw that is the shaft with its washers and coupling nut, four "
+            "bearings, the 3/8 shoulder screw that is the shaft, with the flat on its shoulder, its washers and hex nut, four "
             "1/4-20 bolts with washers and nuts that clamp cover, body and liner together (one bolt is "
             "modelled and patterned), and the push-to-connect fitting the air tube plugs into.")
     bax = "Bearing A Offset"
@@ -688,11 +757,11 @@ with nb.paused_updates():
     shaft_thread = ycyl(Z0, Z0, sub("Shoulder End Y", EPS), thread_end, half("Shaft Thread Diameter"))
     head = ycyl(Z0, Z0, neg(head_y), neg(bax), half("Screw Head Diameter"))
     lock_y1 = add("Drive Pulley End Y", "Shaft Washer Thickness")
-    var("Coupling Nut Start Y", add(lock_y1, "Shaft Lock Washer Thickness"), "Inner face of the coupling nut, in front of the two washers.")
-    nut_y1 = "Coupling Nut Start Y"
-    var("Coupling Nut Hex Field", sub("Shaft Hex Radius", half("Coupling Nut Width")), "Field of a 1/2 in hexagon about the shaft axis. Negative inside.")
-    var("Coupling Nut Hex", R("Coupling Nut Hex Field", "body"), "Unbounded 1/2 in hex prism on the shaft axis.")
-    nut_blank = inter("Coupling Nut Hex", ycyl(Z0, Z0, nut_y1, add(nut_y1, "Coupling Nut Length"), "Coupling Nut Width"))
+    var("Shaft Nut Start Y", add(lock_y1, "Shaft Lock Washer Thickness"), "Inner face of the shaft's hex nut, in front of the two washers.")
+    nut_y1 = "Shaft Nut Start Y"
+    var("Shaft Nut Hex Field", sub("Shaft Hex Radius", half("Shaft Nut Width")), "Field of a 1/2 in hexagon about the shaft axis. Negative inside.")
+    var("Shaft Nut Hex", R("Shaft Nut Hex Field", "body"), "Unbounded 1/2 in hex prism on the shaft axis.")
+    nut_blank = inter("Shaft Nut Hex", ycyl(Z0, Z0, nut_y1, add(nut_y1, "Shaft Nut Height"), "Shaft Nut Width"))
     if DETAIL:
         st = un_thread("X", "Z", "Y", "Shaft Threads per Inch", "Shaft Thread Diameter", "Shaft Thread", "5/16-18 shaft thread")
         shaft_thread = inter(st, shaft_thread)
@@ -705,16 +774,18 @@ with nb.paused_updates():
         nut_cut = st
     else:
         nut_cut = ycyl(Z0, Z0, NBIG, BIG, half("Shaft Thread Diameter"))
-    var("Shaft Screw", uni(head, ycyl(Z0, Z0, sub(neg(bax), EPS), "Shoulder End Y", half("Shaft Diameter")), shaft_thread),
-        "PURCHASED. The shaft: a 3/8 in shoulder screw, 5/16-18 thread. Head against bearing A, shoulder through both bearings, the rotor and the drive pulley.")
+    var("Shaft Flat", box(NBIG, "Shaft Flat Start Y", "Shaft Flat Offset", BIG, "Shoulder End Y", BIG),
+        "The flat on the shoulder of the shaft screw, as the block of metal filed or milled away: from the thread end of the shoulder back to the front of the rotor's hub.")
+    var("Shaft Screw", subt(uni(head, ycyl(Z0, Z0, sub(neg(bax), EPS), "Shoulder End Y", half("Shaft Diameter")), shaft_thread), "Shaft Flat"),
+        "PURCHASED, then one flat cut on it. The shaft: a 3/8 in shoulder screw, 5/16-18 thread. Head against bearing A, shoulder through both bearings, the rotor and the drive pulley. The flat is what turns the drive pulley: the rotor's land pushes on it and it pushes on the pulley's.")
     washer_bore = ycyl(Z0, Z0, NBIG, BIG, add(half("Shaft Thread Diameter"), L(0.008)))
     var("Shaft Washer", subt(ycyl(Z0, Z0, "Drive Pulley End Y", lock_y1, half("Shaft Washer Diameter")), ycyl(Z0, Z0, NBIG, BIG, add(half("Shaft Thread Diameter"), L(0.016)))),
         "PURCHASED. 5/16 SAE flat washer (11/16 in outside) on the front face of the drive pulley.")
     var("Shaft Lock Washer", subt(ycyl(Z0, Z0, lock_y1, nut_y1, half("Shaft Lock Washer Diameter")), washer_bore,
                                   box(Z0, lock_y1, L(-0.02), BIG, nut_y1, L(0.02))),
-        "PURCHASED. 5/16 split lock washer under the coupling nut, shown flattened. It keeps the clamp on the rotor and the pulley as the printed plastic relaxes.")
-    var("Coupling Nut", subt(nut_blank, nut_cut),
-        "PURCHASED. 5/16-18 coupling nut. It clamps bearing, rotor, bearing and drive pulley against the screw head; friction in that stack carries the torque to the pulley.")
+        "PURCHASED. 5/16 split lock washer under the hex nut, shown flattened. It keeps the clamp on the rotor and the pulley as the printed plastic relaxes.")
+    var("Shaft Nut", subt(nut_blank, nut_cut),
+        "PURCHASED. Standard 5/16-18 hex nut. It clamps bearing, rotor, bearing and drive pulley against the screw head, which fixes them along the shaft. It does not have to carry the torque: the flat on the shaft does.")
 
     bx, bz = neg("Bolt X"), neg("Bolt Z")
     head_seat, nut_seat = "Bolt Head Seat Y", "Bolt Nut Seat Y"
@@ -767,11 +838,12 @@ with nb.paused_updates():
     section("08 Belt Drive",
             "08 BELT DRIVE. The motor turns the organisers' generator (a Baldor CDP3450) through a flat "
             "belt, because the turbine is at its best several times faster than the generator may run. Two "
-            "printed pulleys and one purchased belt: a small pulley clamped in the shaft stack in front "
-            "of the cover, and a large crowned one keyed to the generator's 5/8 in shaft. Both have a flange "
-            "each side of the belt, so it cannot run off either. The belt drives by "
-            "friction, so it is fitted tight; under an overload it slips. The generator, its shaft and "
-            "its key are reference bodies: they are the organisers' and are here to check the fit.")
+            "printed pulleys and one purchased belt: a small pulley in front of the cover, turned by the "
+            "flat on the shaft screw, and a large crowned one keyed to the generator's 5/8 in shaft and held "
+            "by two set screws. Both have a flange each side of the belt, so it cannot run off either. The "
+            "belt drives by friction, so it is fitted tight; under an overload it slips. The generator, its "
+            "shaft and its key are reference bodies, drawn to Baldor's drawing 34LY5990: they are the "
+            "organisers' and are here to check the fit.")
     gx, gz = "Generator X", "Generator Z"
     r1o, r2o = "Drive Pulley Outer Radius", "Generator Pulley Outer Radius"
 
@@ -803,7 +875,12 @@ with nb.paused_updates():
         "Field of the belt: the layer one belt thickness deep on the outline. Negative inside.")
     var("Belt Band Unbounded", R("Belt Band Field", "body"), "The belt, unbounded along the shafts.")
     belt_slab = slab("Belt Back Y", "Belt Front Y")
-    bore_1 = ycyl(Z0, Z0, NBIG, BIG, half(sub("Shaft Diameter", "Bore Ream Allowance")))
+    bore_1 = ycyl(Z0, Z0, NBIG, BIG, "Shaft Bore Radius")
+    var("Pulley Land Lead Plane", F(PLANE, pt(Z0, "Pulley Land End Y", "Shaft Bore Radius"), vec(0.0, 1.0, -1.0)),
+        "Plane at 45 degrees through the bore's wall where the drive pulley's land ends, near its front face.")
+    var("Pulley Land Lead", R("Pulley Land Lead Plane", "body"), "Everything behind that plane. It turns the front end of the land into a 45 degree ramp: the pulley prints on its front face, so this is the end the land starts at as it prints.")
+    var("Drive Pulley Land", inter("Above Shaft Flat", ycyl(Z0, Z0, "Bearing B Outer Y", "Pulley Land End Y", add("Shaft Bore Radius", EPS)), "Pulley Land Lead"),
+        "The land in the drive pulley's bore: the part of the bore above the shaft's flat, from the end of the neck to just short of the front face. It sits on the flat, so the pulley cannot turn on the shaft.")
     drive_parts = [ycyl(Z0, Z0, "Bearing B Outer Y", add("Drive Pulley Flange Y", EPS), "Hub Boss Radius"),
                    ycyl(Z0, Z0, "Drive Pulley Flange Y", add("Drive Pulley Flange Y", "Pulley Flange Thickness"), "Drive Pulley Flange Radius"),
                    F(CONE, pt(Z0, add("Drive Pulley Flange Y", "Pulley Flange Thickness"), Z0), pt(Z0, "Drive Pulley Face Y", Z0), "Drive Pulley Flange Radius", r1o),
@@ -834,18 +911,25 @@ with nb.paused_updates():
                 gcyl(NBIG, BIG, half(add("Generator Shaft Diameter", "Pulley Bore Clearance"))),
                 # keyway: over the key, on the upper side of the shaft
                 box(sub(gx, key_half), NBIG, gz, add(gx, key_half), BIG, add(gz, add("Key Top Radius", "Pulley Bore Clearance"))),
-                # the set screw's hole, straight up from the key through the hub
+                # the first set screw's hole, straight up from the key through the hub
                 F(CYL, pt(gx, "Set Screw Y", gz), pt(gx, "Set Screw Y", add(gz, add("Pulley Hub Radius", EPS))), half("Bolt Hole Diameter")),
-                # pocket for the captive nut: it slides in from the front end of the hub
+                # pocket for its captive nut: it slides in from the front end of the hub
                 box(sub(gx, pocket_half), sub("Set Screw Y", "Nut Pocket Back Reach"), add(gz, "Nut Pocket Radius"),
-                    add(gx, pocket_half), BIG, add(gz, add("Nut Pocket Radius", add("Nut Height", "Nut Pocket Clearance"))))]
+                    add(gx, pocket_half), BIG, add(gz, add("Nut Pocket Radius", add("Nut Height", "Nut Pocket Clearance")))),
+                # the second set screw, a quarter turn round on the -X side: its hole from the shaft out through the hub,
+                F(CYL, pt(gx, "Set Screw Y", gz), pt(sub(gx, add("Pulley Hub Radius", EPS)), "Set Screw Y", gz), half("Bolt Hole Diameter")),
+                # the pocket for its nut, nearer the shaft because there is no key under it,
+                box(sub(gx, add("Second Nut Pocket Radius", add("Nut Height", "Nut Pocket Clearance"))), sub("Set Screw Y", "Nut Pocket Back Reach"), sub(gz, pocket_half),
+                    sub(gx, "Second Nut Pocket Radius"), BIG, add(gz, pocket_half)),
+                # and the flat on the hub that its head comes down toward
+                box(NBIG, "Generator Pulley Front Y", NBIG, sub(gx, "Hub Flat Radius"), BIG, BIG)]
     big_parts = [rim, gcyl("Generator Pulley Back Y", add("Generator Pulley Back Y", "Pulley Web Thickness"), add("Generator Pulley Rim Inner Radius", EPS)),
                  gcyl("Generator Pulley Back Y", "Generator Pulley Hub End Y", "Pulley Hub Radius")]
     drive_cuts = [bore_1]
-    var("Drive Pulley", subt(uni(*drive_parts), *drive_cuts),
-        "PRINTED PART 5 (bill of materials item 5). The drive pulley: a plain face between two flanges for the flat belt. Its neck reaches through the cover to the inner race of bearing B and it is clamped in the shaft stack; its bore is printed under size and reamed with the rotor's. Prints on its front face: the back flange is coned so it needs no support.")
+    var("Drive Pulley", uni(subt(uni(*drive_parts), *drive_cuts), "Drive Pulley Land"),
+        "PRINTED PART 5 (bill of materials item 5). The drive pulley: a plain face between two flanges for the flat belt. Its neck reaches through the cover to the inner race of bearing B. The land in its bore sits on the flat of the shaft screw, which is what turns it; the nut's clamp only holds it in place along the shaft. The bore is printed to slide on and is not reamed. Prints on its front face: the back flange is coned so it needs no support.")
     var("Generator Pulley", subt(uni(*big_parts), *big_cuts),
-        "PRINTED PART 6 (bill of materials item 6). The generator pulley: crowned rim between two flanges, web with lightening holes and a hub bored and keyed for the generator's 5/8 in shaft. A 1/4-20 screw in a captive lock nut bears on the key and holds it on. Prints on its back face: the front flange is coned so it needs no support.")
+        "PRINTED PART 6 (bill of materials item 6). The generator pulley: crowned rim between two flanges, web with lightening holes and a hub bored and keyed for the generator's 5/8 in shaft. The key carries the torque. Two 1/4-20 screws in captive lock nuts, a quarter turn apart, hold it on: one bears on the key, the other on the shaft. Prints on its back face: the front flange is coned so it needs no support.")
     var("Belt", inter("Belt Band Unbounded", belt_slab), "PURCHASED. The flat belt: 3/4 in wide and 1/16 in thick, an endless loop. It is drawn where it runs when it is tight: on the face of the drive pulley and on the crown of the generator pulley, between the flanges of both.")
     # the set screw and its nut, on the generator pulley's hub
     u_s, v_s = sub("X", gx), sub("Y", "Set Screw Y")
@@ -861,19 +945,61 @@ with nb.paused_updates():
         screw_shank = inter(ss, screw_shank)
         nut_hole = ss
     var("Set Screw", uni(inter("Set Screw Hex Prism", box(NBIG, NBIG, seat_z, BIG, BIG, add(seat_z, "Bolt Head Height"))), screw_shank),
-        "PURCHASED. 1/4-20 x 3/4 hex head cap screw, used as the generator pulley's set screw. Its tip bears on the key; its head stands a little off the hub.")
+        "PURCHASED. 1/4-20 x 3/4 hex head cap screw, the first of the generator pulley's two set screws. Its tip bears on the key; its head stands a little off the hub.")
     var("Set Screw Nut", subt(inter("Set Screw Hex Prism", box(NBIG, NBIG, add(gz, add("Nut Pocket Radius", half("Nut Pocket Clearance"))), BIG, BIG, add(gz, add("Nut Pocket Radius", add("Nut Height", half("Nut Pocket Clearance")))))), nut_hole),
-        "PURCHASED. 1/4-20 nylon-insert lock nut, the same as the housing's, held in the pocket in the generator pulley's hub. The set screw turns in it.")
+        "PURCHASED. 1/4-20 nylon-insert lock nut, the same as the housing's, held in its pocket in the generator pulley's hub. The first set screw turns in it.")
+    # the second set screw and its nut: the same parts a quarter turn round, along -X from the shaft
+    u_2, v_2 = sub("Y", "Set Screw Y"), sub("Z", gz)
+    var("Second Screw Hex Radius", fmax(fabs(v_2), add(mul(fabs(v_2), "Half"), mul(fabs(u_2), "Hex Factor"))),
+        "Hexagon distance about the second set screw's axis, which runs along X from the generator's shaft. Its flats face up and down, against the two walls of the nut's pocket, and its corners point along the shaft, as the nut lies when it is slid in from the hub's end.")
+    var("Second Screw Hex Field", sub("Second Screw Hex Radius", half("Bolt Head Width")), "Field of a 7/16 in hexagon about the second set screw's axis. Negative inside.")
+    var("Second Screw Hex Prism", R("Second Screw Hex Field", "body"), "Unbounded 7/16 in hex prism on the second set screw's axis.")
+    seat_x = sub(gx, "Second Screw Seat Radius")
+    shank_2 = F(CYL, pt(sub(gx, half("Generator Shaft Diameter")), "Set Screw Y", gz), pt(sub(seat_x, EPS), "Set Screw Y", gz), half("Bolt Diameter"))
+    nut_hole_2 = F(CYL, pt(NBIG, "Set Screw Y", gz), pt(BIG, "Set Screw Y", gz), half("Bolt Diameter"))
+    if DETAIL:
+        s2 = un_thread(u_2, v_2, "X", "Bolt Threads per Inch", "Bolt Diameter", "Second Screw Thread", "1/4-20 thread of the second set screw")
+        shank_2 = inter(s2, shank_2)
+        nut_hole_2 = s2
+    var("Second Set Screw", uni(inter("Second Screw Hex Prism", box(sub(seat_x, "Bolt Head Height"), NBIG, NBIG, seat_x, BIG, BIG)), shank_2),
+        "PURCHASED. 1/4-20 x 3/4 hex head cap screw, the second of the generator pulley's two set screws, a quarter turn from the first. Its tip bears on the shaft and takes up the play in the bore; its head stands a little off the flat on the hub.")
+    nut2_x = sub(gx, add("Second Nut Pocket Radius", half("Nut Pocket Clearance")))
+    var("Second Set Screw Nut", subt(inter("Second Screw Hex Prism", box(sub(nut2_x, "Nut Height"), NBIG, NBIG, nut2_x, BIG, BIG)), nut_hole_2),
+        "PURCHASED. 1/4-20 nylon-insert lock nut, held in the second pocket in the generator pulley's hub. The second set screw turns in it.")
     # the organisers' generator, for reference
     var("Generator Shaft", uni(gcyl("Generator Face Y", "Generator Pulley Hub End Y", half("Generator Shaft Diameter")),
                                box(sub(gx, half("Generator Key Size")), sub(sub("Generator Pulley Hub End Y", "Generator Key Setback"), "Generator Key Length"), gz,
                                    add(gx, half("Generator Key Size")), sub("Generator Pulley Hub End Y", "Generator Key Setback"), add(gz, "Key Top Radius"))),
         "REFERENCE. The generator's shaft and key, as the organisers give them: 5/8 in diameter, 2.06 in long, 3/16 in square key.")
     base_y2 = sub("Generator Face Y", "Generator Base Setback")
-    var("Generator Frame", uni(gcyl(sub("Generator Face Y", "Generator Frame Length"), "Generator Face Y", "Generator Frame Radius"),
-                               box(sub(gx, half("Generator Base Width")), sub(base_y2, "Generator Base Length"), "Ground Z",
-                                   add(gx, half("Generator Base Width")), base_y2, gz)),
-        "REFERENCE. Room taken by the generator's body and base, to the sizes of Baldor's drawing: a cylinder and a block, not the real casting. It shows where the generator stands and that the housing clears it.")
+    base_y1 = sub(base_y2, "Generator Base Length")
+    fo, face_y = "Generator Face Hole Offset", "Generator Face Y"
+    ear_y1 = sub(face_y, "Generator Face Hole Depth")
+    face_span = vec(twice(fo), Z0, twice(fo))
+    var("Generator Face Ears", F(ARRAY, F(CYL, pt(sub(gx, fo), ear_y1, sub(gz, fo)), pt(sub(gx, fo), face_y, sub(gz, fo)), "Generator Face Ear Radius"), Q((2, 1, 2)), face_span),
+        "REFERENCE. The four ears of the generator's mounting face, one round each tapped hole.")
+    var("Generator Face Holes", F(ARRAY, F(CYL, pt(sub(gx, fo), sub(ear_y1, EPS), sub(gz, fo)), pt(sub(gx, fo), add(face_y, EPS), sub(gz, fo)), L(0.15625)), Q((2, 1, 2)), face_span),
+        "REFERENCE. The four 3/8-16 tapped holes of the mounting face, drawn at their 5/16 in tap drill size on the 5.88 in circle.")
+    slot_x = sub(gx, half("Generator Foot Spacing"))
+    slot_z1, slot_z2 = sub("Ground Z", EPS), add("Generator Base Top Z", EPS)
+    foot_row = lambda setback: F(ARRAY, F(CYL, pt(slot_x, sub(face_y, setback), slot_z1), pt(slot_x, sub(face_y, setback), slot_z2), half("Generator Foot Slot Width")),
+                                 Q((2, 1, 1)), vec("Generator Foot Spacing", Z0, Z0))
+    var("Generator Foot Slots", uni(foot_row("Generator Foot Setback"), foot_row(add("Generator Foot Setback", "Generator Foot Pitch")),
+                                    foot_row(add("Generator Foot Setback", "Generator Foot Second Pitch"))),
+        "REFERENCE. The generator's mounting pattern: six slots in its base, in two rows 4.88 in apart, at 2.75, 5.75 and 6.75 in behind the mounting face. Whatever the generator is bolted to has to match these.")
+    box_y = add("Generator Back Y", "Generator Box Setback")
+    var("Generator Frame", subt(uni(gcyl("Generator Fan Cover Y", face_y, half("Generator Body Diameter")),
+                                    gcyl("Generator Back Y", add("Generator Fan Cover Y", EPS), half("Generator Fan Cover Diameter")),
+                                    gcyl(sub(face_y, EPS), add(face_y, "Generator Pilot Height"), half("Generator Pilot Diameter")),
+                                    "Generator Face Ears",
+                                    box(sub(gx, half("Generator Base Width")), base_y1, "Ground Z", add(gx, half("Generator Base Width")), base_y2, "Generator Base Top Z"),
+                                    box(sub(gx, half("Generator Pedestal Width")), base_y1, "Ground Z", add(gx, half("Generator Pedestal Width")), base_y2, gz),
+                                    box(sub(gx, half("Generator Box Size")), sub(box_y, half("Generator Box Size")), gz,
+                                        add(gx, half("Generator Box Size")), add(box_y, half("Generator Box Size")), add(gz, "Generator Box Top"))),
+                                "Generator Face Holes", "Generator Foot Slots",
+                                # the hole in the mounting face the shaft comes out of
+                                gcyl(ear_y1, add(add(face_y, "Generator Pilot Height"), EPS), add(half("Generator Shaft Diameter"), L(0.02)))),
+        "REFERENCE. The generator's body to Baldor's drawing 34LY5990: body and fan cover at their two diameters and full length, the pilot and the four tapped ears of the mounting face, the base plate with its six mounting slots, and the lead box on top. The feet between the plate and the body are drawn as one block and the lead box as a plain one; neither is the real casting. It shows where the generator stands and that the housing, the skids and the pulley clear it.")
     var("Generator", uni("Generator Frame", "Generator Shaft"), "REFERENCE. The organisers' generator: frame, shaft and key.")
     log("belt drive")
 
@@ -887,8 +1013,18 @@ with nb.paused_updates():
     checks = [
         ("Stack", lambda: ge("Drive Pulley Neck Length", add(add("Bearing End Float", "End Wall Thickness"), L(0.03))),
          "The shoulder screw is too short: the neck of the drive pulley cannot reach through the cover to bearing B and leave the pulley clear of the bearing boss. Raise Shoulder Length to the next standard length."),
-        ("Shaft Nut", lambda: ge(sub(add("Shoulder End Y", "Shaft Thread Length"), "Coupling Nut Start Y"), mul("Shaft Thread Diameter", 0.9)),
-         "The coupling nut has less than 0.9 diameters of thread on the shaft screw. Use thinner washers under it."),
+        ("Shaft Nut", lambda: ge(sub(add("Shoulder End Y", "Shaft Thread Length"), "Shaft Nut Start Y"), "Shaft Nut Height"),
+         "The thread of the shaft screw does not reach right through the hex nut. Use thinner washers under it, or a shorter Clamp Gap."),
+        ("Shaft Flat", lambda: all_of([le("Shaft Flat Start Y", sub("Rotor Land Start Y", L(0.05))),
+                                       ge("Shaft Flat Start Y", neg(hw)),
+                                       ge("Shaft Flat Offset", L(0.12)),
+                                       ge("Shaft Flat Depth", L(0.03)),
+                                       ge("Rotor Land Length", L(0.15)),
+                                       le("Rotor Land Length", sub(sub("Rotor Width", "Web Thickness"), L(0.05))),
+                                       ge(sub("Pulley Land End Y", "Bearing B Outer Y"), L(0.50)),
+                                       le("Pulley Land End Y", sub("Shoulder End Y", L(0.05))),
+                                       ge(sub("Shaft Bore Radius", half("Shaft Diameter")), L(0.002))]),
+         "The flat on the shaft screw and the two lands that sit on it do not work out: the flat must reach 0.05 in behind the rotor's land (raise Shaft Flat Length) and stop before bearing A (lower it), be 0.03 in deep or more and leave 0.12 in to the axis; the rotor's land must be 0.15 in long or more and stay in the part of the hub that stands in the dish, 0.05 in clear of the web (lower Rotor Land Length); the pulley's land must be 0.5 in long or more; and the bores must be over 3/8 in."),
         ("Shaft Clearances", lambda: all_of([le("Shaft Washer Diameter", twice("Drive Pulley Flange Radius")),
                                              le("Shaft Lock Washer Diameter", "Shaft Washer Diameter"),
                                              ge(sub("Shaft Opening Diameter", twice("Hub Boss Radius")), L(0.15)),
@@ -920,11 +1056,21 @@ with nb.paused_updates():
         ("Head Clearance", lambda: ge(sub("Duct Gap", sub("Screw Head Height", "End Wall Thickness")), L(0.05)),
          "The shaft screw head is closer than 0.05 in to the liner facesheet. Raise Duct Gap."),
         ("Stand", lambda: all_of([ge(sub("Nozzle Boss Bottom Z", "Skid Top Z"), L(0.03)),
+                                  ge("Clamp Pad Length", L(0.75)),
+                                  ge("Skid Width", L(1.0)),
+                                  ge("Skid Thickness", L(0.25)),
                                   ge(sub("Skid Gusset Top Z", "Skid Top Z"), L(0.20)),
                                   le(add("Skid Offset", sub("Skid Width", "Skid Nozzle Side Reach")), Ro),
                                   ge(sub(sub("Foot Slot Offset", half("Skid Web Thickness")), add(half("Foot Slot Travel"), half("Washer Outer Diameter"))), L(-0.005)),
                                   ge(sub(sub(sub("Skid Width", "Skid Nozzle Side Reach"), "Foot Slot Offset"), add(half("Foot Slot Travel"), half("Foot Hole Diameter"))), L(0.10))]),
-         "The stand does not work out: the nozzle boss or the cover's ear comes within 0.03 in of the top of the skid under it, or leaves less than 0.20 in for the gusset in front of the body (raise Ground Clearance), a skid sticks out past the housing (lower Skid Width or Skid Offset), a washer on the hold-down screw would ride up the gusset (raise Foot Slot Offset), or the slot is closer than 0.10 in to the skid's edge (raise Skid Width)."),
+         "The stand does not work out: the nozzle boss or the cover's ear comes within 0.03 in of the top of the skid under it, or leaves less than 0.20 in for the gusset in front of the body (raise Ground Clearance, or lower Skid Thickness), the pad for a C-clamp is shorter than 0.75 in or narrower than 1 in, or the skid thinner than 0.25 in, a skid sticks out past the housing (lower Skid Width or Skid Offset), a washer on the hold-down screw would ride up the gusset (raise Foot Slot Offset), or the slot is closer than 0.10 in to the skid's edge (raise Skid Width)."),
+        ("Cover Ribbing", lambda: all_of([ge(sub(sub("Cover Middle Ring Radius", rib_half), "Bearing Boss Radius"), L(0.40)),
+                                          ge(sub(sub("Cover Rib Outer Radius", "Stiffening Rib Thickness"), add("Cover Middle Ring Radius", rib_half)), L(0.40)),
+                                          ge("Cover Rim Rib Height", L(0.04)),
+                                          ge("Cover Dome Drop", L(0.02)),
+                                          ge(sub(sub("Bolt Circle Radius", "Cover Rib Outer Radius"), half("Washer Outer Diameter")), L(0.05)),
+                                          le("Cover Rib Outer Radius", sub(Ro, L(0.05)))]),
+         "The cover's ribbing does not work out: its rings are closer than 0.40 in to each other or to the bearing boss (change Cover Middle Ring Ratio), it is lower than 0.04 in at the outer ring or no lower there than at the boss (change Cover Rim Rib Height), or its outer ring comes within 0.05 in of a bolt's washer or of the cover's edge."),
         ("Rotor Web", lambda: ge("Web Thickness", mul("Rotor Width", N["web_min_ratio"])),
          "The web is thinner than %.2f of the rotor's width. It lies on one face, so a thin web lets the rim roll over as the wheel spins and the bucket tips reach the back wall at the free-run speed. Raise Web Thickness." % N["web_min_ratio"]),
         ("Liner Access", lambda: all_of([ge("Liner Access Hole Diameter", add(mul("Hex Socket Size", 1.1547), L(0.03))),
@@ -939,8 +1085,9 @@ with nb.paused_updates():
         ("Printable Walls", lambda: all_of([ge("Bucket Lip Thickness", "Minimum Printable Wall"), ge(mul("TPMS Wall Thickness", 0.95), "Minimum Printable Wall"),
                                             ge("Facesheet Thickness", "Minimum Printable Wall"), ge("Backplate Thickness", twice("Minimum Printable Wall")),
                                             ge("End Wall Thickness", twice("Minimum Printable Wall")), ge("Liner Rim Thickness", twice("Minimum Printable Wall")),
+                                            ge("Splitter Thickness", L(0.02)),
                                             le("Web Thickness", "Rotor Width")]),
-         "A wall is thinner than the printer makes it (bucket lip, lattice wall, facesheet, liner back or rim, housing end wall), or the web is thicker than the rotor."),
+         "A wall is thinner than the printer makes it (bucket lip, lattice wall, facesheet, liner back or rim, housing end wall), the land between the two cups of a bucket is under 0.02 in, or the web is thicker than the rotor."),
         ("Liner Holes", lambda: all_of([ge("Endo Hole Diameter", "Minimum Printable Hole"), ge("Exo Hole Diameter", "Minimum Printable Hole"),
                                         ge("Endo Neck Clear Radius", add(half("Endo Hole Diameter"), "Hole Edge Clearance")),
                                         ge(sub(sub(mul("Unit Cell Size", 0.7071068), half("Endo Hole Diameter")), half("Exo Hole Diameter")), "Minimum Printable Wall")]),
@@ -956,16 +1103,21 @@ with nb.paused_updates():
         ("Belt Clearance", lambda: all_of([ge(sub("Belt Back Y", "Pulley Face Margin"), add(add("Bolt Head Seat Y", "Bolt Head Height"), L(0.05))),
                                            ge("Centre Distance", add(add(Ro, "Generator Frame Radius"), L(0.30))),
                                            ge("Centre Distance", add(add(Ro, "Generator Pulley Flange Radius"), L(0.30))),
-                                           ge(sub(mul("Generator X", -1.0), half("Generator Base Width")), add(add("Skid Offset", sub("Skid Width", "Skid Nozzle Side Reach")), L(0.30)))]),
-         "The belt would rub on the heads of the cover bolts, the generator's body or its pulley's flanges are closer than 0.30 in to the housing, or its base is closer than 0.30 in to the skid beside it. Raise Pulley Running Gap, or use the next Belt Length up."),
+                                           ge(sub(mul("Generator X", -1.0), half("Generator Base Width")), add(add("Skid Offset", sub("Skid Width", "Skid Nozzle Side Reach")), L(0.30))),
+                                           ge(sub(mul("Generator X", -1.0), "Generator Pulley Flange Radius"), add(add("Skid Offset", sub("Skid Width", "Skid Nozzle Side Reach")), L(0.50))),
+                                           ge(sub("Generator Pulley Back Y", add("Generator Face Y", "Generator Pilot Height")), L(0.10))]),
+         "The belt would rub on the heads of the cover bolts, the generator's body or its pulley's flanges are closer than 0.30 in to the housing, its base is closer than 0.30 in to the skid beside it, its pulley hangs over that skid's clamp pad, or the pulley's back face is closer than 0.10 in to the pilot on the generator's mounting face. Raise Pulley Running Gap, or use the next Belt Length up."),
         ("Generator Pulley", lambda: all_of([ge(sub("Pulley Hub Radius", add("Nut Pocket Radius", "Nut Height")), L(0.18)),
+                                             ge(sub("Hub Flat Radius", add(add("Second Nut Pocket Radius", "Nut Height"), "Nut Pocket Clearance")), L(0.15)),
+                                             ge(sub("Second Screw Seat Radius", "Hub Flat Radius"), L(0.05)),
+                                             ge(sub(add("Key Top Radius", "Set Screw Length"), "Pulley Hub Radius"), L(0.05)),
                                              ge(sub("Generator Pulley Rim Inner Radius", "Pulley Hub Radius"), L(0.50)),
                                              le(sub("Generator Pulley Hub End Y", "Generator Pulley Back Y"), sub("Generator Shaft Length", L(0.30))),
                                              ge(half("Pulley Hub Extension"), L(0.36)),
                                              ge(sub("Pulley Flange Height", add("Belt Thickness", mul("Pulley Crown Height", sub(1.0, sq(div("Belt Width", "Pulley Face Width")))))), L(0.03)),
                                              ge(sub("Generator Shaft Height", "Generator Pulley Flange Radius"), L(0.15)),
                                              le(twice("Generator Pulley Flange Radius"), "Printer Bed Size")]),
-         "The generator pulley does not work out: too little hub outside the captive nut (raise Pulley Hub Radius), no room for lightening holes, a hub longer than the generator's shaft, a set screw too close to the front flange for a socket (raise Pulley Hub Extension to 0.72 in or more), flanges that stand less than 0.03 in above the edges of the belt (raise Pulley Flange Height) or come within 0.15 in of the surface the generator stands on, or a pulley larger than the printer bed (lower Generator Pulley Diameter)."),
+         "The generator pulley does not work out: too little hub outside a captive nut (raise Pulley Hub Radius, or lower Set Screw Flat Depth), a set screw whose head would meet the hub before its tip is tight (raise Set Screw Flat Depth, or use a longer Set Screw Length), no room for lightening holes, a hub longer than the generator's shaft, set screws too close to the front flange for a socket (raise Pulley Hub Extension to 0.72 in or more), flanges that stand less than 0.03 in above the edges of the belt (raise Pulley Flange Height) or come within 0.15 in of the surface the generator stands on, or a pulley larger than the printer bed (lower Generator Pulley Diameter)."),
     ]
     for name, cond, msg in checks:
         var("Check " + name, F(VALID, cond(), Q(msg), "Check Message Type"), "Fails with a message when this rule is broken.")
@@ -976,7 +1128,7 @@ with nb.paused_updates():
     # ------------------------------------------------------------------------------------
     section("10 Visualization",
             "10 VISUALIZATION. The only bodies meant to be shown. Thirteen coloured groups make the assembly. "
-            "The nine that are the motor itself are shown; the belt, the generator's pulley, its screw and "
+            "The nine that are the motor itself are shown; the belt, the generator's pulley, its two screws and "
             "the generator are here to switch on when the whole drive is wanted. The same groups are cut "
             "by a section plane, and the parts are spread along the shaft in the order of assembly for the "
             "exploded view. Show one set at a time. Construction bodies in the other sections stay hidden "
@@ -988,11 +1140,11 @@ with nb.paused_updates():
         ("Rotor", R("Rotor")),
         ("Exhaust Liner", R("Exhaust Liner")),
         ("Nozzle", R("Nozzle")),
-        ("Shaft and Bearings", uni("Bearings", "Shaft Screw", "Shaft Washer", "Shaft Lock Washer", "Coupling Nut")),
+        ("Shaft and Bearings", uni("Bearings", "Shaft Screw", "Shaft Washer", "Shaft Lock Washer", "Shaft Nut")),
         ("Fasteners", R("Fasteners")),
         ("Drive Pulley", R("Drive Pulley")),
         ("Generator Pulley", R("Generator Pulley")),
-        ("Pulley Screw", uni("Set Screw", "Set Screw Nut")),
+        ("Pulley Screw", uni("Set Screw", "Set Screw Nut", "Second Set Screw", "Second Set Screw Nut")),
         ("Belt", R("Belt")),
         ("Air Fitting", uni("Air Fitting", "Air Tube")),
         ("Generator", R("Generator")),
@@ -1007,7 +1159,7 @@ with nb.paused_updates():
     # The exploded view is laid out along the shaft in the order of assembly, so the shaft
     # parts are split up: the screw comes in from the back, bearing A sits in the body,
     # bearing B goes on in front of the rotor, then the cover, the drive pulley, and the
-    # washers and the coupling nut that clamp the stack. The belt, the generator pulley and
+    # washers and the hex nut that clamp the stack. The belt, the generator pulley and
     # the generator move out with the drive pulley so the belt stays on it.
     exploded = [
         ("Exhaust Liner", R("View Exhaust Liner"), (0.0, -1.3, 0.0)),
@@ -1020,7 +1172,7 @@ with nb.paused_updates():
         ("Bearing B", R("Bearing B"), (0.0, 2.9, 0.0)),
         ("Cover", R("View Cover"), (0.0, 4.2, 0.0)),
         ("Drive Pulley", R("View Drive Pulley"), (0.0, 5.6, 0.0)),
-        ("Shaft Front", uni("Shaft Washer", "Shaft Lock Washer", "Coupling Nut"), (0.0, 6.8, 0.0)),
+        ("Shaft Front", uni("Shaft Washer", "Shaft Lock Washer", "Shaft Nut"), (0.0, 6.8, 0.0)),
         ("Fasteners", R("View Fasteners"), (0.0, 8.6, 0.0)),
         ("Belt", R("View Belt"), (0.0, 5.6, 0.0)),
         ("Generator Pulley", R("View Generator Pulley"), (0.0, 5.6, 0.0)),

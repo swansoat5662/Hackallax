@@ -137,7 +137,7 @@ def page_overview():
         ("5", "Full-tank rehearsal", "The scored run, timed and filmed", "full tank, regulator open", "Both scores written down; the inspection after it is clean"),
         ("6", "Scored run", "The organisers' test", "theirs", "The same checks as the rehearsal, in the same order"),
     ]
-    bring = ["laser tachometer and reflective tape (one piece on the coupling nut)", "multimeter: DC volts to 200 V, and ohms",
+    bring = ["laser tachometer and reflective tape (one piece on the front face of the drive pulley)", "multimeter: DC volts to 200 V, and ohms",
              "spring or luggage scale that reads 0.1 lbf", "kitchen scale that reads 1 g", "infrared thermometer",
              "cordless drill and a 3/16 in hex bit 2 in long or more", "the feeler gauges, calipers, steel rule and torque wrench of the assembly instructions",
              "a phone on a stand, to film the oscilloscope and the pressure gauge in one shot", "soapy water in a brush bottle, a paint marker, this guide's last page printed"]
@@ -175,10 +175,12 @@ def page_bench():
     solid = md.grams("Rotor")
     ratio_text = "(D + %.4f) / (d + %.4f)" % (DRIVE["thickness_in"], DRIVE["thickness_in"])
     parts = [
-        ("Rotor, weight", "%.0f g if it printed solid" % solid, "under %.0f g it has voids and is weaker than assumed: reprint" % (0.94 * solid)),
-        ("Rotor, over the bucket tips", "%.3f in, within 0.010" % (2 * V["Tip Radius"]), "the tips run %.2f in from the casing and %.2f in from the nozzle's nose" % (V["Tip Clearance"], V["Snout Clearance"])),
+        ("Rotor, weight", "%.0f g if it printed solid" % solid, "under %.0f g it has voids: reprint" % (0.94 * solid)),
+        ("Rotor, over the bucket tips", "%.3f in, within 0.010" % (2 * V["Tip Radius"]), "%.2f in to the casing, %.2f in to the nozzle's nose" % (V["Tip Clearance"], V["Snout Clearance"])),
         ("Rotor, width at the rim", "%.3f in, within 0.010" % V["Rotor Width"], "%.2f in to the casing on each side" % V["Side Clearance"]),
-        ("Rotor and drive pulley bores", "slide on the shoulder screw, no shake", "ream by hand; a loose bore puts the wheel off centre"),
+        ("Shaft screw, across its flat", "%.3f in (%.3f at the least), the flat %.2f in long" % (md.ACROSS_FLAT, md.ACROSS_FLAT - 0.008, md.FLAT_LEN),
+         "shallower, and rotor and pulley will not go on"),
+        ("Rotor and drive pulley bores", "slide along the flatted screw by hand, no shake", "do not ream or drill: the flat in each bore drives"),
         ("Rotor, balance", "stops anywhere on two level rules", "scrape the backs of the low buckets"),
         ("Nozzle throat", "the shank of a %s drill (%.4f in) passes; a %s (%.4f in) does not" % (drill_name(throat), throat, drill_name(no_go), no_go),
          "the throat sets the air flow: 2% on its diameter is 4% on the air it passes"),
@@ -192,8 +194,8 @@ def page_bench():
          "flanges %.2f in high, clean of strings" % V["Pulley Flange Height"]),
         ("Belt", "%s x %s in, %s in inside; cord or fabric inside" % (md.frac(DRIVE["width_in"]), md.frac(DRIVE["thickness_in"]), fmt(DRIVE["belt_inside_in"])),
          "it must not stretch when pulled by hand: a plain stretch belt cannot carry the power"),
-        ("Generator pulley on its shaft", "slides on by hand with the key in; the screw bites the key", "5/8 in drill and the square file"),
-        ("Liner", "a 1/16 in drill passes every hole; the hex key passes the middle one", "%d holes" % F["holes"]),
+        ("Generator pulley on its shaft", "slides on by hand with the key in; both screws bite", "5/8 in drill and the square file"),
+        ("Liner", "a 1/16 in drill passes every hole, the hex key the middle one", "%d holes" % F["holes"]),
     ]
     coast = [B["rotor_inertia_lb_in2"] * 0.45359 * 6.4516e-4 * (200 * 0.10472) / (d * 0.112985) for d in B["bearing_drag_in_lbf"]]
     open_v = B["open_volts_per_wheel_rpm"] * DRILL_RPM
@@ -202,14 +204,15 @@ def page_bench():
         ("Nose gap", "feeler between the nozzle's nose and the bucket tips, at four buckets", "%.3f in passes at all four" % md.FEELER),
         ("Free spin, belt off", "flick the wheel to about 200 rpm and time it", "%.0f to %.0f s to stop, evenly, with no tick, and it stops anywhere" % (coast[2], coast[0])),
         ("End play", "push and pull the drive pulley along the shaft", "under %.2f in, and the wheel still turns free at both ends" % (V["Bearing End Float"] + 0.01)),
-        ("Shaft clamp", "coupling nut to %.0f in lbf, again after 15 minutes; paint line" % CLAMP["nut_torque_in_lbf"], "the line is whole after every later test"),
+        ("Shaft nut", "hex nut to %.0f in lbf, again after 15 minutes; paint line" % CLAMP["nut_torque_in_lbf"], "the line is whole after every later test"),
+        ("Rotor on the shaft", "hold the drive pulley, push a bucket round through the exhaust window", "it gives a degree or two and stops dead"),
         ("Housing bolts", "%.0f in lbf over the lock nuts' own drag, crosswise" % CLAMP["bolt_torque_in_lbf"], "the wheel still spins as it did"),
         ("Pulleys in line", "steel rule across the two front faces, above and below the shafts", "a 0.015 in feeler enters nowhere"),
         ("Belt tension", "pull the middle of one side with the scale until it moves 1/8 in", "%.1f lbf (%.0f lbf in each side)" % (md.DEFLECT_LBF, DRIVE["fitted_tension_lbf"])),
         ("Belt tracking", "turn the generator pulley 20 turns by hand, each way", "the belt stays on the crown and touches none of the four flanges"),
         ("Hold-down", "pull the top of the housing toward the generator, by hand", "neither skid lifts or slides (the belt pulls %.0f lbf at shaft height)" % DRIVE["shaft_load_lbf"]),
         ("Load", "ohms at the generator's leads, load connected, generator still", "%.2f ohm within 5%%, plus the armature's %.1f" % (R_LOAD, R_WIND)),
-        ("Drill check, load off", "drill in forward on the shaft screw, through the liner; tachometer on the coupling nut; meter on the leads",
+        ("Drill check, load off", "drill in forward on the shaft screw, through the liner; tachometer on the drive pulley's tape; meter on the leads",
          "%.4f V for each rpm of the wheel: %.1f V at %s rpm" % (B["open_volts_per_wheel_rpm"], open_v, fmt(DRILL_RPM))),
         ("Drill check, load on", "the same with the load connected", "about %.1f V at %s rpm, and the drill works harder" % (load_v, fmt(DRILL_RPM))),
     ]
@@ -222,8 +225,7 @@ def page_bench():
 %(bench)s
 <p class='cap'><b>The drill check</b> proves the belt ratio, the wiring and the meter without any air. The hex key's hole in the middle of the liner takes a 3/16 in hex bit
 into the head of the shaft screw. Run the drill forward (clockwise seen from behind it): that is the way the jet turns the wheel, the bottom of the wheel moving away from the
-nozzle. Ease off the trigger so the drill's brake does not jerk the screw, and look at the paint line afterwards. Volts lower than predicted for the speed read mean the
-belt slips or the ratio is not what was measured; no volts mean an open lead.</p>
+nozzle. Ease off the trigger so the drill's brake does not jerk the screw. Low volts for the speed mean the belt slips or the ratio is not as measured; no volts, an open lead.</p>
 %(g1)s
 """ % dict(
         s0=stage(0, "Parts on the bench", "Before assembly. Write each reading on the record sheet; a part outside its size is cheaper to reprint now than after stage 3."),
@@ -320,7 +322,7 @@ part way instead: %(part)s (as modelled). At %(p0).0f psig a weak motor may not 
         after1=ticks(["Best second = (volts at the peak)&sup2; / %s. Is it between the low case and the modelled one?" % ohms(R_LOAD),
                       "Wheel rpm against %.0f x volts + %.0f. More than 3%% over: the belt slips (page 5)." % (round(SLOPE), round(OFFSET, -1)),
                       "Volts above <b>%.0f V</b>: the generator is past its rated %s rpm. Do not go up a step; go to page 5." % (B["volts_at_rated_speed"], fmt(B["rated_rpm"]))]),
-        after2=ticks(["Paint line on the coupling nut whole; hold-down screws and set screw tight.",
+        after2=ticks(["Paint line on the shaft's hex nut whole; hold-downs and both set screws tight.",
                       "Belt: %.1f lbf still moves it 1/8 in; it sits on the crown; no dust or glaze on its edges." % md.DEFLECT_LBF,
                       "Drive pulley, cover boss and belt under %d C on the thermometer. Hotter: wait, and find out why." % HOT_C]),
         g4=gate("at each step the volts are in range, the wheel's speed matches the volts, nothing has moved or run hot. Two steps in a row below the low case: stop and use page 5."),
@@ -337,10 +339,15 @@ def page_reading():
             q = CASES[n]["loads"][i]
             a = ("<b>%.0f</b>" if q["average_W"] >= best[n][0] - 0.5 else "%.0f") % q["average_W"]
             b = ("<b>%.0f</b>" if q["peak_W"] >= best[n][1] - 0.5 else "%.0f") % q["peak_W"]
-            cells.append("%s · %s%s" % (a, b, " (past a limit)" if HARD & set(q["limits_broken"]) else ""))
+            # a limit the load decides (the generator's speed or current) is flagged in its row; the lost-belt limit does
+            # not depend on the load, so a motor past it is named once, under the table
+            cells.append("%s · %s%s" % (a, b, " (past a limit)" if (HARD - {"g_runaway"}) & set(q["limits_broken"]) else ""))
         cells.append("%s rpm, %.0f V" % (fmt(round(l["generator_rpm_peak"], -1)), l["volts_peak"]))
         loads.append(cells)
     spread = [l for l in CASES[names[0]]["loads"] if l["average_W"] >= 0.98 * best[names[0]][0]]
+    lost_belt = [n for n in names if any("g_runaway" in q["limits_broken"] for q in CASES[n]["loads"])]
+    lost_belt_note = (" The '%s' motor has low windage: with its belt off it would pass the lost-belt limit, whatever the load."
+                      % lost_belt[0].split(" (")[0].replace("middle of the sample", "middle")) if lost_belt else ""
     mu = {round(r["friction"], 1): r["fitted_tension_lbf"] for r in DRIVE["fitted_tension_by_friction"]}
     tight = 4 * mu[0.3] * 0.125 / md.SPAN
     says = [
@@ -357,16 +364,16 @@ def page_reading():
         ("The peak comes later than predicted", "Slow valve, or more to spin up. The best second hardly changes; the average loses.", "Open the valve in one movement."),
     ]
     trouble = [
-        ("The wheel will not start, or stalls", "Nozzle blocked, tube kinked, rotor on backwards (cups must open toward the nozzle at the bottom), belt far too tight"),
+        ("The wheel will not start, or stalls", "Nozzle blocked, tube kinked, or the belt far too tight (the rotor cannot go on backwards: its flat stops it)"),
         ("A regular tick or scrape", "Bucket tips on the nozzle's nose (%.2f in gap) or on the back wall; a string in the casing" % V["Snout Clearance"]),
-        ("Vibration that grows with speed", "Rotor out of balance, a bore reamed loose, a bearing loose in its seat"),
+        ("Vibration that grows with speed", "Rotor out of balance, a bore printed loose, a bearing loose in its seat"),
         ("A squeal, or belt dust", "The belt slips: clean, tighten. Glazed edges: it rides a flange, so line the pulleys up again"),
         ("The belt walks to one side", "Shafts not parallel, or the pulleys' front faces not in one plane: steel rule above and below the shafts"),
-        ("The paint line has moved", "The stack slipped on the shaft. Tighten the coupling nut to %.0f in lbf again; if it moves twice, the printed faces have crept: reprint the pulley"
+        ("The paint line has moved", "The nut has backed off: the flat still drives, but the stack is loose. Tighten to %.0f in lbf; if it moves again, reprint the pulley"
          % CLAMP["nut_torque_in_lbf"]),
-        ("A skid lifts or the motor creeps", "Hold-down screws: the belt pulls %.0f lbf at shaft height and lifts the far skid with %.0f lbf" % (DRIVE["shaft_load_lbf"], F["uplift"])),
+        ("A skid lifts or the motor creeps", "Hold-down screws or clamps: the belt pulls %.0f lbf at shaft height and lifts the far skid with %.0f lbf" % (DRIVE["shaft_load_lbf"], F["uplift"])),
         ("Air hisses at the fitting", "Tube not pushed home, or cut at an angle. Vent first, cut it square, push it in until it stops"),
-        ("Drive pulley or cover boss over %d C" % HOT_C, "Bearing drag or belt slip. Let it cool; PETG softens near 80 C and the clamp lets go"),
+        ("Drive pulley or cover boss over %d C" % HOT_C, "Bearing drag or belt slip. Let it cool; PETG softens near 80 C and the stack loosens"),
     ]
     return """
 <div class='eyebrow'>Reading the results</div>
@@ -377,10 +384,10 @@ def page_reading():
 <p class='cap'>30 s average · best second, W, on a full tank, for three motors: as modelled, the middle of the uncertainty sample and the 1 in 20 low one. Bold is the best in its
 column. From %(lo)s to %(hi)s ohm the average changes by less than 2%%, and the best value does not move when the motor is weaker, because the wheel's best speed follows the
 jet and not the power. So keep %(ohm)s ohm. A lower resistance slows the generator and raises its current; a higher one does the opposite. The last column is the generator
-at the peak, as modelled (rated %(rated)s rpm and %(cont).1f A).</p>
+at the peak, as modelled (rated %(rated)s rpm and %(cont).1f A).%(lostbelt)s</p>
 <h2>When something is wrong</h2>
 %(trouble)s
-""" % dict(ohm=ohms(R_LOAD),
+""" % dict(lostbelt=lost_belt_note, ohm=ohms(R_LOAD),
            says=table(("What you see", "What it says", "What to do"), says, widths=("24%", "36%", None)),
            loads=table(("Ohm", "Wiring", "As modelled", "Middle", "Weak", "Generator"), loads, widths=("13%", "35%", "13%", "12%", "12%", None)),
            lo=ohms(min(l["ohm"] for l in spread)), hi=ohms(max(l["ohm"] for l in spread)),
@@ -391,12 +398,12 @@ at the peak, as modelled (rated %(rated)s rpm and %(cont).1f A).</p>
 def page_run():
     before = ["Load: %s ohm (%s), measured from the generator's leads." % (ohms(R_LOAD), LOAD["wiring"]),
               "Belt: %.1f lbf moves the middle of one side 1/8 in; it sits on the crown, clear of the flanges." % md.DEFLECT_LBF,
-              "Paint line on the coupling nut whole. Four lock nuts, the set screw and both hold-down screws tight.",
+              "Paint line on the shaft's hex nut whole. Four lock nuts, both set screws and both hold-downs tight.",
               "Tube pushed home at both ends and pulled; tied down near the motor.",
               "Guards on: round the plane of the wheel, and over the belt.",
               "Tank at full pressure, compressor off. Write the gauge down.",
               "Everyone out of the wheel's plane and the belt's. Eye and ear protection on.",
-              "Phone filming the oscilloscope. Tachometer on the coupling nut's tape."]
+              "Phone filming the oscilloscope. Tachometer on the drive pulley's tape."]
     during = ["<b>Valve:</b> a crack first. Volts on the oscilloscope? Then fully open in one movement, and call the time.",
               "<b>Oscilloscope:</b> call the volts at the peak (about %.0f s in) and at 30 s." % P["peak_at_s"],
               "<b>Tachometer:</b> call the speed at the peak.",
@@ -421,7 +428,7 @@ the tank ends near %(pend).0f psig. That is <b>%(avg).0f W average and %(peak).0
 out of the top of the liner, and frost at the nozzle is normal (the jet is at %(jet).0f F).</p>
 %(g5)s
 <h3>Between runs</h3>
-<p>The rotor and the drive pulley are printed, clamped by friction and creep when warm: give them time. Let every printed part by the shaft fall below %(hot)d C. Check the belt's
+<p>The rotor and the drive pulley are printed and creep when warm. The flat on the shaft keeps them from slipping, but the nut's clamp relaxes: give them time. Let every printed part by the shaft fall below %(hot)d C. Check the belt's
 tension each time: a belt that has run is looser. The scored run should not be the first full-tank run of a rotor, nor its tenth: one rehearsal, one inspection, then the run. Carry
 the spare drive pulley and the spare key.</p>
 %(s6)s

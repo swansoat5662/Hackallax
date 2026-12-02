@@ -73,14 +73,16 @@ def bucket_geometry(d, hw, jet_dia_in):
     w = d.get("bucket_width_in") or d["width_ratio"] * jet_dia_in
     beta = math.radians(d["exit_angle"])
     chi = math.atan(hw["cup_depth_ratio"] * math.tan(beta))   # ellipse parameter at the lip
-    b = w / (4 * math.cos(chi))                       # cup semi-axis across the jet (axial)
+    land = hw.get("splitter_edge", 0.0)               # flat between the two cups at the bucket's face
+    b = (w - land) / (4 * math.cos(chi))              # cup semi-axis across the jet (axial)
     c = hw["cup_depth_ratio"] * b                     # along the jet
     a = hw["cup_length_ratio"] * b                    # along the radius
     half_len = a * math.cos(chi)                      # cup opening, half length along the radius
     g = {
         "bucket_width": w, "cup_b": b, "cup_c": c, "cup_a": a, "chi_deg": math.degrees(chi),
         "cup_offset": c * math.sin(chi),              # cup centre ahead of the bucket face
-        "cup_spacing": b * math.cos(chi),             # cup centre off the mid-plane
+        "cup_spacing": b * math.cos(chi) + land / 2,  # cup centre off the mid-plane
+        "splitter_land": land,
         "cup_depth": c * (1 - math.sin(chi)),
         "rotor_width": w + 2 * hw["lip_thickness"],
         "tip_radius": d["pitch_radius"] + half_len + hw["lip_thickness"],
@@ -230,8 +232,8 @@ def evaluate(design, rig=None, coef=None, hw=None, detail=False):
             standoff = nose_standoff(d, hw, gg["tip_radius"]) * IN
             eta_s = 1 - 0.012 * standoff / (exit_dia * IN)
             eta_x = 1 - 0.03 * abs(math.log(expansion))
-            # A printed splitter cannot be sharper than one extrusion width. The strip of jet
-            # that meets it (4/pi x edge / jet diameter of the jet area) is turned less well.
+            # The splitter has a flat land between the two cups, wide enough to print. The strip of
+            # jet that meets it (4/pi x land / jet diameter of the jet area) is turned less well.
             eta_split = 1 - cf["splitter_loss"] * min(4 / math.pi * hw["splitter_edge"] * IN / d_eff, 1.0)
             eta_fixed = max(eta_w, 0.3) * eta_cut * eta_m * eta_s * eta_x * eta_split
             cos_phi = min((r_p + d_eff / 2) / r_t, 0.9999)
@@ -420,7 +422,7 @@ def evaluate(design, rig=None, coef=None, hw=None, detail=False):
         "g_bearing": rpm(w_peak) / hw["bearing_limit_rpm"],
         "g_spacing": (g["bucket_thickness"] + 0.08) / pitch_at_root,
         "g_expansion": 0.45 / max(stage_half["expansion"], 1e-6),
-        "g_cup_span": (g["bucket_width"] / 2) / 0.40,
+        "g_cup_span": ((g["bucket_width"] - g["splitter_land"]) / 2) / 0.40,
         "g_web": d["web_thickness"] / (g["rotor_width"] - 0.02),
         "g_roll": hw["web_min_ratio"] * g["rotor_width"] / d["web_thickness"],
         "g_seat": hw["seat_min_fraction"] * hw["bearing_width"] / max(hw["bearing_width"] - g["side_clearance"], 1e-6),

@@ -6,7 +6,7 @@ Reads ntop/build/design.json (design and predicted performance), ntop/build/
 notebook_values.json (dimensions read back from nTop), ntop/build/material.json (printed
 volume of each part, measured in nTop), ntop/build/audit.json and liner_check.json (the
 interference, clearance and liner-hole checks) and the Dakota tables in dakota/. The rotor's
-finite element check and the shaft clamp's figures are in design.json (model/make_design.py).
+finite element check and what the flat on the shaft carries are in design.json (model/make_design.py).
 Pictures come from docs/img (ntop/build/render.py). Outputs, all in docs/:
 BOM.csv, BOM.md, assembly_instructions.html, report.html.
 """
@@ -37,7 +37,8 @@ V, P, D, LN = NB["values"], DOC["performance"], DOC["design"], DOC["liner"]
 DRIVE, LOAD, GEN, WHATIF = DOC["drive"], DOC["load"], DOC["generator"], DOC["what_if"]
 CHOSEN = json.load(open(os.path.join(ROOT, "dakota", "chosen_design.json")))
 FREE = DOC["no_runaway_limit"]            # the same rounding and polish, without the lost-belt limit
-FE, CLAMP = DOC["rotor_fe"], DOC["clamp"]
+FE, CLAMP, SD = DOC["rotor_fe"], DOC["clamp"], DOC["shaft_drive"]
+STUDY = DOC.get("study_optimum")           # the Dakota study's own point, when the design is held from an earlier revision
 VERIFY = json.load(open(os.path.join(ROOT, "ntop", "build", "verify.json")))
 AUDIT = json.load(open(os.path.join(ROOT, "ntop", "build", "audit.json")))
 LINER_CHECK = json.load(open(os.path.join(ROOT, "ntop", "build", "liner_check.json")))
@@ -54,8 +55,8 @@ tip, width = V["Tip Radius"], V["Rotor Width"]
 boss = V["Hub Boss Height"]
 nozzle_len = V["Nozzle Inlet X"] - V["Nozzle Exit X"]
 liner_depth = V["Liner Back Y"] - back
-front = V["Coupling Nut Start Y"] + V["Coupling Nut Length"]      # end of the coupling nut
-# the motor alone: air fitting to the far side, bolt ends to coupling nut, ground to the top
+front = V["Shaft Nut Start Y"] + V["Shaft Nut Height"]            # front face of the shaft's hex nut
+# the motor alone: air fitting to the far side, bolt ends to the shaft's nut, ground to the top
 overall = (Ro + V["Fitting End X"], front - V["Bolt End Y"], Ro - ground)
 body_print = (2 * Ro, Ro - ground, back + V["Skid Front Y"])       # the largest print: on the bed, and its height
 big_dia = 2 * V["Generator Pulley Outer Radius"]
@@ -75,6 +76,10 @@ PULLEYS = (V["Drive Pulley Diameter"], V["Generator Pulley Diameter"])        # 
 SPAN = DRIVE["centre_distance"] * math.cos(math.radians(DRIVE["lean_deg"]))    # free length of each side of the belt
 DEFLECT_LBF = 4 * DRIVE["fitted_tension_lbf"] * 0.125 / SPAN                 # push at mid-span that moves a side 1/8 in at the fitted tension
 PRINTED = ("Housing Body", "Housing Cover", "Rotor", "Exhaust Liner", "Drive Pulley", "Generator Pulley")
+ACROSS_FLAT = SD["across_flat_in"]                                  # the shaft screw measured across its flat
+FLAT_LEN = V["Shaft Flat Length"]
+FLAT_ROUND = V["Shoulder Length"] - V["Bearing Width"] - 0.02       # the flat may not be longer than this: bearing A runs on the rest
+GEN_GAP = V["Centre Distance"] - Ro - 0.5 * V["Generator Fan Cover Diameter"]   # housing to the generator's largest part
 
 
 def grams(part):
@@ -99,25 +104,30 @@ THROAT_DRILL = drill_name(V["Throat Diameter"])
 # ---------------------------------------------------------------------------- bill of materials
 BOM = [
     # item, description, size, quantity, how it is made / bought
-    (1, "Housing body with skids", "%.2f in diameter x %.2f in deep; skids %.2f in long" % (2 * Ro, back + hc, body_print[2]), 1, "FDM print, PETG, no support, back face on the bed"),
-    (2, "Housing cover", "%.2f in diameter x %.2f in, %.2f in bearing boss" % (2 * Ro, V["End Wall Thickness"], V["Cover Boss Y"] - V["Cover Front Y"]), 1, "FDM print, PETG, no support, inner face on the bed"),
-    (3, "Rotor, %d buckets" % V["Bucket Count"], "%.2f in diameter x %.2f in" % (2 * tip, width + boss), 1, "FDM print, PETG, solid, 0.1 mm layers, flat face on the bed"),
+    (1, "Housing body with skids", "%.2f in diameter x %.2f in deep; skids %s in thick x %.2f in long, each with a %.0f in clamp pad"
+     % (2 * Ro, back + hc, frac(V["Skid Thickness"]), body_print[2], V["Clamp Pad Length"]), 1, "FDM print, PETG, no support, back face on the bed"),
+    (2, "Housing cover, dome ribbing", "%.2f in diameter x %.2f in, %.2f in bearing boss, %d spokes and two rings" % (2 * Ro, V["End Wall Thickness"], V["Cover Boss Y"] - V["Cover Front Y"], V["Stiffening Rib Count"]), 1,
+     "FDM print, PETG, no support, inner face on the bed"),
+    (3, "Rotor, %d buckets" % V["Bucket Count"], "%.2f in diameter x %.2f in, 3/8 in bore with a flat" % (2 * tip, width + boss), 1,
+     "FDM print, PETG, solid, 0.1 mm layers, flat face on the bed. Do not ream the bore"),
     (4, "Exhaust liner, Schwarz P core", "%.2f in diameter x %.2f in" % (2 * Ro, liner_depth), 1, "FDM print, PETG, no support, back face on the bed"),
-    (5, "Drive pulley for the flat belt, flanged", "%.2f in face, %.2f in over the flanges x %.2f in long, 3/8 in bore" % (PULLEYS[0], 2 * V["Drive Pulley Flange Radius"], V["Drive Pulley Length"]), 1,
-     "FDM print, PETG, solid, 0.1 mm layers, no support, front face on the bed"),
+    (5, "Drive pulley for the flat belt, flanged", "%.2f in face, %.2f in over the flanges x %.2f in long, 3/8 in bore with a flat" % (PULLEYS[0], 2 * V["Drive Pulley Flange Radius"], V["Drive Pulley Length"]), 1,
+     "FDM print, PETG, solid, 0.1 mm layers, no support, front face on the bed. Do not ream the bore"),
     (6, "Generator pulley for the flat belt, crowned and flanged", "%.2f in face, %.2f in over the flanges x %.2f in long, %s in bore with %s in keyway"
      % (big_dia, 2 * V["Generator Pulley Flange Radius"], big_len, frac(V["Generator Shaft Diameter"]), frac(V["Generator Key Size"])), 1,
      "FDM print, PETG, 4 walls, 40% infill, no support, back face on the bed"),
     (7, "Nozzle", "%s in square x %.2f in, 1/4-18 NPT inlet, %.4f in throat" % (frac(V["Nozzle Bar Size"]), nozzle_len, V["Throat Diameter"]), 1, "Machined, 6061-T6 cold finished bar, 3 axis mill, see nozzle_drawing.pdf"),
-    (8, "Shoulder screw (the shaft), alloy steel", "%s in shoulder x %s in long, 5/16-18 thread" % (frac(V["Shaft Diameter"]), frac(V["Shoulder Length"])), 1, "Purchased"),
+    (8, "Shoulder screw (the shaft), alloy steel", "%s in shoulder x %s in long, 5/16-18 thread" % (frac(V["Shaft Diameter"]), frac(V["Shoulder Length"])), 1,
+     "Purchased, then one flat cut on its shoulder: %.3f in across, %.2f in long from the thread end (shaft_flat_drawing.pdf). 18-8 stainless is strong enough too, and files easily"
+     % (ACROSS_FLAT, FLAT_LEN)),
     (9, "Ball bearing R6-2Z, shielded", "3/8 x 7/8 x 9/32 in", 2, "Purchased"),
     (10, "Flat washer, 5/16 SAE", "0.344 ID x %.3f OD x %.3f in" % (V["Shaft Washer Diameter"], V["Shaft Washer Thickness"]), 1, "Purchased. On the front face of the drive pulley"),
     (11, "Split lock washer, 5/16", "0.322 ID x %.3f OD x %.3f in" % (V["Shaft Lock Washer Diameter"], V["Shaft Lock Washer Thickness"]), 1, "Purchased"),
-    (12, "Coupling nut, 5/16-18", "%s in hex x %s in long" % (frac(V["Coupling Nut Width"]), frac(V["Coupling Nut Length"])), 1, "Purchased. Check the hex: 7/16 in ones are sold too"),
+    (12, "Hex nut, 5/16-18, grade 5", "%s in hex x %s in high" % (frac(V["Shaft Nut Width"]), frac(round(V["Shaft Nut Height"] * 64) / 64)), 1, "Purchased. A standard finished hex nut"),
     (13, "Hex head cap screw, 1/4-20, grade 5", "%s in long" % frac(V["Bolt Length"]), 4, "Purchased. Housing bolts"),
-    (14, "Hex head cap screw, 1/4-20, grade 5, full thread", "%s in long" % frac(V["Set Screw Length"]), 1, "Purchased. Set screw of the generator pulley"),
+    (14, "Hex head cap screw, 1/4-20, grade 5, full thread", "%s in long" % frac(V["Set Screw Length"]), 2, "Purchased. The two set screws of the generator pulley"),
     (15, "Flat washer, 1/4 SAE", "0.281 ID x %.3f OD x %.3f in" % (V["Washer Outer Diameter"], V["Washer Thickness"]), 8, "Purchased"),
-    (16, "Lock nut, nylon insert, 1/4-20", "7/16 in hex x %s in" % frac(V["Nut Height"]), 5, "Purchased. Four on the housing bolts, one captive in the generator pulley"),
+    (16, "Lock nut, nylon insert, 1/4-20", "7/16 in hex x %s in" % frac(V["Nut Height"]), 6, "Purchased. Four on the housing bolts, two captive in the generator pulley"),
     (17, "Flat belt, endless, rubber or urethane faced on a cord or fabric core", "%s in wide x %s in thick, %s in inside length" % (frac(DRIVE["width_in"]), frac(DRIVE["thickness_in"]), ch.fmt(DRIVE["belt_inside_in"])), 1,
      "Purchased. Rated for %.0f lbf of working tension or more. Not a plain stretch belt of urethane alone: at this size it cannot be fitted tight enough to carry the power" % math.ceil(DRIVE["tight_side_lbf"])),
     (18, "Push-to-connect fitting, straight, nickel-plated brass", "1/4 in tube x 1/4 NPT male", 1,
@@ -126,7 +136,7 @@ BOM = [
 N_PRINTED = 6
 FEELER = V["Snout Clearance"] - 0.010
 TOOLS = ["two 7/16 in wrenches", "torque wrench (10 to 30 in lbf) with 7/16 and 1/2 in sockets", "3/16 in hex key", "1/2 in wrench", "9/16 in wrench", "vice",
-         "3/8 in reamer with a tap wrench", "5/8 in drill (the generator pulley's bore)", "9/32 and 1/16 in drills (bolt holes and liner holes that print small)",
+         "the mill, a bench grinder or a 10 in mill file (the flat on the shaft screw)", "5/8 in drill (the generator pulley's bore)", "9/32 and 1/16 in drills (bolt holes and liner holes that print small)",
          "3/16 in square needle file (the keyway)", "calipers", "a 13/16 in socket or a short piece of 3/4 in tube (to press on a bearing's outer ring)",
          "%.3f in feeler gauge" % FEELER, "12 in steel rule (the straightedge)", "paint marker", "knife",
          "%s drill (its shank is the pin gauge for the throat)" % THROAT_DRILL]
@@ -134,7 +144,8 @@ TOOLS = ["two 7/16 in wrenches", "torque wrench (10 to 30 in lbf) with 7/16 and 
 BRING = ("a second push-to-connect fitting like item 18 for the manifold's 1/4 NPT outlet, and 2 ft of 1/4 in OD nylon tube with a 0.17 in bore or more, "
          "rated 250 psi (the specs do not say who brings the tube; a 1/8 in bore tube would choke the motor); "
          "a spare 3/16 in square key, 1-3/8 in long; thread sealant; two 1/4 in hex head screws with washers for the hold-down slots "
-         "(bolts and nuts through the bench if it can be drilled); ring terminals for the load leads; "
+         "(bolts and nuts through the bench if it can be drilled; the skids are %s in thick), or two C-clamps for the pads on the ends of the skids; "
+         "ring terminals for the load leads; " % frac(V["Skid Thickness"]) +
          "a guard: 3/4 in plywood or 1/4 in polycarbonate round the plane of the wheel, 2 in wider than the housing on each side and open only "
          "away from people, and a cover over the belt; a tachometer for the first run; eye and ear protection")
 ORGANISERS = "the generator (Baldor CDP3450) with its key, the load resistors, the manifold and the oscilloscope"
@@ -194,6 +205,17 @@ def picture(name, max_px=1100, ground="#FFFFFF", crop=True, quality=86):
 def img(name, alt, cls="", **kw):
     src = picture(name, **kw)
     return "<img class='%s' src='%s' alt='%s'>" % (cls, src, alt) if src else "<div class='missing'>picture %s not rendered</div>" % name
+
+
+def sheet(name, alt, max_px=1500):
+    """A drawing sheet from docs/ as an embedded picture."""
+    im = Image.open(os.path.join(HERE, name + ".png")).convert("RGB")
+    if max(im.size) > max_px:
+        k = max_px / max(im.size)
+        im = im.resize((int(im.width * k), int(im.height * k)), Image.LANCZOS)
+    buf = io.BytesIO()
+    im.save(buf, "PNG", optimize=True)
+    return "<img src='data:image/png;base64,%s' alt='%s' style='margin-top:.1in;border:1px solid #C8C4BF'>" % (base64.b64encode(buf.getvalue()).decode(), alt)
 
 
 CSS = """
@@ -397,15 +419,19 @@ def report():
         ("Load bank: 6 x 1, 4 x 10 and 2 x 33 ohm, 1,000 W each, in series and parallel",
          "%s ohm from %d resistors: %s. At most %.0f W in any one." % (ch.fmt(round(LOAD["ohm"], 2)), LOAD["resistors"], LOAD["wiring"], LOAD["worst_resistor_W"])),
         ("Coupling prepared by the builder for the generator's shaft: 0.6245 to 0.6250 in, 2.06 in long, 3/16 in square key 1.38 in long",
-         "A printed pulley %.2f in long with a %.3f in bore and a %.3f in keyway, opened to a sliding fit with a 5/8 in drill and a file; a screw in a "
-         "captive lock nut bears on the key." % (big_len, V["Generator Shaft Diameter"] + V["Pulley Bore Clearance"], V["Generator Key Size"] + V["Pulley Bore Clearance"])),
+         "A printed pulley %.2f in long with a %.3f in bore and a %.3f in keyway, opened to a sliding fit with a 5/8 in drill and a file. The key drives it; two "
+         "screws in captive lock nuts, a quarter turn apart, hold it: one on the key, one on the shaft."
+         % (big_len, V["Generator Shaft Diameter"] + V["Pulley Bore Clearance"], V["Generator Key Size"] + V["Pulley Bore Clearance"])),
         ("Shaft centre 3.44 to 3.50 in above the generator's feet",
-         "With a belt the shafts need not be level: on the same surface the motor's is %.2f in higher, and the shafts are %.2f in apart." % (V["Generator Drop"], V["Centre Distance"])),
+         "With a belt the shafts need not be level: on the same surface the motor's is %.2f in higher, and the shafts are %.2f in apart. The generator is modelled to "
+         "Baldor's drawing 34LY5990 (%.2f in body, %.2f in fan cover, %.2f in long behind its face, six foot slots %.2f in apart): the housing clears it by %.2f in."
+         % (V["Generator Drop"], V["Centre Distance"], V["Generator Body Diameter"], V["Generator Fan Cover Diameter"], V["Generator Frame Length"],
+            V["Generator Foot Spacing"], GEN_GAP)),
     ]
     p1 = """
 <div class='eyebrow'>Hackallax air motor · design report · %(date)s</div>
 <h1>A single-jet Pelton air turbine,<br>belted to the 1 hp generator.</h1>
-<p class='lede'>Six printed parts, one machined nozzle, one flat belt and standard inch hardware. A compressed air jet drives %(an1)s %(n)d bucket printed
+<p class='lede'>Six printed parts, one machined nozzle, one flat belt and standard inch hardware (one flat is cut on the shaft screw). A compressed air jet drives %(an1)s %(n)d bucket printed
 rotor inside a round housing %(dia).2f in across; a %(d2).2f in pulley on the organisers' generator is belted to a %(d1).2f in one on the shaft. Sized for
 their rig as given on %(specs)s. All of it prints flat on the bed without support (largest %(bx).0f x %(bz).0f mm; %(plastic).0f g of PETG if solid).
 <b>Nothing has been built or tested: every performance number here is a model prediction</b>, and what the specs leave open is assumed and listed on page 3.</p>
@@ -461,9 +487,11 @@ their rig as given on %(specs)s. All of it prints flat on the bed without suppor
         ("Flat belt", "%.0f m/s, %.0f lbf pull" % (DRIVE["belt_speed_m_s"], DRIVE["belt_pull_lbf"]),
          "fitted at %.0f lbf a side for a friction of %.1f on %.0f degrees of wrap (tight side %.0f lbf). It slips above %.0f lbf of pull. Shaft load %.0f lbf, %.2f in out from bearing B"
          % (DRIVE["fitted_tension_lbf"], DRIVE["friction"], DRIVE["wrap_deg"], DRIVE["tight_side_lbf"], DRIVE["slip_pull_lbf"], DRIVE["shaft_load_lbf"], DRIVE["overhang"])),
-        ("Shaft clamp, %.0f in lbf on the nut" % CLAMP["nut_torque_in_lbf"], "%.0f in lbf by friction" % CLAMP["friction_capacity_in_lbf"],
-         "%.1f in lbf running. The printed faces in the stack are at %.0f%% of strength and creep: tighten twice, check after each run"
-         % (CLAMP["running_torque_in_lbf"], 100 * CLAMP["face_stress_over_strength"])),
+        ("Rotor and pulley on the shaft", "a flat, not friction",
+         "the shaft screw's flat sits under a land in each bore. The rotor's land starts to yield at %.0f in lbf and would shear at %.0f; the wheel gives %.1f running and "
+         "%.1f at a standstill, and the belt slips at %.1f. The nut (%.0f in lbf) only holds the stack endwise"
+         % (SD["rotor"]["starts_to_yield_in_lbf"], SD["rotor"]["shears_off_in_lbf"], SD["running_torque_in_lbf"], SD["stall_torque_in_lbf"],
+            SD["belt_slip_torque_in_lbf"], CLAMP["nut_torque_in_lbf"])),
         ("Hold-down screw of the far skid", "%.0f lbf" % F["uplift"],
          "running or not: the belt's %.0f lbf at shaft height tries to tip the motor toward the generator" % DRIVE["shaft_load_lbf"]),
         ("Exhaust back pressure", "%.2f psi" % P["back_pressure_psi"], "tank full; %.0f ft/s at the liner outlet; it costs %.1f%% of the power" % (P["duct_speed_ft_s"], 100 * LN["back_pressure_cost"])),
@@ -488,8 +516,7 @@ brushes %(brush).0f V; only V&sup2;/R in the resistor is scored. Rotor stress is
   <p class='cap'>The wheel is at speed in about %(tpk).0f s; then the power falls with the tank, from %(psig).0f to %(pend).0f psig (%(n0).0f to %(n1).0f psig at the nozzle). %(ek).1f kJ reaches the resistor in 30 s.</p></div>
 </div>
 <p>A multi-objective genetic algorithm (Dakota MOGA, %(evals)s evaluations, started from the best samples) maximised the two scores together under %(nlim)d
-limits. Its front is narrow: %(front)s. Its middle point was rounded to drill sizes, a pulley in steps of 0.05 in and a load the resistor bank makes from few resistors, then
-polished on that grid. The hose and tube cost about half the pressure at this flow (%(flow).0f SCFM at the start); a shorter hose or a second tube would raise both
+limits. Its front is narrow: %(front)s. %(held)s The hose and tube cost about half the pressure at this flow (%(flow).0f SCFM at the start); a shorter hose or a second tube would raise both
 scores. <b>One limit sets the size:</b> if the belt comes off on a full tank, the rotor at its free-run speed must stay a factor %(frs).2f below the
 print's strength. Without it the optimum is a %(freedia).1f in wheel scoring %(freeavg).0f W and %(freepk).0f W that would reach %(freerpm)s rpm unloaded against
 a burst estimate of %(freeburst)s rpm. With it: %(avg).0f W and %(peak).0f W, so %(cost).0f%% of the score is the price of that limit.</p>
@@ -503,6 +530,10 @@ a burst estimate of %(freeburst)s rpm. With it: %(avg).0f W and %(peak).0f W, so
            front="%d points from %.0f to %.0f W average and %.0f to %.0f W best second" % (
                len(CHOSEN["pareto"]), min(r["average_W"] for r in CHOSEN["pareto"]), max(r["average_W"] for r in CHOSEN["pareto"]),
                min(r["peak_W"] for r in CHOSEN["pareto"]), max(r["peak_W"] for r in CHOSEN["pareto"])),
+           held=("The wheel, nozzle and belt are held at the sizes of the study of 2 December and polished on the grid of makeable sizes (bucket count, angle, drills, "
+                 "resistors); the study's own middle point on this model, a %.2f in wheel on a %s in belt, scores %.0f and %.0f W: %.1f%% more."
+                 % (2 * STUDY["tip_radius"], ch.fmt(STUDY["belt_inside_in"]), STUDY["average_W"], STUDY["peak_W"], 100 * (STUDY["average_W"] / P["average_W"] - 1)))
+           if STUDY else "Its middle point was rounded to drill sizes, a pulley in steps of 0.05 in and a load the resistor bank makes from few resistors, then polished on that grid.",
            frs=HW["free_run_safety"], avg=P["average_W"], peak=P["peak_W"],
            cost=100 * (1 - P["average_W"] / FREE["average_W"]), freeavg=FREE["average_W"], freepk=FREE["peak_W"], freedia=2 * FREE["tip_radius"],
            freerpm=ch.fmt(round(FREE["free_run_rpm"], -2)), freeburst=ch.fmt(round(FREE["burst_rpm"], -2)),
@@ -512,13 +543,15 @@ a burst estimate of %(freeburst)s rpm. With it: %(avg).0f W and %(peak).0f W, so
     fits = [
         ("Bearing in printed seat", "0.875 in bearing, %.3f in seat, %d crush ribs %.3f in proud of the bearing a side" % (2 * V["Seat Radius"], V["Crush Rib Count"], V["Crush Rib Interference"] / 2),
          "Grips if the seat prints 0.004 in large, clears between the ribs if it prints 0.004 in small."),
-        ("Bearings, rotor and drive pulley on the shaft", "0.3750 in bores on a 0.371 to 0.373 in shoulder; rotor and pulley bores printed %.3f in under, then reamed" % V["Bore Ream Allowance"],
-         "Slip fits, clamped endwise by the nut; the shoulder stops %.2f in short of the pulley's face, which covers the stack's tolerances." % V["Clamp Gap"]),
+        ("Bearings, rotor and drive pulley on the shaft", "0.3750 in bearings on a 0.371 to 0.373 in shoulder; rotor and pulley bores printed %.3f in, not reamed, each with a land %.3f in off the screw's flat (%.3f in across)"
+         % (2 * V["Shaft Bore Radius"], V["Flat Clearance"], ACROSS_FLAT),
+         "Slip fits. The flat turns the pulley; the nut clamps the stack endwise and the shoulder stops %.2f in short of the pulley's face. The rotor's land is in the front of its hub, "
+         "where the spin stress at the bore is %.0f%% of its peak." % (V["Clamp Gap"], 100 * FE["land"]["hoop_psi"] / FE["land"]["bore_peak_psi"])),
         ("Flat belt on its pulleys", "both pulleys: a face %.2f in wider than the belt between two flanges %.2f in high; the large one has %.3f in of crown as well"
          % (2 * V["Pulley Face Margin"], V["Pulley Flange Height"], V["Pulley Crown Height"]),
          "The belt climbs to the crown and stays there; the flanges only catch it if it wanders, and it cannot run off either pulley. Nothing fine to print."),
         ("Generator pulley on its shaft", "bore %.3f in on a 0.6245 to 0.6250 in shaft; keyway %.3f in for the 3/16 in key" % (V["Generator Shaft Diameter"] + V["Pulley Bore Clearance"], V["Generator Key Size"] + V["Pulley Bore Clearance"]),
-         "Holes print small: opened with a 5/8 in drill and a file until it slides. The set screw bears on the key, in a captive lock nut."),
+         "Holes print small: opened with a 5/8 in drill and a file until it slides. The key drives; two set screws in captive lock nuts hold it, one on the key and one on the shaft."),
         ("Rotor in casing", "%.2f in at the tips, %.3f in beside rim and buckets, %.2f in to the nozzle's nose" % (V["Tip Clearance"], V["Side Clearance"], V["Snout Clearance"]),
          "The rim rolls and grows as it spins (page 2): these still clear with the belt off."),
         ("Nozzle in slot", "%s in bar on the slot floor, %.3f in under the cover, four ribs at %.3f in a side" % (bar, V["Nozzle Clamp Gap"], V["Crush Rib Interference"] / 2),
@@ -586,7 +619,7 @@ at the assumed windage, past it in %(burst).0f%% of the sample, and the housing 
 
 
 # ---------------------------------------------------------------------------- assembly instructions
-STEP_TITLES = ["Bearing A, and the two bores", "Air fitting and nozzle", "Shaft, rotor and bearing B", "Cover", "Drive pulley and nut",
+STEP_TITLES = ["Bearing A, and the shaft's flat", "Air fitting and nozzle", "Shaft, rotor and bearing B", "Cover", "Drive pulley and nut",
                "Liner and the four bolts", "Generator pulley, belt and hold-downs"]
 
 
@@ -598,12 +631,14 @@ def assembly():
         ("step1", STEP_TITLES[0],
          "Press one bearing into the boss inside the housing body until it sits on the back wall. Push on its outer ring only, with the 13/16 in socket "
          "or the piece of tube, by hand or in the vice over a flat block behind the wall: the six ribs in the seat give as it goes in. Do not press the "
-         "other bearing into the cover; it goes on the shaft in step 3. Ream the rotor bore and the drive pulley bore with the 3/8 in reamer, by hand, "
-         "so both slide on the shoulder screw.",
-         ["Housing body (1), one bearing (9), rotor (3), drive pulley (5)"],
-         "The bearing is square in its seat, turns freely and stands %.3f in proud of its boss. Balance: put the rotor on the shoulder screw between the "
+         "other bearing into the cover; it goes on the shaft in step 3. Cut the flat on the shoulder screw (page 1, and shaft_flat_drawing.pdf) and try the "
+         "rotor and the drive pulley on it: each has a flat in its bore and slides on only when that meets the screw's. Do not ream or drill either bore: "
+         "the flat in it is what drives.",
+         ["Housing body (1), one bearing (9), shoulder screw (8), rotor (3), drive pulley (5)"],
+         "The bearing is square in its seat, turns freely and stands %.3f in proud of its boss. The screw measures %.3f in across its flat, and the rotor and "
+         "the pulley slide right along it by hand and turn on it by a degree or two, no more. Balance: put the rotor on the shoulder screw between the "
          "two bearings, rest the bearings on two level rules and let it roll. It should stop anywhere; if it always stops the same way up, scrape the "
-         "backs of the low buckets until it does not." % V["Side Clearance"]),
+         "backs of the low buckets until it does not." % (V["Side Clearance"], ACROSS_FLAT)),
         ("step2", STEP_TITLES[1],
          "Hold the nozzle bar in the vice and thread the push-to-connect fitting into it with sealant, two turns past hand tight (9/16 in wrench). "
          "Stand the body on its skids. Press the nozzle into its slot from the front, nose toward the chamber and notch toward the shaft, hard "
@@ -612,9 +647,9 @@ def assembly():
          "The bar's front face is flush with the body's front face to the touch (%.3f in under), the same at both ends, and never proud. The notch lines "
          "up with the bolt hole." % V["Nozzle Clamp Gap"]),
         ("step3", STEP_TITLES[2],
-         "From the back, push the shoulder screw through bearing A. From the front, slide on the rotor with its flat face (the one without the dish) "
-         "toward bearing A, then the second bearing, up against the boss on the rotor's hub. The rotor fits the other way round too, and then it will "
-         "not run: look at the check.",
+         "From the back, push the shoulder screw through bearing A and turn its flat uppermost. From the front, slide on the rotor with its flat face "
+         "(the one without the dish) toward bearing A, turning it until the flat in its bore meets the screw's and it goes right home; then the second "
+         "bearing, up against the boss on the rotor's hub. The rotor goes on only this way round: the other way its flat stops it short.",
          ["Shoulder screw (8), rotor (3), bearing (9)"],
          "The open side of the cups at the bottom faces the nozzle. A %.3f in feeler passes between the nozzle's nose and the bucket tips." % FEELER),
         ("step4", STEP_TITLES[3],
@@ -624,13 +659,15 @@ def assembly():
          "The cover sits flat all round and its four holes line up with the body's. If it will not go flat, the printed lip in front of its bearing "
          "seat has sagged: trim it with the knife."),
         ("step5", STEP_TITLES[4],
-         "Slide the drive pulley onto the shaft, neck first, through the cover until the neck meets bearing B. Look at the end of the screw's shoulder "
-         "inside the pulley: it must be below the pulley's front face (%.2f in; 0.02 in at the least), or the nut would clamp the shoulder and not the "
-         "stack. Then the flat washer, the lock washer and the coupling nut. Hold the screw from the back with the 3/16 in hex key and tighten the nut "
-         "to %.0f in lbf. Wait a quarter of an hour, tighten it to %.0f in lbf again, and put a paint line across nut, washer and pulley."
+         "Slide the drive pulley onto the shaft, neck first, turning it until the flat in its bore meets the screw's, through the cover until the neck "
+         "meets bearing B. Look at the end of the screw's shoulder inside the pulley: it must be below the pulley's front face (%.2f in; 0.02 in at the "
+         "least), or the nut would clamp the shoulder and not the stack. Then the flat washer, the lock washer and the hex nut. Hold the screw from the "
+         "back with the 3/16 in hex key and tighten the nut to %.0f in lbf. Wait a quarter of an hour, tighten it to %.0f in lbf again, and put a paint "
+         "line across nut, washer and pulley. The flat is what turns the pulley; the nut only keeps the stack together."
          % (V["Clamp Gap"], CLAMP["nut_torque_in_lbf"], CLAMP["nut_torque_in_lbf"]),
-         ["Drive pulley (5), flat washer (10), lock washer (11), coupling nut (12)"],
-         "The rotor and pulley turn together, freely, and coast. The pulley's back flange clears the cover's boss by about %.2f in."
+         ["Drive pulley (5), flat washer (10), lock washer (11), hex nut (12)"],
+         "The rotor and pulley turn together, freely, and coast. Hold the pulley and push a bucket round through the exhaust window in the back wall: "
+         "the rotor gives a degree or two and stops dead. The pulley's back flange clears the cover's boss by about %.2f in."
          % (V["Drive Pulley Neck Length"] - V["Bearing End Float"] - V["End Wall Thickness"])),
         ("step6", STEP_TITLES[5],
          "Hold the liner against the back of the body, perforated face toward the body, outlet slot up and foot down. Put the four bolts through from "
@@ -640,56 +677,67 @@ def assembly():
          ["Exhaust liner (4), four bolts (13), eight washers (15), four lock nuts (16)"],
          "The nozzle cannot be pulled out. The rotor still spins freely; if it drags, loosen the bolts, spin it, and tighten them again. The hex key "
          "still reaches the shaft screw through the hole in the middle of the liner."),
-        (("step7", "pulleys"), STEP_TITLES[6],
+        (("step7", "pulleys", "stand"), STEP_TITLES[6],
          "Try the generator pulley on the generator's shaft without the key: it must slide on by hand. If not, turn the 5/8 in drill through its bore "
-         "by hand and file the keyway. Drop the fifth lock nut into the pocket in the hub, nylon ring toward the shaft, and start the short screw into "
-         "it. Lay the belt round the pulley, between its flanges. With the key in the shaft, uppermost, slide the pulley on with the belt hanging "
-         "from it, hub outward, until the hub's end is level with the shaft's end; tighten the screw onto the key to %.0f in lbf more than the lock "
-         "nut's own drag.</p><p>Stand the motor beside the generator on the same surface, shafts parallel, the generator on the side away from the air "
+         "by hand and file the keyway. Drop a lock nut into each of the two pockets in the hub, nylon ring toward the shaft, and start a short screw "
+         "into each. Lay the belt round the pulley, between its flanges. With the key in the shaft, uppermost, slide the pulley on with the belt hanging "
+         "from it, hub outward, until the hub's end is level with the shaft's end. Tighten the screw over the key first, then the one a quarter turn "
+         "round, which bears on the shaft from the flat on the hub: each to %.0f in lbf more than its lock nut's own drag. The key carries the torque; "
+         "the two screws stop the pulley walking along the shaft and take up its play.</p><p>Stand the motor beside the generator on the same surface, shafts parallel, the generator on the side away from the air "
          "inlet, about 3/8 in closer than it will run. Lift the free end of the belt over the drive pulley's front flange and onto its face: both "
          "pulleys have flanges and the belt does not stretch, so it only goes on while the motor is close. Move the motor out to %.2f in between shaft "
          "centres (the motor's shaft stands %.2f in higher) and start a 1/4 in hex head screw with a washer in the middle of each skid's slot, "
          "holding the slack belt aside for the one on the generator's side."
          "</p><p>Lay the steel rule across the front faces of the two pulleys, below "
          "the nut and the hub: both faces touch it when the pulleys are in line. Slide the motor away from the generator until the belt is taut and "
-         "tighten both screws from the front with the 7/16 in wrench: a flat belt needs to be much tighter than a toothed one. Fit the guards. Push the air "
-         "tube into the fitting until it stops, and pull on it."
-         % (over, V["Centre Distance"], V["Generator Drop"]),
-         ["Generator pulley (6), short screw (14), lock nut (16), belt (17); hold-down screws, tube and guards (to bring)"],
+         "tighten both screws from the front with the 7/16 in wrench: a flat belt needs to be much tighter than a toothed one. On a bench that cannot be "
+         "drilled, close a C-clamp on the flat pad at the front end of each skid instead (%.0f in long, %s in thick); on the generator's side put the "
+         "clamp's screw under the bench, because the belt passes over that pad. The generator has to be fixed down as well: its base has six %.2f in "
+         "slots, %.2f in apart across the shaft. Fit the guards. Push the air tube into the fitting until it stops, and pull on it."
+         % (over, V["Centre Distance"], V["Generator Drop"], V["Clamp Pad Length"], frac(V["Skid Thickness"]), V["Generator Foot Slot Width"], V["Generator Foot Spacing"]),
+         ["Generator pulley (6), two short screws (14), two lock nuts (16), belt (17); hold-down screws or clamps, tube and guards (to bring)"],
          "The belt is tight enough when about %.1f lbf at the middle of one side moves it 1/8 in: that is %.0f lbf in each side, which it needs to "
-         "carry the power without slipping. Turned by hand it settles on the generator pulley's crown and touches none of the four flanges. The screw of the skid on "
+         "carry the power without slipping. Turned by hand it settles on the generator pulley's crown and touches none of the four flanges. The screw or clamp of the skid on "
          "the air inlet's side holds the motor down against %.0f lbf: it must bite."
          % (DEFLECT_LBF, DRIVE["fitted_tension_lbf"], F["uplift"])),
     ]
     od_big = 2 * V["Generator Pulley Outer Radius"]
+    first_bullets = (
+        "<li><b>The flat on the shaft screw</b> (shaft_flat_drawing.pdf): one flat on the shoulder, from its thread end, %.2f in long (up to %.2f; bearing A runs on "
+        "the rest) and deep enough that the screw measures %.3f in across it (%.3f at the least). Mill it in the vice the nozzle was cut in, or grind or file it "
+        "with the hex nut run up against the shoulder: the nut guards the thread and stops the file. Break its edges.</li>"
+        "<li><b>Test prints first:</b> the drive pulley (its bore is the gauge for the rotor's: it must slide along the flatted screw by hand), the front 1 in of the "
+        "generator pulley's hub (bore, keyway, both nut pockets and screw holes, tried on the real shaft, key and nuts), one bearing seat, one bucket.</li>"
+        % (FLAT_LEN, math.floor(FLAT_ROUND * 20) / 20, ACROSS_FLAT, ACROSS_FLAT - 0.008))
     head = """
 <div class='eyebrow'>Hackallax air motor · assembly instructions · %s</div>
 <h1>Seven steps, four bolts, one belt.</h1>
 <p class='lede'>The shaft and rotor go together in the open body, where you can see them; then the cover, the drive pulley and the liner; then the belt to the generator.
 Nothing here has been built or tested yet: speeds, forces and print times are predictions and estimates.</p>
 <div class='cols'><div>%s<p class='cap'>Exploded view of the motor, laid out along the shaft. Colours match the pictures in each step.</p>
-<p><b>Tools:</b> %s.</p></div>
+<p><b>Tools:</b> %s.</p>%s<p class='cap'>The one change to a bought part: a flat on the shoulder of the shaft screw (shaft_flat_drawing.pdf). The rotor and the drive pulley each have a matching flat in their bore, so neither can slip on the shaft.</p></div>
 <div><h3>Print settings</h3>
 <ul><li>PETG, 0.4 mm nozzle, Arachne walls (the default), seams set to random. Allow about a day and a half of printer time (an estimate).</li>
 <li><b>Rotor and drive pulley:</b> solid, 0.1 mm layers. Rotor flat face on the bed; pulley front face on the bed, with a minimum layer time for its neck. Each upper cup roof of the rotor is a steep overhang (%.0f degrees from level): print one bucket first.</li>
 <li><b>Body:</b> back face down, skids up. <b>Cover:</b> inner face down. <b>Liner:</b> back face down. <b>Generator pulley:</b> back face down. 0.2 mm layers, 4 walls, 40%% infill, no support. The largest is %.0f x %.0f mm on the bed.</li>
 <li><b>Liner:</b> its core is geometry, not infill. Check the %.3f in sheets printed solid and the facesheet holes are open (clear them with the 1/16 in drill).</li></ul>
 <h3>Before you start</h3>
-<ul><li><b>Test prints first:</b> the front 1 in of the generator pulley's hub (bore, keyway, nut pocket and screw hole, tried on the real shaft, key and nut), one bearing seat, one bucket, the drive pulley.</li>
+<ul>%s
 <li>The belt drives by friction. Wipe the belt and both pulley faces with alcohol, and keep oil and dust off them. The generator pulley's face (%.2f in across) should feel smooth along the belt's way: take sharp layer lines off with fine paper, the crown stays. Its front flange is coned underneath so it prints without support; trim any strings from the flanges.</li>
 <li>Measure the nozzle bar: %s in within 0.003 in, both ways. The shank of a %s drill (%.4f in) should just pass the throat. Blow the bore out.</li>
 <li>Check each bearing seat and the nozzle slot for strings. Do not sand the ribs. Run the 9/32 in drill through the bolt holes if a bolt will not pass.</li>
 <li>Every part has to be made during the event: start the test prints first, then the rotor, the body and the liner, which are the long prints.</li></ul></div></div>
-""" % (DATE, img("exploded", "Exploded view", "small", max_px=1100, ground="#F6F2EF"), "; ".join(TOOLS), V["Bucket Exit Angle"],
-       body_print[0] * 25.4, body_print[1] * 25.4, V["TPMS Wall Thickness"], od_big, bar, THROAT_DRILL, V["Throat Diameter"])
+""" % (DATE, img("exploded", "Exploded view", "small", max_px=1100, ground="#F6F2EF"), "; ".join(TOOLS), sheet("shaft_flat_drawing", "The flat on the shaft screw"), V["Bucket Exit Angle"],
+       body_print[0] * 25.4, body_print[1] * 25.4, V["TPMS Wall Thickness"], first_bullets, od_big, bar, THROAT_DRILL, V["Throat Diameter"])
     parts_page = ("<div class='eyebrow'>Parts</div><h2 style='border:0;margin-top:.12in'>%d parts in %d line items</h2>%s"
                   "<p class='cap'><b>To bring as well, not parts of the motor:</b> %s.</p><p class='cap'><b>The organisers':</b> %s.</p>"
                   % (sum(r[3] for r in BOM), len(BOM), bom_table(), BRING, ORGANISERS))
     body = []
     for i, (pic, name, text, used, check) in enumerate(steps):
-        pics = "".join(img(one, name, "stepimg", max_px=900, ground="#F6F2EF") for one in ((pic,) if isinstance(pic, str) else pic))
-        if not isinstance(pic, str):
-            pics += "<p class='cap'>Below: the two pulleys and the belt alone. Their front faces are in one plane; the rule lies across them under the nut and the hub.</p>"
+        captions = {"pulleys": "Above: the two pulleys and the belt alone. Their front faces are in one plane; the rule lies across them under the nut and the hub.",
+                    "stand": "Above: the skids. A slot for a hold-down screw beside each gusset, and a flat pad for a C-clamp beyond it."}
+        pics = "".join(img(one, name, "stepimg", max_px=900, ground="#F6F2EF") + ("<p class='cap'>%s</p>" % captions[one] if one in captions else "")
+                       for one in ((pic,) if isinstance(pic, str) else pic))
         body.append("<div class='step'><div>%s</div><div><div class='num'>%d</div><h3>%s</h3><p>%s</p><p><b>Parts:</b> %s</p><p><b>Check:</b> %s</p></div></div>"
                     % (pics, i + 1, name, text, "; ".join(used), check))
     tail = """
@@ -701,7 +749,7 @@ the wheel and of the belt, wear eye and ear protection, keep a hand on the air v
 <h3>Before every run</h3>
 <ul><li><b>Load:</b> ask for %(ohm)s ohm: %(wiring)s. Fix the leads with ring terminals and check from the generator's terminals that the meter reads the load, not an open circuit. Treat the terminals as live: about %(volts).0f V in the run.</li>
 <li><b>Air:</b> the tube is pushed home in both fittings and holds when pulled; tie it down near the motor. Vent the line before pulling a tube out.</li>
-<li><b>Belt and screws:</b> %(deflect).1f lbf at the middle of one side of the belt moves it 1/8 in, no more; the paint line on the coupling nut has not moved; the four lock nuts, the set screw and the two hold-down screws are tight. The plastic creeps: check each time. The coupling nut can be tightened with the liner on: the hex key goes in through the hole in its middle.</li>
+<li><b>Belt and screws:</b> %(deflect).1f lbf at the middle of one side of the belt moves it 1/8 in, no more; the paint line on the shaft's hex nut has not moved; the four lock nuts, the two set screws and the two hold-downs (screws or clamps) are tight. The plastic creeps: check each time. The hex nut can be tightened with the liner on: the hex key goes in through the hole in its middle.</li>
 <li><b>Guard:</b> 3/4 in plywood or 1/4 in polycarbonate round the plane of the wheel, 2 in wider than the housing each side, and a cover over the belt.</li>
 <li><b>Start:</b> open the valve a crack and see volts on the oscilloscope before opening it fully. No volts with the wheel turning means the load is open or the belt is off: shut the air. A belt that slips is a lost load too: if the wheel's note rises while the volts fall, shut the air and tighten the belt.</li></ul>
 <h3>First run</h3>

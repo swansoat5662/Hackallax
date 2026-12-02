@@ -233,7 +233,15 @@ def belt(d, perf, hw):
 
 
 def main(source):
-    d, perf, record = build(source.get("design", source))
+    optimum = None
+    if params.HELD_DESIGN and "pareto" in source:
+        # the study's own compromise point, rounded and polished, for comparison only
+        od, op, _ = build(source["design"])
+        optimum = {"design": od, **{k: op[k] for k in ("average_W", "peak_W", "speed_rpm", "tip_radius")},
+                   "belt_inside_in": belt(od, op, params.HW)["belt_inside_in"]}
+        d, perf, record = build(dict(params.HELD_DESIGN))
+    else:
+        d, perf, record = build(source.get("design", source))
     hw = params.HW
     gen = params.GENERATORS[params.DRIVE["generator"]]
     # Feed bore: the next drill at or above feed_ratio throats. Nose: the next 1/16 in
@@ -278,6 +286,8 @@ def main(source):
         "design": d,
         # the same design, held as built: what the robustness study keeps fixed
         "design_frozen": dict(d),
+        # what the Dakota study, run on this model, would have chosen, when the design is held from an earlier revision
+        "study_optimum": optimum,
         "polish": record,
         "performance": perf,
         "rig": params.RIG, "coef": params.COEF, "hardware": hw,
@@ -303,12 +313,20 @@ def main(source):
             "centre_distance": drive["centre_distance"], "pulley_flange_height": dp["flange_height"], "crown_height": dp["crown_height"],
             "shoulder_length": shoulder, "hub_boss_height": hw["hub_boss"], "hub_boss_radius": hw["hub_boss_radius"], "clamp_gap": hw["clamp_gap"],
             "snout_clearance": hw["snout_clearance"], "web_min_ratio": hw["web_min_ratio"],
+            "splitter_land": hw["splitter_edge"],
+            "shaft_flat_depth": hw["shaft_flat_depth"], "shaft_flat_length": hw["shaft_flat_length"],
+            "rotor_land_length": hw["rotor_land_length"], "flat_clearance": hw["flat_clearance"],
+            "bore_clearance": hw["bore_clearance"], "land_setback": hw["land_setback"],
             "generator_shaft_dia": gen["shaft_dia"], "generator_shaft_length": gen["shaft_length"], "generator_key": gen["key"],
             "generator_key_length": gen["key_length"], "generator_shaft_height": gen["centre_height"],
             "generator_body_radius": dp["generator_body_radius"],
             "generator_frame_length": dp["generator_frame_length"],
             "generator_base_width": dp["generator_base_width"], "generator_base_length": dp["generator_base_length"],
             "generator_base_setback": dp["generator_base_setback"],
+            **{k: dp[k] for k in ("generator_frame_dia", "generator_fan_cover_dia", "generator_fan_cover_length", "generator_pilot_dia",
+                                  "generator_pilot_height", "generator_face_bolt_circle", "generator_base_thickness", "generator_foot_slot",
+                                  "generator_foot_spacing", "generator_foot_setback", "generator_foot_pitches", "generator_box_top",
+                                  "generator_box_setback")},
         },
     }
     out["liner"] = liner.size(out)
@@ -322,8 +340,8 @@ def main(source):
             + out["liner"]["unit_cell"] + lin["backplate"] + 2 * hw["bolt_washer"])
     out["notebook"]["bolt_length"] = min(length for length in hw["bolt_lengths"] if length >= grip + hw["bolt_nut"] + 0.10 - 1e-9)
     out["notebook"]["bolt_grip"] = grip
-    # The clamp that carries the torque: force from the nut's torque, the stress it puts on the printed faces
-    # inside the bearings' inner rings, and the torque friction can carry by its two ways round the stack.
+    # The clamp: force from the nut's torque, the stress it puts on the printed faces inside the bearings' inner
+    # rings, and the torque friction could carry by its two ways round the stack. It no longer has to: see below.
     force = hw["nut_torque_in_lbf"] / (hw["nut_factor"] * 0.3125)
     face = math.pi * (hw["hub_boss_radius"] ** 2 - (hw["shaft_dia"] / 2) ** 2)
     arm = 0.5 * (hw["hub_boss_radius"] + hw["shaft_dia"] / 2)
@@ -334,6 +352,31 @@ def main(source):
                     "margin_running": carried / perf["brake_torque_in_lbf"],
                     "force_to_hold_running_lbf": perf["brake_torque_in_lbf"] / (sum(hw["clamp_friction"]) * arm),
                     "bolt_torque_in_lbf": hw["bolt_torque_in_lbf"]}
+    # What cannot slip: the flat on the shaft screw against the land printed in the rotor's bore and in the drive
+    # pulley's. A land turns on the flat about its middle, so it bears on half its width with a pressure that
+    # rises to the edge: it starts to give when that reaches the plastic's strength, and it lets go only if the
+    # whole land shears off. The most the joints can see is the wheel's torque at a standstill on a full tank;
+    # the belt slips before that.
+    shaft_r = 0.5 * 0.372                                          # the shoulder as it measures
+    to_flat = shaft_r - hw["shaft_flat_depth"]
+    half_w = math.sqrt(shaft_r ** 2 - to_flat ** 2)
+
+    def land(length):
+        return {"length_in": length,
+                "starts_to_yield_in_lbf": hw["strength_psi"] * half_w ** 2 * length / 3,
+                "shears_off_in_lbf": 0.55 * hw["strength_psi"] * 2 * half_w * length * 0.5 * (shaft_r + to_flat)}
+
+    slip_torque = drive["slip_pull_lbf"] * drive["small_pitch_dia"] / 2
+    rotor_land = land(hw["rotor_land_length"] + hw["hub_boss"])
+    pulley_land = land(drive["pulley_length"] - hw["land_setback"])
+    out["shaft_drive"] = {"flat_depth_in": hw["shaft_flat_depth"], "across_flat_in": 2 * shaft_r - hw["shaft_flat_depth"],
+                          "flat_width_in": 2 * half_w, "flat_length_in": hw["shaft_flat_length"],
+                          "rotor": rotor_land, "pulley": pulley_land,
+                          "running_torque_in_lbf": perf["brake_torque_in_lbf"], "stall_torque_in_lbf": perf["stall_torque_in_lbf"],
+                          "belt_slip_torque_in_lbf": slip_torque,
+                          "margin_yield_on_stall": rotor_land["starts_to_yield_in_lbf"] / perf["stall_torque_in_lbf"],
+                          "margin_shear_on_stall": rotor_land["shears_off_in_lbf"] / perf["stall_torque_in_lbf"],
+                          "clamp_friction_in_lbf": carried}
     # The rotor under spin, by finite elements: what the flat-disc formulas of the sizing model cannot see.
     out["rotor_fe"] = rotor_fe.check(out)
     # What the free-run limit costs: the same rounding and polish without it.

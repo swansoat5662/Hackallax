@@ -3,7 +3,7 @@
 #
 #   bash run_all.sh                    every stage, in order
 #   bash run_all.sh study              Dakota: Latin hypercube, optimisation, robustness; the rotor's finite element check; the test plan (about 12 min)
-#   bash run_all.sh notebook           build the nTop notebook, colour it, probe the clearances, weigh the prints (25 to 50 min)
+#   bash run_all.sh notebook           build the nTop notebook, colour it, probe the clearances, weigh the prints (about an hour)
 #   bash run_all.sh pictures           render the report and assembly pictures (about 5 min)
 #   bash run_all.sh audit              intersect every pair of parts, prove the clearances and tool access (12 min in a fresh nTop, up to 50)
 #   bash run_all.sh docs               drawing, bill of materials, instructions, report, testing guide, PDFs
@@ -36,7 +36,7 @@ for stage in $STAGES; do
       ntc -f ntop/build/finalize.py -t 300                 # orthographic camera, save, let go of the file
       "$PY" -B tools/recolor.py ntop/Hackallax_Air_Motor.ntop
       ntc -l "notebook.open_notebook(r'$NOTEBOOK'); print('reopened', notebook.get_block_input('All Design Checks Pass', 'Input'))" -t 600
-      ntc -f ntop/build/verify.py -t 900
+      ntc -f ntop/build/verify.py -t 2400                  # about 230 probes at 4 s each
       "$PY" -B -c "import json,sys; v=json.load(open('ntop/build/verify.json')); sys.exit(0 if v['all_clear'] else 'probes failed: see ntop/build/verify.json')"
       ntc -f ntop/build/measure.py -t 900                  # printed volume of each part, to ntop/build/material.json
       "$PY" -B model/check_liner.py                        # every facesheet hole against the lattice; real wall thickness

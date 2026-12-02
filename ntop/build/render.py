@@ -17,8 +17,8 @@ ONLY = globals().pop("RENDER_ONLY", None)
 NOTEBOOK = "C:/Users/andrewswanson/Desktop/Hackallax/ntop/Hackallax_Air_Motor.ntop"
 LOG = ROOT + "/ntop/build/render.log"       # noqa: F821  (ROOT comes from views.py)
 PARTS = ["Housing Body", "Housing Cover", "Rotor", "Exhaust Liner", "Nozzle", "Bearing A", "Bearing B",
-         "Shaft Screw", "Shaft Washer", "Shaft Lock Washer", "Coupling Nut", "Fasteners", "Drive Pulley", "Air Fitting", "Air Tube",
-         "Generator Pulley", "Set Screw", "Set Screw Nut", "Belt", "Generator"]
+         "Shaft Screw", "Shaft Washer", "Shaft Lock Washer", "Shaft Nut", "Fasteners", "Drive Pulley", "Air Fitting", "Air Tube",
+         "Generator Pulley", "Set Screw", "Set Screw Nut", "Second Set Screw", "Second Set Screw Nut", "Belt", "Generator"]
 
 
 def gpu_mb():
@@ -72,7 +72,7 @@ FRONT, BACK = (0.9, 1.25, 0.55), (0.9, -1.25, 0.5)
 STEP1, STEP2 = ["Housing Body", "Bearing A"], ["Housing Body", "Bearing A", "Nozzle", "Air Fitting"]      # the tube goes in last, in step 7
 STEP3 = STEP2 + ["Shaft Screw", "Rotor", "Bearing B"]
 STEP4 = STEP3 + ["Housing Cover"]
-STEP5 = STEP4 + ["Drive Pulley", "Shaft Washer", "Shaft Lock Washer", "Coupling Nut"]
+STEP5 = STEP4 + ["Drive Pulley", "Shaft Washer", "Shaft Lock Washer", "Shaft Nut"]
 STEP6 = STEP5 + ["Exhaust Liner", "Fasteners"]
 ALL = PARTS
 gen_x = V["Generator X"]                                            # the generator stands this far to the side
@@ -103,8 +103,11 @@ SHOTS = [
     ("step5", lambda: show_parts(STEP5), (0.6, 1.2, 0.5), (0.1, 0.4, mid), 1.6 * height, (1500, 1300)),
     ("step6", lambda: show_parts(STEP6), BACK, (0.3, 0, mid), 1.72 * height, (1500, 1400)),
     ("step7", lambda: show_parts(ALL), (0.25, 1.0, 0.3), (drive_x, 0.5, mid + 0.5), 1.32 * wide, (2200, 1350)),
-    ("pulleys", lambda: show_parts(["Drive Pulley", "Generator Pulley", "Set Screw", "Set Screw Nut", "Belt", "Shaft Washer", "Shaft Lock Washer", "Coupling Nut"]),
+    ("pulleys", lambda: show_parts(["Drive Pulley", "Generator Pulley", "Set Screw", "Set Screw Nut", "Second Set Screw", "Second Set Screw Nut", "Belt",
+                                    "Shaft Washer", "Shaft Lock Washer", "Shaft Nut"]),
      (0.35, 1.0, 0.35), (0.5 * gen_x, V["Belt Plane Y"], 0.5 * V["Generator Z"]), 1.25 * (V["Generator Pulley Outer Radius"] - gen_x + 0.8), (2000, 1150)),
+    # the stand from low at the front: skids, gussets, slots and clamp pads
+    ("stand", lambda: show_views("View", only=MOTOR), (-0.7, 1.0, 0.45), (0, 1.0, ground + 1.1), 9.0, (1700, 1000)),                      # noqa: F821
 ]
 
 open(LOG, "a").close()

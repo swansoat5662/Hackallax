@@ -9,24 +9,26 @@ A. Notebook rules. Walks every block, nested ones included: every top-level bloc
 B. Interference. Intersects every pair of the motor's parts, and every pair of the belt
    drive's, and measures the volume of the overlap. The belt, the generator pulley and the
    generator are each also intersected with the whole motor at once. Only the press fits
-   may overlap (crush ribs on the bearings and the nozzle, and the bores of the rotor and
-   the drive pulley before they are reamed). That the six crush ribs of a bearing seat are
-   found shows how small an overlap the method resolves.
+   may overlap (crush ribs on the bearings and the nozzle). The rotor and the drive pulley
+   must not touch the shaft screw anywhere: their bores clear it and their lands clear its
+   flat. That the six crush ribs of a bearing seat are found shows how small an overlap the
+   method resolves.
 C. Clearance. The rotor must lie wholly inside its envelope (an exact cylinder plus the
    hub boss). The envelope, grown by the running gap, is then intersected with every
    stationary part: an empty result proves the gap all the way round. The same for the
    jet's path from the nozzle to the wheel.
    Everything else that turns is treated the same way: the shaft screw's head, the drive
    pulley's neck where it passes through the cover, the drive pulley with its washers and
-   nut, and the generator pulley with the belt on it and its set screw are each swept round
+   nut, and the generator pulley with the belt on it and its two set screws are each swept round
    their axis, grown by a running gap and intersected with everything that stands still.
 E. Printing. Each printed part must have plastic on the plane it prints on and none beyond
    it: it sits flat on the bed.
-D. Access. Puts a socket-sized cylinder on every bolt head and nut, on the coupling nut,
-   on the generator pulley's set screw and on the hex key's path through the liner, a washer
-   and a wrench's path on each hold-down slot, a straightedge's path across the front faces
-   of the two pulleys, and a hand's room round the air tube at the fitting; nothing may be
-   in the way. Nothing may reach below the ground and the skids must touch it.
+D. Access. Puts a socket-sized cylinder on every bolt head and nut, on the shaft's hex nut,
+   on each of the generator pulley's two set screws and on the hex key's path through the
+   liner, a washer and a wrench's path on each hold-down slot, a C-clamp's pad and its way in
+   on the end of each skid, a straightedge's path across the front faces of the two pulleys,
+   and a hand's room round the air tube at the fitting; nothing may be in the way. Nothing
+   may reach below the ground and the skids must touch it.
 
 The method is tested as it runs: every press fit must be found (a pair that should overlap
 and does not means the measurement missed it), two checks must come out not empty, and a
@@ -48,20 +50,19 @@ exec(compile(open(ROOT + "/ntop/build/units.py", encoding="utf-8").read(), "unit
 V = json.load(open(ROOT + "/ntop/build/notebook_values.json"))["values"]
 LOG = ROOT + "/ntop/build/audit.log"
 PRINTED = ["Rotor", "Housing Body", "Housing Cover", "Exhaust Liner"]
-SHAFT = ["Bearing A", "Bearing B", "Shaft Screw", "Shaft Washer", "Shaft Lock Washer", "Coupling Nut"]
+SHAFT = ["Bearing A", "Bearing B", "Shaft Screw", "Shaft Washer", "Shaft Lock Washer", "Shaft Nut"]
 # the motor itself: every pair of these is intersected
 PARTS = PRINTED + ["Nozzle"] + SHAFT + ["Fasteners", "Drive Pulley", "Air Fitting", "Air Tube"]
 # the belt drive and the organisers' generator: every pair of these too (the drive pulley is in both lists)
-DRIVE = ["Drive Pulley", "Generator Pulley", "Belt", "Set Screw", "Set Screw Nut", "Generator Shaft", "Generator Frame"]
+DRIVE = ["Drive Pulley", "Generator Pulley", "Belt", "Set Screw", "Set Screw Nut", "Second Set Screw", "Second Set Screw Nut",
+         "Generator Shaft", "Generator Frame"]
 EVERYTHING = PARTS + DRIVE[1:]
 STILL = ["Housing Body", "Housing Cover", "Exhaust Liner"]
 GROUPS_SHOWN = 9          # the motor's own View bodies; the belt and the generator's side are there to switch on
 # pairs that are meant to overlap, and why
 PRESS = {("Housing Body", "Bearing A"): "crush ribs in the bearing A seat",
          ("Housing Cover", "Bearing B"): "crush ribs in the bearing B seat",
-         ("Housing Body", "Nozzle"): "crush ribs in the nozzle slot",
-         ("Rotor", "Shaft Screw"): "rotor bore printed under size, reamed at assembly",
-         ("Shaft Screw", "Drive Pulley"): "drive pulley bore printed under size, reamed at assembly"}
+         ("Housing Body", "Nozzle"): "crush ribs in the nozzle slot"}
 NOISE = 1e-5          # in3: below this an overlap is numerical noise on touching faces
 QUIET = 75            # s with no measurement finishing before the rest are taken as empty
 FORBIDDEN = ("mesh", "voxel", "evaluate_field", "point_map", "sample", "cad_", "import", "export", "remesh")
@@ -247,6 +248,7 @@ with nbk.paused_updates():
     nbk.add_variable("Audit Not Fasteners", boolean("union", [p for p in EVERYTHING if p != "Fasteners"]))
     nbk.add_variable("Audit Not Air Line", boolean("union", [p for p in EVERYTHING if p not in ("Air Fitting", "Air Tube")]))
     nbk.add_variable("Audit Not Set Screw", boolean("union", [p for p in EVERYTHING if p not in ("Set Screw", "Set Screw Nut")]))
+    nbk.add_variable("Audit Not Second Screw", boolean("union", [p for p in EVERYTHING if p not in ("Second Set Screw", "Second Set Screw Nut")]))
 
     def envelope(c):
         return cyl((0, -(hw + c), 0), (0, hw + c, 0), tip + c)
@@ -270,17 +272,17 @@ with nbk.paused_updates():
             boolean("intersect", [cyl((0, y_screw - run, 0), (0, -V["Bearing A Offset"] - 0.002, 0), 0.5 * V["Screw Head Diameter"] + run), "Audit Standing"]), "empty")
     measure("moving", "drive pulley's neck, grown %.2f in, through the cover" % run,
             boolean("intersect", [cyl((0, V["Bearing B Outer Y"] + 0.002, 0), (0, V["Drive Pulley Flange Y"], 0), V["Hub Boss Radius"] + run), "Audit Standing"]), "empty")
-    y_nut = V["Coupling Nut Start Y"] + V["Coupling Nut Length"]
-    r_drive = max(V["Drive Pulley Flange Radius"], 0.5 * V["Shaft Washer Diameter"], 0.5 * V["Coupling Nut Width"] / 0.866)
-    measure("moving", "drive pulley, washers and coupling nut, swept and grown %.2f in" % run,
+    y_nut = V["Shaft Nut Start Y"] + V["Shaft Nut Height"]
+    r_drive = max(V["Drive Pulley Flange Radius"], 0.5 * V["Shaft Washer Diameter"], 0.5 * V["Shaft Nut Width"] / 0.866)
+    measure("moving", "drive pulley, washers and hex nut, swept and grown %.2f in" % run,
             boolean("intersect", [cyl((0, V["Drive Pulley Flange Y"] - run, 0), (0, y_nut + run, 0), r_drive + run), "Audit Standing"]), "empty")
     g_x, g_z = V["Generator X"], V["Generator Z"]
-    r_screw = V["Key Top Radius"] + V["Set Screw Length"] + V["Bolt Head Height"]          # the set screw's head, at its furthest from the shaft
+    r_screw = max(V["Key Top Radius"], 0.5 * V["Generator Shaft Diameter"]) + V["Set Screw Length"] + V["Bolt Head Height"]   # the set screws' heads, at their furthest from the shaft
     hub_sweep = cyl((g_x, V["Generator Pulley Front Y"] + 0.002, g_z), (g_x, V["Generator Pulley Hub End Y"] + 0.05, g_z), r_screw + 0.05)
     rim_sweep = cyl((g_x, V["Generator Pulley Back Y"] - 0.05, g_z), (g_x, V["Generator Pulley Front Y"], g_z), max(V["Generator Pulley Flange Radius"], V["Generator Pulley Outer Radius"] + V["Belt Thickness"]) + 0.05)
-    measure("moving", "generator pulley with the belt on it and its set screw, swept and grown 0.05 in, against everything that stands still",
+    measure("moving", "generator pulley with the belt on it and its two set screws, swept and grown 0.05 in, against everything that stands still",
             boolean("intersect", [boolean("union", [hub_sweep, rim_sweep]), "Audit Standing"]), "empty")
-    measure("moving", "the set screw's swept ring against the belt", boolean("intersect", [hub_sweep, "Belt"]), "empty")
+    measure("moving", "the set screws' swept ring against the belt", boolean("intersect", [hub_sweep, "Belt"]), "empty")
     # ---- D: tool access and the ground
     bx, bz = V["Bolt X"], V["Bolt Z"]
     y_head, y_nut = V["Bolt Head Seat Y"], -V["Bolt Nut Seat Y"]
@@ -288,14 +290,17 @@ with nbk.paused_updates():
     sockets_back = boolean("union", [cyl((sx * bx, y_nut - 0.01, sz * bz), (sx * bx, y_nut - 1.5, sz * bz), 0.34) for sx in (-1, 1) for sz in (-1, 1)])
     measure("access", "7/16 in socket (0.68 in outside) on the four bolt heads, from the front", boolean("intersect", [sockets_front, "Audit Not Fasteners"]), "empty")
     measure("access", "7/16 in socket (0.68 in outside) on the four nuts, from the back", boolean("intersect", [sockets_back, "Audit Not Fasteners"]), "empty")
-    nut_end = V["Coupling Nut Start Y"] + V["Coupling Nut Length"]
-    measure("access", "1/2 in socket (0.72 in outside) on the coupling nut, from the front",
+    nut_end = V["Shaft Nut Start Y"] + V["Shaft Nut Height"]
+    measure("access", "1/2 in socket (0.72 in outside) on the shaft's hex nut, from the front",
             boolean("intersect", [cyl((0, V["Drive Pulley End Y"] + 0.01, 0), (0, nut_end + 1.5, 0), 0.36),
                                   boolean("union", STILL + ["Fasteners", "Nozzle", "Belt", "Generator Pulley", "Drive Pulley"])]), "empty")
     gx, gz, ys = V["Generator X"], V["Generator Z"], V["Set Screw Y"]
-    z_head = gz + V["Key Top Radius"] + V["Set Screw Length"] + V["Bolt Head Height"]     # the head's top, screw tight on the key
-    measure("access", "7/16 in socket (0.68 in outside) on the generator pulley's set screw, from above",
-            boolean("intersect", [cyl((gx, ys, z_head + 0.01), (gx, ys, z_head + 1.5), 0.34), "Audit Not Set Screw"]), "empty")
+    z_seat = gz + V["Key Top Radius"] + V["Set Screw Length"]                              # under the head, screw tight on the key
+    measure("access", "7/16 in socket (0.68 in outside) over the generator pulley's first set screw, from above",
+            boolean("intersect", [cyl((gx, ys, z_seat + 0.01), (gx, ys, z_seat + 1.6), 0.34), "Audit Not Set Screw"]), "empty")
+    x_seat = gx - V["Second Screw Seat Radius"]                                            # under the head, screw tight on the shaft
+    measure("access", "7/16 in socket (0.68 in outside) over the generator pulley's second set screw, from its side",
+            boolean("intersect", [cyl((x_seat - 0.01, ys, gz), (x_seat - 1.6, ys, gz), 0.34), "Audit Not Second Screw"]), "empty")
     y_key = -(V["Bearing A Offset"] + V["Screw Head Height"])
     measure("access", "3/16 in hex key (0.24 in round) into the screw head from the back, through the liner's access hole",
             boolean("intersect", [cyl((0, y_key - 0.01, 0), (0, y_key - 3.0, 0), 0.12), boolean("union", ["Housing Body", "Housing Cover", "Nozzle", "Fasteners", "Exhaust Liner"])]), "empty")
@@ -311,7 +316,19 @@ with nbk.paused_updates():
     measure("access", "a 1/4 in flat washer at each end of each hold-down slot", boolean("intersect", [boolean("union", washers), "Audit Everything"]), "empty")
     measure("access", "a 7/16 in open-end wrench's way in from the front to each hold-down screw (1 in wide, 0.3 in high, 2.75 in long)",
             boolean("intersect", [boolean("union", wrenches), "Audit Everything"]), "empty")
-    # a straightedge laid across the front faces of the two pulleys, under the coupling nut and under the generator pulley's hub
+    # a C-clamp on the end of each skid: its pad (1 in across) with 1 in of room above, and its bar's way in from the front
+    y_pad = V["Skid Gusset End Y"] + 0.5 * V["Clamp Pad Length"]
+    clamps = []
+    for side in (-1, 1):
+        x_pad = -(V["Skid Offset"] + 0.5 * V["Skid Width"] - V["Skid Nozzle Side Reach"]) + (side + 1) * V["Skid Offset"]
+        clamps.append(cyl((x_pad, y_pad, z_top + 0.003), (x_pad, y_pad, z_top + 1.0), 0.5))
+        clamps.append(box((x_pad - 0.3, y_pad, z_top + 0.25), (x_pad + 0.3, V["Skid Front Y"] + 3.0, z_top + 1.0)))
+    measure("access", "a C-clamp on the pad at the end of each skid: a 1 in pad with 1 in of room over it, and its bar in from the front",
+            boolean("intersect", [boolean("union", clamps), "Audit Everything"]), "empty")
+    pads = [box((-(V["Skid Offset"] + V["Skid Width"] - V["Skid Nozzle Side Reach"]) + (side + 1) * V["Skid Offset"] + 0.05, V["Skid Gusset End Y"] + 0.05, z_top - 0.02),
+                (-(V["Skid Offset"] - V["Skid Nozzle Side Reach"]) + (side + 1) * V["Skid Offset"] - 0.05, V["Skid Front Y"] - 0.05, z_top - 0.005)) for side in (-1, 1)]
+    measure("access", "the two clamp pads are solid plastic right under their top faces", boolean("intersect", [boolean("union", pads), "Housing Body"]), "not empty")
+    # a straightedge laid across the front faces of the two pulleys, under the hex nut and under the generator pulley's hub
     y_face = V["Drive Pulley End Y"] + 0.035
     fall = (gz - 1.6 + 0.46) / gx                              # the line passes 0.46 in under the motor's shaft and 1.6 in under the generator's
     measure("access", "a straightedge's edge across the front faces of both pulleys (0.06 in round, 0.005 in off the faces)",

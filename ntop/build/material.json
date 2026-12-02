@@ -1,26 +1,26 @@
 {
  "density_lb_in3": 0.0459,
- "seconds": 31.1,
+ "seconds": 120.8,
  "parts": {
   "Rotor": {
-   "volume_in3": 13.833,
-   "weight_lb": 0.6349,
-   "weight_g": 288.0
+   "volume_in3": 13.847,
+   "weight_lb": 0.6356,
+   "weight_g": 288.3
   },
   "Housing Body": {
-   "volume_in3": 12.795,
-   "weight_lb": 0.5873,
-   "weight_g": 266.4
+   "volume_in3": 14.471,
+   "weight_lb": 0.6642,
+   "weight_g": 301.3
   },
   "Housing Cover": {
-   "volume_in3": 3.861,
-   "weight_lb": 0.1772,
-   "weight_g": 80.4
+   "volume_in3": 4.074,
+   "weight_lb": 0.187,
+   "weight_g": 84.8
   },
   "Exhaust Liner": {
-   "volume_in3": 8.906,
-   "weight_lb": 0.4088,
-   "weight_g": 185.4
+   "volume_in3": 8.847,
+   "weight_lb": 0.4061,
+   "weight_g": 184.2
   },
   "Drive Pulley": {
    "volume_in3": 0.876,
@@ -28,11 +28,11 @@
    "weight_g": 18.2
   },
   "Generator Pulley": {
-   "volume_in3": 10.555,
-   "weight_lb": 0.4845,
-   "weight_g": 219.7
+   "volume_in3": 10.392,
+   "weight_lb": 0.477,
+   "weight_g": 216.4
   }
  },
- "total_in3": 50.826,
- "total_g": 1058.2
+ "total_in3": 52.506,
+ "total_g": 1093.2
 }

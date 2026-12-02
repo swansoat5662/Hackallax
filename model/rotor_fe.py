@@ -51,8 +51,9 @@ def uniq(xs):
 class Rotor:
     """The rotor's half section in (r, y): y along the shaft, 0 at mid-width, the bed face at -half width."""
 
-    def __init__(self, bore_r, hub_r, web_r, disc_r, half_width, web_t, bucket_lb, bucket_cg, tip_r, modulus=E_PETG, mesh=1.0):
+    def __init__(self, bore_r, hub_r, web_r, disc_r, half_width, web_t, bucket_lb, bucket_cg, tip_r, modulus=E_PETG, mesh=1.0, land=0.25):
         self.geom = dict(bore_r=bore_r, hub_r=hub_r, web_r=web_r, disc_r=disc_r, half_width=half_width, web_t=web_t, tip_r=tip_r)
+        self.land = land                                                   # length of bore, from the dish-side face, that carries the drive land
         self.nu, self.rho = params.HW["poisson"], params.HW["density_lb_in3"] / G_C
         self.buckets, self.bucket_cg = bucket_lb / G_C, bucket_cg
         hw, self.y_top = half_width, -half_width + web_t
@@ -180,6 +181,8 @@ class Rotor:
             "rim_shift_in": float(w_mid), "rim_roll_deg": float(math.degrees(roll)),
             "growth_bed_edge_in": float(grow_bed), "growth_dish_edge_in": float(grow_dish),     # radial, at the rim's outer face
             "bore_hoop_psi": float(max(v for _, v in bore)), "bore_hoop_mean_psi": float(np.mean([v for _, v in bore])),
+            # where the land that meets the shaft's flat is: the front of the hub, on the dish side
+            "bore_hoop_at_land_psi": float(max([v for y, v in bore if y >= g["half_width"] - self.land] or [0.0])),
             "web_at_hub_psi": float(max(abs(hub[0][1]), abs(hub[-1][1]))), "web_at_rim_psi": float(max(abs(rim[0][1]), abs(rim[-1][1]))),
             "rim_hoop_psi": float(max(v for _, v in rim_hoop)),
             "peak_hoop_psi": float(em[:, 2].max()),
@@ -190,7 +193,8 @@ def from_design(doc, web=None, mesh=1.0):
     p, d, hw = doc["performance"], doc["design"], doc.get("hardware", params.HW)
     return Rotor(bore_r=hw["shaft_dia"] / 2, hub_r=hw["hub_radius"], web_r=p["web_radius"], disc_r=p["disc_radius"],
                  half_width=p["rotor_width"] / 2, web_t=web or d["web_thickness"], bucket_lb=d["bucket_count"] * p["bucket_mass_lb"],
-                 bucket_cg=d["pitch_radius"] + 0.2 * p["bucket_half_length"], tip_r=p["tip_radius"], mesh=mesh)
+                 bucket_cg=d["pitch_radius"] + 0.2 * p["bucket_half_length"], tip_r=p["tip_radius"], mesh=mesh,
+                 land=hw.get("rotor_land_length", 0.25))
 
 
 def check(doc, web=None, mesh=1.0):
@@ -213,7 +217,11 @@ def check(doc, web=None, mesh=1.0):
         "rim_clears_nozzle_nose": worst["growth_dish_edge_in"] <= hw["snout_clearance"] - 0.01,
         "rim_clears_chamber": worst["growth_dish_edge_in"] <= hw["tip_clearance"] - 0.02,
         "model_stress_not_low": worst["stress_over_strength"] <= worst["model_stress_over_strength"] * 1.05,
+        # the corners of the land raise the stress where it is: even so it must stay under the bore's own peak
+        "land_out_of_the_peak": hw.get("land_corner_factor", 2.0) * worst["bore_hoop_at_land_psi"] <= worst["bore_hoop_psi"],
     }
+    out["land"] = {"length_in": rotor.land, "corner_factor": hw.get("land_corner_factor", 2.0),
+                   "hoop_psi": worst["bore_hoop_at_land_psi"], "bore_peak_psi": worst["bore_hoop_psi"]}
     out["ok"] = all(out["checks"].values())
     return out
 

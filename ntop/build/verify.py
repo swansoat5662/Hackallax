@@ -27,6 +27,15 @@ Checks:
   belt         points all the way round the outside of the belt, on both of its edges, must
                be 0.10 in or more from everything that stands still (housing, bolts, air
                fitting, the generator's body): a flat belt's slack side flutters
+  shaft flat   just above the flat of the shaft screw there must be no steel, under the
+               rotor's land, under bearing B and under the drive pulley; under bearing A the
+               shoulder must still be round
+  lands        just above each land's face there must be plastic (the rotor's, the drive
+               pulley's); just below it there must be air: the lands clear the flat
+  splitter     at a bucket's face, on the wheel's mid-plane, there must be plastic (the land
+               between the two cups); just to each side of it, air (the cups)
+  bolt heads   points round each cover bolt's washer, just above the cover's plate, must be
+               clear of the cover: no rib of the dome pattern is under or beside a washer
 """
 import json
 import math
@@ -80,6 +89,9 @@ for hand, s in (("thread right", 1.0), ("thread left", -1.0)):
     # the set screw's thread runs along Z, about the axis (Generator X, Set Screw Y)
     z_ss = math.floor((V["Generator Z"] + V["Key Top Radius"] + 0.35) / p_b) * p_b - 0.25 * p_b
     probes.append((hand, "Set Screw Thread Field", (V["Generator X"], V["Set Screw Y"] + s * r_b, z_ss)))
+    # the second set screw's thread runs along X, about the axis (Set Screw Y, Generator Z)
+    x_ss = math.floor((V["Generator X"] - 0.65) / p_b) * p_b - 0.25 * p_b
+    probes.append((hand, "Second Screw Thread Field", (x_ss, V["Set Screw Y"], V["Generator Z"] + s * r_b)))
 for y in (y_face, y_core, -(V["Core Back Y"] + 0.5 * V["Backplate Thickness"])):
     probes.append(("access hole", "Exhaust Liner", (0.0, y, 0.0)))
 # the belt's outside, all the way round: both pulleys and both spans
@@ -113,6 +125,32 @@ for y in (V["Generator Pulley Back Y"], V["Generator Pulley Front Y"]):
     for k in range(12):
         a = 2 * math.pi * k / 12
         probes.append(("flanges", "Verify Belt Neighbours", (g_x + r_f * math.cos(a), y, g_z + r_f * math.sin(a))))
+
+# the flat on the shaft screw and the two lands that sit on it
+z_flat, z_land = V["Shaft Flat Offset"], V["Land Offset"]
+y_rotor_land = 0.5 * (V["Rotor Land Start Y"] + 0.06 + hw)
+y_pulley_land = 0.5 * (V["Bearing B Outer Y"] + V["Pulley Land End Y"])
+for y in (y_rotor_land, 0.5 * (V["Bearing B Inner Y"] + V["Bearing B Outer Y"]), y_pulley_land, V["Shoulder End Y"] - 0.02):
+    probes.append(("shaft flat", "Shaft Screw", (0.0, y, z_flat + 0.0015)))
+probes.append(("shaft round", "Shaft Screw", (0.0, -(hw + 0.5 * V["Bearing Width"]), 0.5 * V["Shaft Diameter"] - 0.003)))
+probes.append(("shaft round", "Shaft Screw", (0.0, V["Shaft Flat Start Y"] - 0.03, 0.5 * V["Shaft Diameter"] - 0.003)))
+for body, y in (("Rotor", y_rotor_land), ("Rotor", hw + 0.5 * V["Hub Boss Height"]), ("Drive Pulley", y_pulley_land), ("Drive Pulley", V["Bearing B Outer Y"] + 0.05)):
+    probes.append(("lands", body, (0.0, y, z_land + 0.004)))
+    probes.append(("land gap", body, (0.0, y, z_land - 0.0025)))
+probes.append(("land gap", "Rotor", (0.0, V["Rotor Land Start Y"] - 0.04, 0.5 * V["Shaft Diameter"] - 0.002)))       # behind the land the bore is round and open
+probes.append(("land gap", "Drive Pulley", (0.0, V["Drive Pulley End Y"] - 0.05, 0.5 * V["Shaft Diameter"] - 0.002)))  # so is the pulley's, in front of its land
+# the land between the two cups of the bucket at the bottom of the wheel, just behind its face
+half_land = 0.5 * V["Splitter Thickness"]
+probes.append(("splitter", "Rotor", (-0.004, 0.0, -rp)))
+for side in (-1.0, 1.0):
+    probes.append(("cups", "Rotor", (-0.004, side * (half_land + 0.012), -rp)))
+# round each cover bolt's washer, just above the cover's plate
+r_w = 0.5 * V["Washer Outer Diameter"] + 0.03
+for sx_ in (-1, 1):
+    for sz_ in (-1, 1):
+        for k in range(8):
+            a = 2 * math.pi * k / 8
+            probes.append(("bolt heads", "Housing Cover", (sx_ * V["Bolt X"] + r_w * math.cos(a), V["Cover Front Y"] + 0.045, sz_ * V["Bolt Z"] + r_w * math.sin(a))))
 
 for s in notebook.list_sections():                            # noqa: F821
     if s["name"].startswith("99 "):
@@ -152,8 +190,9 @@ for (check, body, point), v in zip(probes, values):
 # least clearance each check must show; "inside" checks must be negative everywhere instead
 need = {"jet path": 0.05, "tip": V["Tip Clearance"] - 0.005, "side A": V["Side Clearance"] - 0.005,
         "side B": V["Side Clearance"] - 0.005, "exhaust": 0.08, "liner holes": 0.005, "thread left": 0.0,
-        "access hole": 0.5 * V["Liner Access Hole Diameter"] - 0.03, "belt": 0.10, "flanges": 0.10}
-inside = ("facesheet", "thread right")
+        "access hole": 0.5 * V["Liner Access Hole Diameter"] - 0.03, "belt": 0.10, "flanges": 0.10,
+        "shaft flat": 0.001, "land gap": 0.0015, "cups": 0.005, "bolt heads": 0.04}
+inside = ("facesheet", "thread right", "shaft round", "lands", "splitter")
 ok = (all(summary[k]["min"] is not None and summary[k]["min"] >= need[k] for k in need)
       and all(summary[k]["max"] is not None and summary[k]["max"] < 0 for k in inside))
 with open(ROOT + "/ntop/build/verify.json", "w") as f:

@@ -90,19 +90,25 @@ DRIVE = {
     "belt_working_lbf_per_in": 40.0,   # tension a cord or fabric cored flat belt of this thickness takes, per inch of width;
                                        # a plain elastic urethane belt takes about a quarter of it and would slip
     "small_pulley_dia": 1.00,   # on the engine's shaft: the smallest that leaves wall round the bore and suits a 1/16 in belt
-    "big_pulley_kg_m2": 4.0e-4, # printed pulley on the generator's shaft, which the engine also spins up. The pulley as built
-                                # (220 g with its flanges) works out nearer 6e-4; beside the armature's 3.2e-3 the
-                                # difference moves the scores by 0.04%, so the study was not run again for it
+    "big_pulley_kg_m2": 6.0e-4, # printed pulley on the generator's shaft (220 g with its flanges), which the engine also spins up
     # Both pulleys have a flange each side of the belt (the generator's were added 2 Dec 2026, so the belt cannot run
     # off it). The drive pulley on the engine's shaft, along the shaft: neck, back flange, 45 degree cone, face, and a
     # front flange as thick as a flange and its cone, which is what the generator pulley has in front of its face.
     "flange_thickness": 0.05, "flange_height": 0.10, "face_margin": 0.04, "running_gap": 0.04,
     "crown_height": 0.020,      # the generator pulley's face is this much larger in radius at its middle: the belt climbs to it and stays on
-    # The generator, from Baldor's drawing 34LY5990: its body is 5.81 in across at the mounting face and 6.19 in
-    # at the far end, 12.52 in long behind the face, on a base 6.75 x 5.50 in that starts 2.00 in behind the face.
-    "generator_body_radius": 3.1,   # the largest radius of the body; the engine's housing stands beside it
+    # The generator, from Baldor's drawing 34LY5990 (type 3428P, NEMA 56C, checked against the drawing 2 Dec 2026): its body
+    # is 5.81 in across and its fan cover, at the far end, 6.19 in; 14.58 in over all, so 12.52 in behind the mounting
+    # face; the 4.500 in pilot stands 0.13 in proud of that face; four 3/8-16 holes on a 5.88 in circle. The base is
+    # 6.75 x 5.50 x 0.25 in and starts 2.00 in behind the face, with six 0.34 in slots: 4.88 in apart across the shaft,
+    # at 2.75, 5.75 and 6.75 in behind the face. The shaft is 3.50 +0.00 -0.06 in above the feet.
+    "generator_body_radius": 3.1,   # the largest radius of the body (the fan cover); the engine's housing stands beside it
     "generator_frame_length": 12.52,
-    "generator_base_width": 6.75, "generator_base_length": 5.50, "generator_base_setback": 2.00,
+    "generator_frame_dia": 5.81, "generator_fan_cover_dia": 6.19,
+    "generator_fan_cover_length": 2.3,   # scaled from the drawing, which does not dimension it
+    "generator_pilot_dia": 4.5, "generator_pilot_height": 0.13, "generator_face_bolt_circle": 5.88,
+    "generator_base_width": 6.75, "generator_base_length": 5.50, "generator_base_setback": 2.00, "generator_base_thickness": 0.25,
+    "generator_foot_slot": 0.34, "generator_foot_spacing": 4.88, "generator_foot_setback": 2.75, "generator_foot_pitches": [3.00, 4.00],
+    "generator_box_top": 4.01, "generator_box_setback": 3.36,   # the lead box on top: its top above the shaft, its middle from the far end
     "side_gap": 0.5,            # least gap between the engine's housing and the generator's body
     "belt_lengths_in": [x / 2 for x in range(40, 81)],   # inside lengths a flat belt is made to: 20 to 40 in by halves
 }
@@ -131,8 +137,20 @@ HW = {
     "min_hub_boss": 0.02,       # least hub boss that still clears the bearing outer ring
     "hub_boss": 0.03,           # boss on the cover side of the rotor hub, against the inner race of bearing B
     "hub_boss_radius": 0.25,    # of that boss and of the drive pulley's neck: inside the bearing's inner ring (0.52 in across)
-    # The coupling nut clamps bearing, rotor, bearing and drive pulley; friction in that stack carries the torque.
-    "nut_torque_in_lbf": 20.0,  # on the coupling nut: more would crush the printed hub
+    # The hex nut clamps bearing, rotor, bearing and drive pulley, which fixes them along the shaft. Since 2 Dec 2026
+    # the torque does not rely on that clamp: a flat on the shaft screw's shoulder meets a matching land printed in
+    # the rotor's bore and in the drive pulley's, so neither can turn on the shaft (make_design.py works out what the
+    # lands carry). The clamp's friction is still there, on top.
+    "shaft_flat_depth": 0.047,  # 3/64 in below the shoulder's surface: the screw measures 0.325 in across the flat
+    "shaft_flat_length": 2.10,  # from the thread end of the shoulder: under the drive pulley, bearing B and the front of the rotor's hub
+    "rotor_land_length": 0.25,  # the land in the rotor's bore is in the front of the hub only, where the spin stress at the bore
+                                # is under half its peak (rotor_fe.py checks it); the peak is at the print-bed face
+    "land_corner_factor": 2.0,  # ASSUMED stress concentration at the two corners of the land, on the bore's hoop stress there
+    "flat_clearance": 0.004,    # between the shaft's flat and the printed land
+    "bore_clearance": 0.006,    # the two bores are modelled this much over 3/8 in, on diameter: printed holes come out small, and
+                                # the shoulder measures 0.371 to 0.373 in. They are not reamed: a reamer would cut the land away.
+    "land_setback": 0.20,       # the drive pulley's land stops this far short of its front face, clear of where a filed flat runs out
+    "nut_torque_in_lbf": 20.0,  # on the shaft's hex nut: more would crush the printed hub
     "nut_factor": 0.20,         # torque = factor x thread diameter x clamp force (dry steel)
     "clamp_friction": (0.20, 0.15),   # steel on PETG (rotor to bearing B to pulley), steel on steel (through the screw's head and the nut)
     "bolt_torque_in_lbf": 20.0, # on the housing bolts and the pulley's screw, above what it takes to turn the lock nut
@@ -157,7 +175,9 @@ HW = {
     "snout_clearance": 0.05,    # nose to the bucket tip circle: the rim grows 0.03 in at the free-run speed (rotor_fe.py).
                                 # With the nose's width it sets how far the jet travels.
     "lip_thickness": 0.035,     # bucket lip
-    "splitter_edge": 0.0165,    # the splitter is modelled sharp; it prints one 0.42 mm extrusion wide
+    "splitter_edge": 0.040,     # the land between the two cups at the bucket's face (1 mm), where they come closest. It was a knife
+                                # edge that printed one 0.42 mm line wide, or not at all; widened 2 Dec 2026 so it prints. The cups
+                                # are narrower by half of it each, and the strip of jet that meets it is turned less well.
     "bucket_back": 0.060,       # wall behind the cup
     "cup_depth_ratio": 1.25,    # cup semi-axis along the jet / semi-axis across it
     "cup_length_ratio": 1.60,   # cup semi-axis along the radius / semi-axis across it
@@ -205,6 +225,17 @@ DESIGN = {
     "load_ohm":      (8.0,   0.5,   80.0,  "ohm", "load resistor across the generator"),
     "gear_ratio":    (5.0,   2.0,   9.0,   "-",   "engine speed / generator speed: belt pulley teeth, large / small"),
 }
+
+# The design held from one revision to the next. The motor was sized by the Dakota study of 2 Dec 2026. Later
+# changes to the parts (the land between the cups, the flat on the shaft) move the study's optimum a little, and a
+# genetic algorithm does not land on the same point twice: run again, it offers a wheel 0.2 in larger and a
+# shorter belt for under 1% more power. Three days before the build that is not worth new sizes for bought parts
+# (the belt) and for the one machined part (the nozzle). So make_design.py starts from this design, changes only
+# what a limit or the scores ask for on the grid of makeable sizes, and records the study's own optimum beside
+# it. Set HELD_DESIGN to None to take the study's point instead.
+HELD_DESIGN = {"throat_dia": 0.166, "area_ratio": 1.2020612570764986, "pitch_radius": 3.01, "bucket_count": 16,
+               "width_ratio": 3.519977892283271, "exit_angle": 21.0, "web_thickness": 0.47, "load_ohm": 7.6744,
+               "gear_ratio": 5.9411764705882355}
 
 # Rig and coefficient ranges sampled (with the design held fixed) to show which
 # unknowns move the result most: name -> (low, high)
