@@ -16,10 +16,6 @@ QUIET = (1290, 1560)              # the exhaust liner: the motor cut open, then 
 RUN = (1560, 1980)
 END = RUN[1]                      # 66 s
 
-# ---- the exhaust liner ------------------------------------------------------------------------
-QUIET_CUT = QUIET[0] + 120        # camera cut inside the shot: from the cutaway to the liner alone
-WAVE_HZ = 2.2                     # how fast the air in the liner's holes is drawn moving (the tone is 4.3 kHz)
-
 # ---- printing: fraction of every part's height printed at a frame --------------------------
 PRINT_KEYS = [(PRINT[0] + 6, 0.0), (200, 0.35), (310, 0.62), (PRINT[1] - 18, 1.0)]
 PRINT_CUTS = (200, 310)           # camera cuts inside the shot: wide, liner close-up, wide
@@ -29,39 +25,51 @@ CNC_NOSE = (420, 540)             # exit end up: mill the nose
 CNC_BORE = (540, 630)             # inlet end up: drill the bore
 CNC_NOTCH = (630, 690)            # on its side: plunge the notch
 
-# ---- assembly: the six steps of docs/assembly_instructions, seconds from the shot's start ----
+# ---- assembly: the seven steps of docs/assembly_instructions, seconds from the shot's start ----
 STEPS = [
     # number, title as in the instructions, start s, end s
-    (1, "Bearing A, and the rotor bore", 0.0, 2.8),
-    (2, "Air fitting and nozzle", 2.8, 5.6),
-    (3, "Shaft, rotor and bearing B", 5.6, 11.0),
-    (4, "Cover", 11.0, 13.6),
-    (5, "Liner and the four bolts", 13.6, 18.0),
-    (6, "Hold it down, guard it, couple the brake", 18.0, 20.0),
+    (1, "Bearing A, and the two bores", 0.0, 2.2),
+    (2, "Air fitting and nozzle", 2.2, 4.4),
+    (3, "Shaft, rotor and bearing B", 4.4, 7.6),
+    (4, "Cover", 7.6, 9.4),
+    (5, "Drive pulley and nut", 9.4, 12.0),
+    (6, "Liner and the four bolts", 12.0, 15.6),
+    (7, "Generator pulley, belt and hold-downs", 15.6, 20.0),
 ]
 # part: (comes from, start s, end s) within the assembly shot
 MOVES = {
-    "bearing_a": ("front", 0.5, 2.2),
-    "nozzle": ("front", 3.2, 5.0),
-    "shaft_screw": ("back", 5.9, 7.3),
-    "rotor": ("front", 6.9, 8.4),
-    "bearing_b": ("front", 8.0, 9.2),
-    "shaft_washer": ("front", 8.7, 9.7),
-    "shaft_lock_washer": ("front", 9.0, 10.0),
-    "coupling_nut": ("front", 9.4, 10.7),
-    "housing_cover": ("front", 11.3, 13.0),
-    "exhaust_liner": ("back", 13.9, 15.4),
-    "bolts": ("front", 15.0, 16.5),
-    "back_washers": ("back", 15.8, 16.9),
-    "nuts": ("back", 16.2, 17.6),
+    "bearing_a": ("front", 0.4, 1.8),
+    "nozzle": ("front", 2.5, 4.0),
+    "shaft_screw": ("back", 4.6, 5.8),
+    "rotor": ("front", 5.3, 6.6),
+    "bearing_b": ("front", 6.2, 7.3),
+    "housing_cover": ("front", 7.8, 9.1),
+    "drive_pulley": ("front", 9.6, 10.6),
+    "shaft_washer": ("front", 10.1, 10.9),
+    "shaft_lock_washer": ("front", 10.3, 11.1),
+    "coupling_nut": ("front", 10.6, 11.7),
+    "exhaust_liner": ("back", 12.2, 13.5),
+    "bolts": ("front", 13.1, 14.4),
+    "back_washers": ("back", 13.8, 14.7),
+    "nuts": ("back", 14.1, 15.3),
+    "generator": ("side", 15.8, 17.1),
+    "generator_pulley": ("front", 16.7, 17.7),
+    "set_screw": ("top", 17.4, 18.1),
+    "belt": ("front", 17.9, 18.9),
+    "air_tube": ("inlet", 18.7, 19.4),
 }
+LINER_VIEW = (12.0, 15.5)         # seconds of the assembly shot the camera spends behind the motor
+
+# ---- the exhaust liner ------------------------------------------------------------------------
+QUIET_CUT = QUIET[0] + 120        # camera cut inside the shot: from the cutaway to the liner alone
+WAVE_HZ = 2.2                     # how fast the air in the liner's holes is drawn moving (the tone is about 3 kHz)
 
 # ---- run: the 30 s test shown in RUN_SHOW seconds, then the result held ----------------------
 TEST_SECONDS = 30.0
 RUN_SHOW = 12.0                   # seconds of video for the 30 s test
 RUN_START = RUN[0] + 15           # air on, half a second into the shot
 RUN_BLUR_SUBFRAMES = 4            # sub-frames per frame, averaged into motion blur
-SPIN_MAX_REV_S = 5.0              # how fast the rotor is drawn at the running speed (the real 252 rev/s would only alias)
+SPIN_MAX_REV_S = 5.0              # how fast the rotor is drawn at its top speed (the real 195 rev/s would only alias)
 # Frames rendered as sub-frames (first, last): wherever the rotor turns. The frame before a
 # camera cut is left out: its sub-frames would fall between the two cameras.
 BLUR = [(QUIET[0], QUIET_CUT - 2), (RUN[0], END - 1)]

@@ -142,7 +142,7 @@ bash run_all.sh            # study, notebook, pictures, audit, docs (about two h
 bash run_all.sh docs       # one stage
 ```
 
-The video has its own script, `bash video/make_video.sh` (about three hours; it
+The video has its own script, `bash video/make_video.sh` (about two hours; it
 needs Omniverse Kit, see `video/README.md`).
 
 The `notebook`, `pictures` and `audit` stages need nTop running with a notebook open and

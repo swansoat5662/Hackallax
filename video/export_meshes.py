@@ -39,6 +39,15 @@ JOBS = [
     ("coupling_nut", "Coupling Nut", 0.15, False),
     ("shaft_screw", "Shaft Screw", 0.15, False),
     ("bearing_a", "Bearing A", 0.2, False),            # bearing B is the same body moved along the shaft
+    ("set_screw", "Set Screw", 0.15, False),
+    ("set_screw_nut", "Set Screw Nut", 0.15, False),
+    ("air_fitting", "Air Fitting", 0.15, False),
+    ("air_tube", "Air Tube", 0.15, False),
+    ("generator_shaft", "Generator Shaft", 0.2, False),   # the organisers' generator: reference bodies, plain shapes
+    ("generator_frame", "Generator Frame", 0.5, False),
+    ("belt", "Belt", 0.45, False),                        # stored four times over (see build_scene.py), so no finer than it needs
+    ("drive_pulley", "Drive Pulley", 0.15, False),
+    ("generator_pulley", "Generator Pulley", 0.3, False),
     ("nozzle", "Nozzle", 0.15, False),
     ("nozzle_waste", "Video Nozzle Waste", 0.2, False),
     ("rotor", "Rotor", 0.3, False),

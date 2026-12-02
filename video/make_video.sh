@@ -2,9 +2,9 @@
 # Rebuild the video from the nTop notebook: meshes -> USD scene -> frames -> MP4.
 #
 #   bash video/make_video.sh                  everything (about two hours)
-#   bash video/make_video.sh meshes           mesh every part in nTop and export it (about 5 min)
-#   bash video/make_video.sh scene            build the USD scene from the meshes (about 3 min)
-#   bash video/make_video.sh frames           render every frame in Omniverse Kit (about 95 min)
+#   bash video/make_video.sh meshes           mesh every part in nTop and export it (about 6 min)
+#   bash video/make_video.sh scene            build the USD scene from the meshes (about 4 min)
+#   bash video/make_video.sh frames           render every frame in Omniverse Kit (about 90 min)
 #   bash video/make_video.sh video            captions, read-out and encoding (about 5 min)
 #
 # The meshes stage needs nTop running with its Python Console open, like run_all.sh. It

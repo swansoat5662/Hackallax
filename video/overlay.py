@@ -5,8 +5,9 @@ predicted-performance read-out over the rendered frames, and encode the MP4.
     .venv-usd/Scripts/python video/overlay.py --still 1500 out.png
     .venv-usd/Scripts/python video/overlay.py --range 690 900 piece.mp4
 
-The numbers on screen come from ntop/build/design.json (the 30 s run the sizing model
-predicts for the final design). They are labelled as predicted: nothing has been measured.
+The numbers on screen come from ntop/build/design.json: the 30 s run the sizing model predicts
+for the final design on the organisers' rig (one 20 gal tank blowing down from 200 psig into
+the 1 hp generator and a load resistor). They are labelled as predicted: nothing has been measured.
 """
 import json
 import os
@@ -29,15 +30,21 @@ DOC = json.load(open(os.path.join(ROOT, "ntop", "build", "design.json")))
 P, LN = DOC["performance"], DOC["liner"]           # the sizing model's run, and its liner estimates
 HOLES = json.load(open(os.path.join(ROOT, "ntop", "build", "liner_check.json")))
 QUIET = json.load(open(os.path.join(HERE, "scene", "scene_info.json")))["quiet"]      # the liner shot's cameras and key dimensions
-TRACE = np.array(P["trace"])                       # time s, speed rpm, brake power hp
-T, RPM, HP = TRACE[:, 0], TRACE[:, 1], TRACE[:, 2]
-ENERGY = np.concatenate([[0.0], np.cumsum(0.5 * (HP[1:] + HP[:-1]) * np.diff(T))]) * 550.0      # ft lbf
-TORQUE = np.where(RPM > 1.0, 63025.0 * HP / np.maximum(RPM, 1.0), 0.0)                           # in lbf at the brake
+TRACE = np.array(P["trace"])                       # time s, wheel speed rpm, shaft power hp, power in the load W, tank psig
+T, RPM, HP, WATTS, PSIG = (TRACE[:, k] for k in range(5))
+ENERGY = np.concatenate([[0.0], np.cumsum(0.5 * (WATTS[1:] + WATTS[:-1]) * np.diff(T))])        # J in the load resistor
+TORQUE = np.where(RPM > 1.0, 63025.0 * HP / np.maximum(RPM, 1.0), 0.0)                           # in lbf at the motor's shaft
+RATIO = DOC["drive"]["ratio"]                      # wheel speed over generator speed
+SECOND = int(round(1.0 / (T[1] - T[0])))           # samples in one second of the trace
+BEST = np.array([WATTS[max(0, i - SECOND):i + 1].mean() if i >= SECOND else 0.0 for i in range(len(T))])      # average of the second just ended
+BEST = np.maximum.accumulate(BEST)                 # the best second so far
 
 # nTop palette. On a dark ground: white headings, light grey text, one blue.
 WHITE, LIGHT, MIDLIGHT, MEDIUM = (255, 255, 255), (200, 196, 191), (154, 154, 154), (109, 108, 106)
 BLUE = (29, 112, 255)
 GROUND = (44, 44, 44)                              # the floor as it renders (darkest grey, lit)
+_BAR = json.load(open(os.path.join(ROOT, "ntop", "build", "notebook_values.json")))["values"]["Nozzle Bar Size"]
+BAR = {0.75: "3/4", 0.875: "7/8", 1.0: "1"}.get(round(_BAR, 3), "%.3f" % _BAR)
 FONTS = "C:/Windows/Fonts/"
 _cache = {}
 
@@ -102,7 +109,7 @@ def caption(layer, frame, start, end, number, kicker, title, sub="", x=96, y=72,
     if a <= 0:
         return
     anchor = "ra" if right else "la"
-    heads = textwrap.wrap(title, 32)
+    heads = textwrap.wrap(title, 32, break_on_hyphens=False)
     lines = [piece for line in sub.splitlines() for piece in textwrap.wrap(line, 46)]
     wide = max([font("bold", 52).getlength(h) for h in heads] + [font("mono", 24).getlength(kicker) * 1.6 + 120] + [font("text", 30).getlength(line) for line in lines])
     below = y + 40 + 62 * len(heads) + 14                  # where the supporting lines start
@@ -121,63 +128,64 @@ def caption(layer, frame, start, end, number, kicker, title, sub="", x=96, y=72,
 
 
 def readout(layer, frame):
-    """The predicted 30 s test, drawn as it runs."""
+    """The predicted 30 s test, drawn as it runs. It sits on the left: the generator stands to the right of the motor."""
     a = ramp(frame, tl.RUN[0] + 4, tl.END + 99, fade=12)
     if a <= 0:
         return
     t = tl.test_time(frame)
     done = t >= tl.TEST_SECONDS - 1e-6
-    x0, x1, y = 1180, 1824, 84
+    x0, x1, y = 96, 740, 60
     layer.rect([x0, y + 4, x0 + 14, y + 18], BLUE, a)
     layer.text((x0 + 28, y), "05 — RUNNING ON THE AIR JET", "mono", 24, LIGHT, a, spacing=2)
     layer.text((x0, y + 40), "30 second test", "bold", 52, WHITE, a)
     # the label that says what these numbers are
     layer.rect([x0, y + 122, x0 + 150, y + 158], BLUE, a)
     layer.text((x0 + 75, y + 140), "PREDICTED", "mono", 22, WHITE, a, anchor="mm", spacing=1)
-    layer.text((x0 + 168, y + 140), "by the sizing model at 90 psig. Not yet measured.", "text", 24, LIGHT, a, anchor="lm")
-    # test clock
-    cy = y + 206
+    layer.text((x0 + 168, y + 140), "one 20 gal tank from %.0f psig. Not yet measured." % DOC["rig"]["charge_psig"], "text", 24, LIGHT, a, anchor="lm")
+    # test clock, and the tank
+    cy = y + 196
     layer.text((x0, cy), "TEST TIME", "mono", 20, MIDLIGHT, a, spacing=2)
-    layer.text((x1, cy - 6), "%04.1f s of 30 s" % t, "bold", 30, WHITE, a, anchor="ra")
+    layer.text((x1, cy - 6), "%04.1f s of 30 s  ·  tank %.0f psig" % (t, float(np.interp(t, T, PSIG))), "bold", 28, WHITE, a, anchor="ra")
     layer.rect([x0, cy + 38, x1, cy + 41], MEDIUM, a)
     layer.rect([x0, cy + 37, x0 + (x1 - x0) * t / tl.TEST_SECONDS, cy + 42], BLUE, a)
-    # four numbers
-    hp, rpm = float(np.interp(t, T, HP)), float(np.interp(t, T, RPM))
+    # six numbers: what the motor is doing now, and the two scores as they stand
+    watts, rpm = float(np.interp(t, T, WATTS)), float(np.interp(t, T, RPM))
     tq, en = float(np.interp(t, T, TORQUE)), float(np.interp(t, T, ENERGY))
+    best = float(np.interp(t, T, BEST))
     tiles = [
-        ("BRAKE POWER", "%.2f" % hp, "hp", "%s W" % fmt(hp * 745.7)),
-        ("SPEED", fmt(round(rpm, -2)), "rpm", "%.0f turns a second" % (rpm / 60.0)),
-        ("TORQUE AT THE BRAKE", "%.1f" % tq, "in lbf", "%.2f N m" % (tq * 0.112985)),
-        ("ENERGY SO FAR" if not done else "ENERGY IN 30 S", fmt(round(en, -2)), "ft lbf", "%.1f kJ" % (en * 1.35582 / 1000.0)),
+        ("POWER IN THE LOAD", fmt(watts), "W", "%.2f hp at the motor's shaft" % float(np.interp(t, T, HP))),
+        ("SPEED OF THE WHEEL", fmt(round(rpm, -2)), "rpm", "generator %s rpm" % fmt(round(rpm / RATIO, -1))),
+        ("TORQUE AT THE SHAFT", "%.1f" % tq, "in lbf", "%.1f N m at the generator" % (tq * 0.112985 * RATIO * DOC["performance"]["drive_efficiency"])),
+        ("ENERGY IN THE LOAD", "%.1f" % (en / 1000.0), "kJ", "%s ft lbf" % fmt(round(en / 1.35582, -2))),
+        ("SCORE: BEST SECOND", fmt(best), "W", "the best 1 s average" + ("" if done else " so far")),
+        ("SCORE: 30 S AVERAGE", fmt(en / tl.TEST_SECONDS), "W", "the energy" + ("" if done else " so far") + ", over 30 s"),
     ]
-    ty = cy + 78
+    ty = cy + 72
     for i, (label, value, unit, sub) in enumerate(tiles):
         tx = x0 + (i % 2) * 336
-        yy = ty + (i // 2) * 176
-        layer.text((tx, yy), label, "mono", 20, MIDLIGHT, a, spacing=2)
-        wv = layer.text((tx, yy + 28), value, "bold", 72, WHITE, a)
-        layer.text((tx + wv + 12, yy + 92), unit, "text", 30, LIGHT, a, anchor="ls")
-        layer.text((tx, yy + 118), sub, "text", 24, MIDLIGHT, a)
-    # brake power against time: one series, so no legend; the title names it
-    gy0, gy1 = ty + 384, ty + 384 + 150
-    layer.text((x0, gy0 - 34), "BRAKE POWER THROUGH THE TEST, HP", "mono", 20, MIDLIGHT, a, spacing=2)
-    top = HP.max() * 1.15
+        yy = ty + (i // 2) * 158
+        score = i >= 4
+        layer.text((tx, yy), label, "mono", 20, LIGHT if score else MIDLIGHT, a, spacing=2)
+        wv = layer.text((tx, yy + 26), value, "bold", 64, WHITE, a)
+        layer.text((tx + wv + 12, yy + 84), unit, "text", 28, LIGHT, a, anchor="ls")
+        layer.text((tx, yy + 106), sub, "text", 22, MIDLIGHT, a)
+    # power in the load against time: one series, so no legend; the title names it
+    gy0, gy1 = ty + 3 * 158 + 30, ty + 3 * 158 + 30 + 112
+    layer.text((x0, gy0 - 32), "POWER IN THE LOAD THROUGH THE TEST, W", "mono", 20, MIDLIGHT, a, spacing=2)
+    top = WATTS.max() * 1.15
 
     def pt(tt, v):
         return (x0 + (x1 - x0) * tt / tl.TEST_SECONDS, gy1 - (gy1 - gy0) * v / top)
 
     layer.rect([x0, gy1, x1, gy1 + 1], MEDIUM, a)
-    layer.line([pt(tt, v) for tt, v in zip(T, HP)], MEDIUM, 2, a)                          # the whole predicted curve, faint
+    layer.line([pt(tt, v) for tt, v in zip(T, WATTS)], MEDIUM, 2, a)                       # the whole predicted curve, faint
     k = int(np.searchsorted(T, t))
-    live = [pt(tt, v) for tt, v in zip(T[:k], HP[:k])] + [pt(t, hp)]
+    live = [pt(tt, v) for tt, v in zip(T[:k], WATTS[:k])] + [pt(t, watts)]
     layer.line(live, BLUE, 4, a)
-    layer.dot(pt(t, hp), 7, BLUE, a, ring=GROUND)
-    layer.text((x0, gy1 + 10), "0", "mono", 20, MIDLIGHT, a)
-    layer.text((x1, gy1 + 10), "30 s", "mono", 20, MIDLIGHT, a, anchor="ra")
-    peak_t = float(T[int(np.argmax(HP >= 0.995 * HP.max()))])
-    if t >= peak_t:
-        layer.text((x1, gy0 - 4), "%.2f hp" % HP.max(), "bold", 26, WHITE, a * ramp(frame, tl.RUN_START + peak_t * tl.FPS * tl.RUN_SHOW / tl.TEST_SECONDS, tl.END + 99), anchor="rs")
-    layer.text((x0, gy1 + 48), "The rotor is drawn slowed down: at speed it turns %.0f times a second." % (RPM.max() / 60.0), "text", 22, MIDLIGHT, a)
+    layer.dot(pt(t, watts), 7, BLUE, a, ring=GROUND)
+    layer.text((x0, gy1 + 8), "0", "mono", 20, MIDLIGHT, a)
+    layer.text((x1, gy1 + 8), "30 s", "mono", 20, MIDLIGHT, a, anchor="ra")
+    layer.text((x0, gy1 + 40), "The wheel is drawn slowed down: at its fastest it turns %.0f times a second." % (RPM.max() / 60.0), "text", 22, MIDLIGHT, a)
 
 
 def on_screen(frame, point):
@@ -232,9 +240,9 @@ def liner(layer, frame):
             layer.text((x0, y + 184 + 34 * i), line, "text", 25, LIGHT, b)
     # four numbers
     tone, tuned = LN["target_hz"], LN["exo_resonance_hz"]
-    turns = P["speed_rpm"] / 60.0
+    turns = P["speed_half_rpm"] / 60.0
     tiles = [
-        ("BUCKET TONE", fmt(round(tone, -1)), "Hz", "%d buckets, %.0f turns a second" % (DOC["design"]["bucket_count"], turns)),
+        ("BUCKET TONE, MID-RUN", fmt(round(tone, -1)), "Hz", "%d buckets, %.0f turns a second" % (DOC["design"]["bucket_count"], turns)),
         ("LINER TUNED TO", fmt(round(tuned, -1)), "Hz", "by cell size and hole size"),
         # the report's reading of the estimate below: of the order of 10 dB, because the estimate is outside its tested range
         ("EXPECTED OFF THE TONE", "~10", "dB", "the duct estimate reads %.0f dB" % LN["attenuation_db_at_target_loud"]),
@@ -270,11 +278,11 @@ def liner(layer, frame):
     c = b * ramp(frame, q0 + 52 + 34.0 * (tone / 1000.0 - lo) / (hi - lo), q1)
     layer.line([pt(tone / 1000.0, 0), pt(tone / 1000.0, at_tone)], LIGHT, 2, c)
     layer.dot(pt(tone / 1000.0, at_tone), 7, BLUE, c, ring=GROUND)
-    layer.text((x1, gy0 + 20), "%.0f dB at the bucket tone" % at_tone, "bold", 24, WHITE, c, anchor="rs")
+    layer.text((x1, gy0 + 20), "%.0f dB at the mid-run tone" % at_tone, "bold", 24, WHITE, c, anchor="rs")
     for k in (1, 2, 4, 6, 8, 10):
         layer.text((pt(k, 0)[0], gy1 + 10), "%d kHz" % k if k == hi else "%d" % k, "mono", 20, MIDLIGHT, b, anchor="ra" if k == hi else "la" if k == lo else "ma")
-    layer.text((x0, gy1 + 44), "Sabine's lined-duct estimate at %.0f dB in the gap. It is far outside" % LN["duct_sound_level_db"], "text", 22, MIDLIGHT, b)
-    layer.text((x0, gy1 + 73), "its tested range, so expect about 10 dB off the tone.", "text", 22, MIDLIGHT, b)
+    layer.text((x0, gy1 + 44), "The tone falls from %.1f to %.1f kHz as the tank empties. Sabine's" % (P["bucket_pass_hz"] / 1000.0, P["bucket_pass_end_hz"] / 1000.0), "text", 22, MIDLIGHT, b)
+    layer.text((x0, gy1 + 73), "estimate is far outside its tested range: expect about 10 dB.", "text", 22, MIDLIGHT, b)
 
     # labels on the picture, pinned to the parts they name
     cx, mid = QUIET["cut_x"], 0.5 * (QUIET["y_wall"] + QUIET["y_sheet"])
@@ -301,21 +309,22 @@ def overlay(frame):
     layer = Layer()
     f = frame
     caption(layer, f, tl.INTRO[0], tl.INTRO[1], "HACKALLAX", "AIR MOTOR", "A single-jet Pelton air turbine",
-            "Four printed parts, one machined nozzle,\nstandard inch hardware.", y=380)
+            "Six printed parts, one machined nozzle and|a timing belt to the organisers' generator.".replace("|", chr(10)), y=380)
     c1, c2 = tl.PRINT_CUTS
-    caption(layer, f, tl.PRINT[0], c1, "01", "PRINTED", "Four parts, FDM printed", "Housing cover, housing body and rotor, in PETG.", plate=True)
+    caption(layer, f, tl.PRINT[0], c1, "01", "PRINTED", "Six parts, FDM printed", "Housing body and cover, rotor, liner and the two belt pulleys, in PETG.", plate=True)
     caption(layer, f, c1, c2, "01", "PRINTED", "The exhaust liner", "A Schwarz P lattice under a facesheet whose holes each open into a cell.", plate=True)
-    caption(layer, f, c2, tl.PRINT[1], "01", "PRINTED", "Four parts, FDM printed", "Every part sits flat on a 256 mm bed and needs no support.", plate=True)
-    caption(layer, f, tl.CNC_NOSE[0], tl.CNC_NOSE[1], "02", "MACHINED", "One nozzle, on a 3-axis mill", "Setup 1: mill the nose on 3/4 in square bar.", plate=True)
+    caption(layer, f, c2, tl.PRINT[1], "01", "PRINTED", "Six parts, FDM printed", "Every part sits flat on a 256 mm bed and needs no support.", plate=True)
+    caption(layer, f, tl.CNC_NOSE[0], tl.CNC_NOSE[1], "02", "MACHINED", "One nozzle, on a 3-axis mill", "Setup 1: mill the nose on %s in square bar." % BAR, plate=True)
     caption(layer, f, tl.CNC_BORE[0], tl.CNC_BORE[1], "02", "MACHINED", "One nozzle, on a 3-axis mill", "Setup 2: drill the bore from the inlet end, then tap 1/4-18 NPT.", plate=True)
     caption(layer, f, tl.CNC_NOTCH[0], tl.CNC_NOTCH[1], "02", "MACHINED", "One nozzle, on a 3-axis mill", "Setup 3: cut the notch that one housing bolt passes through.", plate=True)
     a0 = tl.ASSEMBLY[0]
-    notes = {1: "Bearing A presses into the housing body.", 2: "The nozzle presses into its slot, nose toward the wheel.",
-             3: "Shoulder screw from the back; rotor, |bearing B, washers and coupling nut |from the front.".replace("|", chr(10)),
-             4: "The cover goes on last and seats on bearing B.", 5: "The liner goes on the back; four bolts clamp cover, body and liner.",
-             6: "Hold-downs, guard and brake are not shown."}
+    notes = {1: "Bearing A presses into the housing body.", 2: "The nozzle presses into its slot with the air fitting in it.",
+             3: "Shoulder screw from the back; rotor and|bearing B from the front.".replace("|", chr(10)),
+             4: "The cover seats on bearing B.", 5: "The pulley's neck reaches through the cover to|bearing B; the nut clamps the whole stack.".replace("|", chr(10)),
+             6: "The liner goes on the back; four bolts clamp cover, body and liner.",
+             7: "The big pulley keys onto the generator shaft.|Hold-downs and guards are not shown.".replace("|", chr(10))}
     for number, title, s0, s1 in tl.STEPS:
-        caption(layer, f, a0 + s0 * tl.FPS, a0 + s1 * tl.FPS, "03", "ASSEMBLED · STEP %d OF 6" % number, title, notes[number], plate=True)
+        caption(layer, f, a0 + s0 * tl.FPS, a0 + s1 * tl.FPS, "03", "ASSEMBLED · STEP %d OF %d" % (number, len(tl.STEPS)), title, notes[number], plate=True)
     liner(layer, f)
     readout(layer, f)
     return layer.img

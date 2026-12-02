@@ -40,22 +40,30 @@ BOLT = np.array([V["Bolt X"] * IN, 0.0, V["Bolt Z"] * IN])
 FARM = np.array([-500.0, 0.0, 0.0])          # where the printers stand
 MILL = np.array([500.0, 0.0, 0.0])           # where the mill stands
 BED_TOP, BED = 0.5, 25.6                     # a 256 mm print bed
-BED_X = {"rotor": -48.0, "housing_body": -16.0, "housing_cover": 16.0, "exhaust_liner": 48.0}
+# six printers in two rows of three (x, y); the camera stands on the +Y side, so +X is on the left of the picture
+BED_AT = {"rotor": (32.0, 16.0), "exhaust_liner": (0.0, 16.0), "drive_pulley": (-32.0, 16.0),
+          "housing_cover": (32.0, -16.0), "housing_body": (0.0, -16.0), "generator_pulley": (-32.0, -16.0)}
+GEN = np.array([V["Generator X"] * IN, 0.0, V["Generator Z"] * IN])      # the generator's shaft, from the wheel's centre
+RATIO = V["Generator Pulley Teeth"] / V["Drive Pulley Teeth"]            # the belt's speed reduction
 
 # nTop palette (tools/recolor.py uses the same assignment)
 PALETTE = {"field_blue_900": "#16489D", "field_blue_500": "#1D70FF", "white": "#FFFFFF", "off_white": "#F6F2EF",
            "light_gray": "#C8C4BF", "med_light_gray": "#9A9A9A", "medium_gray": "#6D6C6A", "darkest_gray": "#323232"}
 PRINTED = {
-    # part: (STL files, layer thickness cm, material)
-    "rotor": (["rotor"], 0.05, "Rotor"),
-    "housing_body": (["housing_body"], 0.07, "Body"),
-    "housing_cover": (["housing_cover"], 0.05, "Cover"),
-    "exhaust_liner": (["liner_shell", "liner_core"], 0.05, "Liner"),
+    # part: (STL files, layer thickness cm, material, printed with its front face on the bed, stored about the generator's shaft)
+    "rotor": (["rotor"], 0.05, "Rotor", False, False),
+    "housing_body": (["housing_body"], 0.07, "Body", False, False),
+    "housing_cover": (["housing_cover"], 0.05, "Cover", False, False),
+    "exhaust_liner": (["liner_shell", "liner_core"], 0.05, "Liner", False, False),
+    "drive_pulley": (["drive_pulley"], 0.04, "Pulley", True, False),
+    "generator_pulley": (["generator_pulley"], 0.05, "Pulley", False, True),
 }
 SINGLE = {
     "bearing_a": "Steel", "shaft_screw": "Steel", "shaft_washer": "Steel", "shaft_lock_washer": "Steel",
-    "coupling_nut": "Steel", "nozzle": "Nozzle",
+    "coupling_nut": "Steel", "nozzle": "Nozzle", "air_fitting": "Fastener", "air_tube": "Tube",
 }
+ON_GENERATOR = {"set_screw": "Fastener", "set_screw_nut": "Fastener", "generator_shaft": "Steel", "generator_frame": "Generator"}
+BELT_PHASES = 4                               # the belt is stored this many times, each a part of a tooth pitch further round
 
 
 # ---------------------------------------------------------------------------------------------
@@ -145,25 +153,123 @@ def load(stem):
     return g.load_stl(os.path.join(MESH, stem + ".stl"))
 
 
-def make_printed(stems, thickness):
+def make_printed(stems, thickness, flip=False, recentre=None, split=False):
+    """A printed part cut into the layers it prints in. flip: it prints with its front (+Y)
+    face on the bed, so the layers are counted from that end. split: each layer is stored in
+    two pieces, behind and in front of the cutaway's plane, with the cross-section on that
+    plane filled, so the cutaway can show the part cut open without a second copy of it."""
     def make():
         parts = [load(s) for s in stems]
+        if recentre is not None:
+            parts = [p.moved(offset=-recentre) for p in parts]
         lo = min(p.bounds[0][1] for p in parts)
         hi = max(p.bounds[1][1] for p in parts)
-        cuts = np.arange(lo + thickness, hi - 0.3 * thickness, thickness)
+        a, b = (-hi, -lo) if flip else (lo, hi)
+        cuts = np.arange(a + thickness, b - 0.3 * thickness, thickness)
         out = {}
         for tag, p in zip("AB", parts):
-            slabs, tops = g.layers(p, 1, cuts)
+            slabs, tops = g.layers(p, 1, cuts, sign=-1 if flip else 1)
             for i, s in enumerate(slabs):
-                if len(s):
+                if not len(s):
+                    continue
+                if split:
+                    (behind, front), _ = g.layers(s, 0, [CUT_X], caps=False)
+                    if len(behind):
+                        out["Layers/%s_%03d" % (tag, i)] = behind
+                    if len(front):
+                        out["LayersFront/%s_%03d" % (tag, i)] = front
+                else:
                     out["Layers/%s_%03d" % (tag, i)] = s
             for i, c in enumerate(tops):
                 if len(c):
                     out["Caps/%s_%03d" % (tag, i)] = c
+            if split:
+                _, (cap,) = g.layers(p, 0, [CUT_X])
+                if len(cap):
+                    out["CutCap/%s" % tag] = cap
         blo = np.min([p.bounds[0] for p in parts], axis=0)
         bhi = np.max([p.bounds[1] for p in parts], axis=0)
-        return out, {"layers": len(cuts) + 1, "lo": blo.tolist(), "hi": bhi.tolist(), "thickness": thickness, "tags": "AB"[:len(parts)]}
+        return out, {"layers": len(cuts) + 1, "lo": blo.tolist(), "hi": bhi.tolist(), "thickness": thickness, "tags": "AB"[:len(parts)], "flip": bool(flip)}
     return make
+
+
+def belt_path():
+    """The belt's path, from the notebook's numbers (cm): a function that turns distance along the
+    pitch line and height above the land into a place, its inverse, and the belt's pitch length."""
+    r1, r2 = V["Drive Pulley Outer Radius"] * IN, V["Generator Pulley Outer Radius"] * IN       # where the lands ride
+    p1, p2 = V["Drive Pulley Pitch Radius"] * IN, V["Generator Pulley Pitch Radius"] * IN       # where the cords run
+    c2 = np.array([GEN[0], GEN[2]])
+    dist = float(np.linalg.norm(c2))
+    e = c2 / dist
+    n = np.array([e[1], -e[0]])                                   # square to the line of centres, upward
+    lean = math.asin((p2 - p1) / dist)
+    ma, mb = -math.sin(lean) * e + math.cos(lean) * n, -math.sin(lean) * e - math.cos(lean) * n   # outward normals of the two spans
+    ta, tb = math.cos(lean) * e + math.sin(lean) * n, math.cos(lean) * e - math.sin(lean) * n     # along the spans, drive to generator
+    span = dist * math.cos(lean)
+    w2, w1 = (math.pi + 2 * lean) * p2, (math.pi - 2 * lean) * p1
+    total = 2 * span + w1 + w2
+    ang_a, ang_b = math.pi / 2 + lean, -(math.pi / 2 + lean)      # directions of ma and mb, from e toward n
+
+    def place(sd, h):
+        """Points for distance sd along the path (from where the upper span leaves the drive pulley,
+        the way the belt travels) and height h above the land."""
+        sd = np.mod(sd, total)
+        out = np.zeros((len(sd), 2))
+        k = sd < span                                                           # upper span
+        out[k] = r1 * ma + sd[k, None] * ta + h[k, None] * ma
+        k = (sd >= span) & (sd < span + w2)                                     # round the generator pulley
+        a = ang_a - (sd[k] - span) / p2
+        out[k] = c2 + (r2 + h[k, None]) * (np.cos(a)[:, None] * e + np.sin(a)[:, None] * n)
+        k = (sd >= span + w2) & (sd < 2 * span + w2)                            # lower span, back toward the drive pulley
+        out[k] = c2 + r2 * mb - (sd[k, None] - span - w2) * tb + h[k, None] * mb
+        k = sd >= 2 * span + w2                                                 # round the drive pulley
+        a = ang_b - (sd[k] - 2 * span - w2) / p1
+        out[k] = (r1 + h[k, None]) * (np.cos(a)[:, None] * e + np.sin(a)[:, None] * n)
+        return out
+
+    def locate(xz):
+        """The inverse: distance along the path and height above the land for points of the belt."""
+        sd, h = np.zeros(len(xz)), np.zeros(len(xz))
+        along_a, along_b = (xz - r1 * ma) @ ta, (xz - r1 * mb) @ tb
+        on_a, on_b = xz @ ma - r1, xz @ mb - r1
+        upper = (along_a >= 0) & (along_a <= span) & (on_a > on_b)
+        lower = (along_b >= 0) & (along_b <= span) & (on_b >= on_a)
+        sd[upper], h[upper] = along_a[upper], on_a[upper]
+        sd[lower], h[lower] = span + w2 + (span - along_b[lower]), on_b[lower]
+        rest = ~(upper | lower)
+        v2 = xz - c2
+        far = rest & ((xz - r1 * ma) @ ta > 0.5 * span)               # nearer the generator pulley
+        a = np.arctan2(v2 @ n, v2 @ e)
+        sd[far] = span + np.mod(ang_a - a[far], 2 * math.pi) * p2
+        h[far] = np.linalg.norm(v2[far], axis=1) - r2
+        near = rest & ~far
+        a = np.arctan2(xz @ n, xz @ e)
+        sd[near] = 2 * span + w2 + np.mod(ang_b - a[near], 2 * math.pi) * p1
+        h[near] = np.linalg.norm(xz[near], axis=1) - r1
+        return sd, h
+
+    return place, locate, total
+
+
+def make_belt():
+    """The belt, and the same belt moved on round its own path by parts of a tooth pitch. The run
+    shows one of them in each sub-frame, so a moving belt blurs instead of standing still on turning pulleys."""
+    m = load("belt")
+    place, locate, total = belt_path()
+    pitch = V["Belt Pitch"] * IN
+    xz = m.v[:, [0, 2]]
+    sd, h = locate(xz)
+    back = place(sd, h)
+    worst = float(np.abs(back - xz).max())                        # the path must give every point back where it was
+    out = {}
+    for k in range(BELT_PHASES):
+        moved = place(sd + k * pitch / BELT_PHASES, h)
+        v = m.v.copy()
+        v[:, 0], v[:, 2] = moved[:, 0], moved[:, 1]
+        nrm, fn = g.crease_normals(v, m.fv, 38.0)
+        out["Phase%d/Mesh" % k] = g.Mesh(v, nrm, m.fv, fn)
+    lo, hi = m.bounds
+    return out, {"lo": lo.tolist(), "hi": hi.tolist(), "phases": BELT_PHASES, "pitch_length": total, "round_trip_error_cm": worst}
 
 
 # The cutaway's plane: one liner cell off the shaft axis, on the side away from the nozzle. It
@@ -220,9 +326,19 @@ def make_washers():
 def make_waste():
     """What the mill removes, in three pieces, each cut into slices along the way the tool goes."""
     m = load("nozzle_waste")
-    pieces = [p for p in g.components(m) if len(p) > 500]
     x_exit, x_inlet = V["Nozzle Exit X"] * IN, V["Nozzle Inlet X"] * IN
     bar = V["Nozzle Bar Size"] * IN
+    # The stock ends on the same plane as the nozzle's nose, so the mesher can leave a skin of no
+    # thickness over the nose's end face, which joins the ring round the nose to the bore. It is
+    # not material: the triangles on that plane that lie over the nose's own wall are dropped.
+    tri = m.v[m.fv]
+    c = tri.mean(axis=1)
+    dz = c[:, 2] + V["Pitch Radius"] * IN
+    skin = ((np.abs(tri[:, :, 0] - x_exit) < 0.003).all(axis=1) & (np.hypot(c[:, 1], dz) > V["Exit Diameter"] * IN / 2)
+            & (np.maximum(np.abs(c[:, 1]), np.abs(dz)) < V["Snout Size"] * IN / 2))
+    if skin.any():
+        m = g.Mesh(m.v, m.n, m.fv[~skin], m.fn[~skin]).compact()
+    pieces = [p for p in g.components(m) if len(p) > 500]
     nose = bore = notch = None
     for p in pieces:
         lo, hi = p.bounds
@@ -355,10 +471,15 @@ def main():
     t_all = time.time()
     print("geometry")
     info = {}
-    for name, (stems, thickness, _) in PRINTED.items():
-        info[name] = geo_file(name, stems, make_printed(stems, thickness))
+    for name, (stems, thickness, _, flip, on_gen) in PRINTED.items():
+        info[name] = geo_file(name, stems, make_printed(stems, thickness, flip, GEN if on_gen else None, split=name in SPLIT_AT_CUT))
     for name in SINGLE:
         info[name] = geo_file(name, [name], make_single(name))
+    for name in ON_GENERATOR:
+        info[name] = geo_file(name, [name], make_single(name, recentre=GEN))
+    info["belt"] = geo_file("belt", ["belt"], make_belt)
+    if info["belt"]["round_trip_error_cm"] > 0.002:
+        raise RuntimeError("the belt's path does not fit its mesh: %.4f cm off" % info["belt"]["round_trip_error_cm"])
     for name in ("bolt", "bolt_nut"):
         info[name] = geo_file(name, [name], make_single(name, recentre=BOLT_AXIS))
     info["bolt_washers"] = geo_file("bolt_washers", ["bolt_washers"], make_washers)
@@ -402,6 +523,10 @@ def main():
         "Cover": material("Cover", PALETTE["off_white"], 0.55),
         "CoverGhost": material("CoverGhost", PALETTE["off_white"], 0.4, opacity=0.07),
         "Rotor": material("Rotor", PALETTE["field_blue_500"], 0.45),
+        "Pulley": material("Pulley", PALETTE["field_blue_500"], 0.45),
+        "Belt": material("Belt", PALETTE["medium_gray"], 0.7),
+        "Generator": material("Generator", PALETTE["med_light_gray"], 0.6),
+        "Tube": material("Tube", PALETTE["off_white"], 0.4),
         "Liner": material("Liner", PALETTE["med_light_gray"], 0.6),
         "Nozzle": material("Nozzle", PALETTE["field_blue_900"], 0.35, metal=0.3),
         "Steel": material("Steel", PALETTE["medium_gray"], 0.35, metal=0.3),
@@ -455,7 +580,7 @@ def main():
     rear_on = rear.CreateIntensityAttr()
     for f in range(tl.END):
         sec = (f - tl.ASSEMBLY[0]) / tl.FPS
-        rear_on.Set(float(0.85 * LIGHT["key"] * ease((sec - 13.2) / 1.4) * (1 - ease((sec - 17.5) / 1.6))), float(f))
+        rear_on.Set(float(0.85 * LIGHT["key"] * ease((sec - tl.LINER_VIEW[0] - 0.2) / 1.2) * (1 - ease((sec - tl.LINER_VIEW[1]) / 1.3))), float(f))
 
     # the liner shot looks at cut faces the key does not reach: one light for each of its two views
     for name, source, level, (first, last) in (("SectionKey", (0.70, -0.55, 0.50), LIGHT["section"], (q0, qc)),
@@ -477,15 +602,18 @@ def main():
         side, s0, s1 = tl.MOVES[name]
         return side, a0 + s0 * tl.FPS, a0 + s1 * tl.FPS
 
+    FROM = {"front": (0.0, 46.0, 0.0), "back": (0.0, -62.0, 0.0), "side": (-70.0, 0.0, 0.0), "top": (0.0, 0.0, 26.0), "inlet": (34.0, 0.0, 0.0)}
+
     def fly(name, frame, lag=0.0, turns=0.0):
-        """Offset along the shaft and spin angle of a part on its way in; (None, 0) before it starts."""
+        """Offset and spin angle of a part on its way in; (None, 0) before it starts. Parts come
+        along the shaft from the front or the back; the generator slides in from the side, its
+        set screw comes down from above and the air tube comes in along the nozzle."""
         side, f0, f1 = move_frames(name)
         f0, f1 = f0 + lag * tl.FPS, f1 + lag * tl.FPS
         if frame < f0:
             return None, 0.0
         u = (frame - f0) / (f1 - f0)
-        far = 46.0 if side == "front" else -62.0
-        return np.array([0.0, far * (1 - ease_out(u)), 0.0]), turns * 360.0 * (1 - ease_out(u))
+        return np.array(FROM[side]) * (1 - ease_out(u)), turns * 360.0 * (1 - ease_out(u))
 
     def print_fraction(frame):
         return keyed(tl.PRINT_KEYS, frame)
@@ -501,17 +629,18 @@ def main():
             return 360.0 * tl.SPIN_MAX_REV_S * (frame - q0) / tl.FPS
         return float(spin_angle(frame)) if frame >= tl.RUN[0] else 0.0
 
-    def spin_keys(track):
-        """Sub-frame steps wherever the shaft turns, so averaged sub-frames blur it."""
+    def spin_keys(track, scale=1.0):
+        """Sub-frame steps wherever the shaft turns, so averaged sub-frames blur it. scale: the
+        generator's side turns slower, by the belt's ratio."""
         for i in range(steps):
-            track.set(tl.RUN[0] + i / tl.RUN_BLUR_SUBFRAMES, float(SPIN[i]))
+            track.set(tl.RUN[0] + i / tl.RUN_BLUR_SUBFRAMES, float(SPIN[i]) * scale)
         for i in range((qc - 1 - q0) * tl.RUN_BLUR_SUBFRAMES + 1):
-            track.set(q0 + i / tl.RUN_BLUR_SUBFRAMES, turned(q0 + i / tl.RUN_BLUR_SUBFRAMES))
+            track.set(q0 + i / tl.RUN_BLUR_SUBFRAMES, turned(q0 + i / tl.RUN_BLUR_SUBFRAMES) * scale)
 
     def shown(name, frame):
         """What the liner shot leaves in view: the cut-open parts stand in for the whole ones,
         the nozzle and the two bolts in front of the cut are taken away, and then the liner is alone."""
-        if not q0 <= frame < q1:
+        if not q0 <= frame < q1 or name in SPLIT_AT_CUT:       # the liner stays: it shows its own cut-open half
             return True
         return frame < qc and name in CUT_KEEPS
 
@@ -528,24 +657,29 @@ def main():
     # ---- printed parts ---------------------------------------------------------------------
     parts = UsdGeom.Xform.Define(stage, "/World/Motor")
     movers = {}
-    for name, (stems, thickness, look) in PRINTED.items():
+    for name, (stems, thickness, look, flip, on_gen) in PRINTED.items():
         mv = movers[name] = Mover(stage, "/World/Motor/" + name)
         geo = ref("/World/Motor/%s/Geo" % name, name, look=look)
         n, lo, hi = info[name]["layers"], np.array(info[name]["lo"]), np.array(info[name]["hi"])
         height = hi[1] - lo[1]
-        # print pose: model +Y up, the part's lowest face on the bed, centred
-        bed = FARM + np.array([BED_X[name], 0.0, BED_TOP])
-        r_print = rot(rx=90.0)
-        t_print = bed - r_print @ np.array([(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2])
+        home = HOME + (GEN if on_gen else 0.0)                 # where the part's own origin sits in the assembled motor
+        turns_with = {"rotor": 1.0, "drive_pulley": 1.0, "generator_pulley": 1.0 / RATIO}.get(name, 0.0)
+        # print pose: the face it prints on down on the bed (the back face, or the front one for a part printed flipped), centred
+        bed = FARM + np.array([BED_AT[name][0], BED_AT[name][1], BED_TOP])
+        tilt = -90.0 if flip else 90.0
+        r_print = rot(rx=tilt)
+        t_print = bed - r_print @ np.array([(lo[0] + hi[0]) / 2, hi[1] if flip else lo[1], (lo[2] + hi[2]) / 2])
         for f in range(total):
             if f < tl.PRINT[0]:
-                mv.key(f, HOME)
+                mv.key(f, home)
                 continue
             off, _ = (np.zeros(3), 0.0) if name == "housing_body" and f >= a0 else fly(name, f) if f >= a0 else (None, 0.0)
             if off is None:
-                mv.key(f, t_print, rx=90.0)
+                mv.key(f, t_print, rx=tilt)
             else:
-                mv.key(f, HOME + off, ry=turned(f) if name == "rotor" else 0.0, visible=shown(name, f))
+                mv.key(f, home + off, ry=turned(f) * turns_with, visible=shown(name, f))
+        if turns_with:                                        # it spins at sub-frame steps so averaged sub-frames blur it
+            spin_keys(mv.ry, turns_with)
         # layers appear as the print reaches them; a cap closes the top layer while it is the top
         when = []
         for i in range(n):
@@ -556,21 +690,24 @@ def main():
                 prim = stage.GetPrimAtPath("/World/Motor/%s/Geo/Layers/%s_%03d" % (name, tag, i))
                 if prim:
                     visible_between(stage.OverridePrim(prim.GetPath()), [(0, tl.PRINT[0]), (when[i], total)], total)
+                prim = stage.GetPrimAtPath("/World/Motor/%s/Geo/LayersFront/%s_%03d" % (name, tag, i))
+                if prim:                                  # the half in front of the cutaway's plane: gone for the liner shot
+                    visible_between(stage.OverridePrim(prim.GetPath()), [(0, tl.PRINT[0]), (when[i], q0), (q1, total)], total)
                 prim = stage.GetPrimAtPath("/World/Motor/%s/Geo/Caps/%s_%03d" % (name, tag, i))
                 if prim:
                     visible_between(stage.OverridePrim(prim.GetPath()), [(when[i], when[i + 1])] if i + 1 < n else [], total)
+        if name in SPLIT_AT_CUT:                              # the filled cross-section shows only while the part is cut open
+            visible_between(stage.OverridePrim("/World/Motor/%s/Geo/CutCap" % name), [(q0, q1)], total)
         info[name]["print_frames"] = when
         info[name]["bed"] = bed.tolist()
         info[name]["height"] = float(height)
-    # the rotor spins at sub-frame steps so averaged sub-frames blur it
-    spin_keys(movers["rotor"].ry)
 
     # the housing and the liner again, cut open, for the liner shot
     cutaway = UsdGeom.Xform.Define(stage, "/World/Cutaway")
     cutaway.AddTranslateOp().Set(Gf.Vec3d(*HOME))
     for name in CUT_OPEN:
         prim = ref("/World/Cutaway/" + name, name + "_section", look=PRINTED[name][2])
-        visible_between(prim, [(q0, q1 if name == "exhaust_liner" else qc)], total)
+        visible_between(prim, [(q0, qc)], total)
 
     # the cover again, see-through, for the run: the same geometry without the print caps
     ghost = ref("/World/Motor/cover_ghost", "housing_cover", look="CoverGhost")
@@ -585,7 +722,9 @@ def main():
         cover_vis.set(f, "invisible")
 
     # ---- purchased parts and the nozzle ------------------------------------------------------
-    def simple(name, geo_name, look, move, lag=0.0, turns=0.0, offset=(0, 0, 0), spins=False, sub="", path=None):
+    def simple(name, geo_name, look, move, lag=0.0, turns=0.0, offset=(0, 0, 0), spins=0.0, sub="", path=None):
+        """A part that is one mesh. spins: how fast it turns with the shaft (1 on the motor's shaft,
+        1 / the belt ratio on the generator's, 0 if it stands still)."""
         mv = movers[path or name] = Mover(stage, "/World/Motor/" + (path or name))
         ref("/World/Motor/%s/Geo" % (path or name), geo_name, sub=sub, look=look)
         offset = np.asarray(offset, float)
@@ -597,17 +736,42 @@ def main():
             if off is None:
                 mv.key(f, HOME + offset, visible=False)
             else:
-                mv.key(f, HOME + offset + off, ry=angle + (turned(f) if spins else 0.0), visible=shown(path or name, f))
+                mv.key(f, HOME + offset + off, ry=angle + turned(f) * spins, visible=shown(path or name, f))
         if spins:
-            spin_keys(mv.ry)
+            spin_keys(mv.ry, spins)
         return mv
 
     simple("bearing_a", "bearing_a", "Steel", "bearing_a")
     simple("bearing_b", "bearing_a", "Steel", "bearing_b", offset=(0, (V["Bearing B Inner Y"] + V["Bearing A Offset"]) * IN, 0))
-    simple("shaft_screw", "shaft_screw", "Steel", "shaft_screw", spins=True)
-    simple("shaft_washer", "shaft_washer", "Steel", "shaft_washer", spins=True)
-    simple("shaft_lock_washer", "shaft_lock_washer", "Steel", "shaft_lock_washer", spins=True)
-    simple("coupling_nut", "coupling_nut", "Steel", "coupling_nut", turns=2.5, spins=True)
+    simple("shaft_screw", "shaft_screw", "Steel", "shaft_screw", spins=1.0)
+    simple("shaft_washer", "shaft_washer", "Steel", "shaft_washer", spins=1.0)
+    simple("shaft_lock_washer", "shaft_lock_washer", "Steel", "shaft_lock_washer", spins=1.0)
+    simple("coupling_nut", "coupling_nut", "Steel", "coupling_nut", turns=2.5, spins=1.0)
+    # the air fitting goes in with the nozzle; the tube is pushed in last
+    simple("air_fitting", "air_fitting", SINGLE["air_fitting"], "nozzle")
+    simple("air_tube", "air_tube", SINGLE["air_tube"], "air_tube")
+    # the organisers' generator and what sits on its shaft: stored about that shaft, so they turn about it
+    simple("generator_frame", "generator_frame", ON_GENERATOR["generator_frame"], "generator", offset=GEN)
+    simple("generator_shaft", "generator_shaft", ON_GENERATOR["generator_shaft"], "generator", offset=GEN, spins=1.0 / RATIO)
+    simple("set_screw", "set_screw", ON_GENERATOR["set_screw"], "set_screw", offset=GEN, spins=1.0 / RATIO)
+    simple("set_screw_nut", "set_screw_nut", ON_GENERATOR["set_screw_nut"], "set_screw", offset=GEN, spins=1.0 / RATIO)
+    # The belt: one of its stored copies at a time. Still, it is the first; while it runs, each
+    # sub-frame shows the next, a quarter of a tooth pitch on, so the averaged frame blurs its teeth.
+    belt = movers["belt"] = Mover(stage, "/World/Motor/belt")
+    ref("/World/Motor/belt/Geo", "belt", look="Belt")
+    for f in range(total):
+        off, _ = fly("belt", f) if f >= a0 else (None, 0.0)
+        belt.key(f, HOME + (off if off is not None else 0.0), visible=(f < tl.PRINT[0] or off is not None) and shown("belt", f))
+    for k in range(BELT_PHASES):
+        vis = UsdGeom.Imageable(stage.OverridePrim("/World/Motor/belt/Geo/Phase%d" % k)).CreateVisibilityAttr()
+        vis.Set("inherited" if k == 0 else "invisible", 0.0)
+        last = None
+        for i in range(steps):
+            moving = i > 0 and SPIN[i] - SPIN[i - 1] > 1e-6
+            state = "inherited" if k == (i % BELT_PHASES if moving else 0) else "invisible"
+            if state != last:
+                vis.Set(state, tl.RUN[0] + i / tl.RUN_BLUR_SUBFRAMES)
+                last = state
     for i, (sx, sz) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1))):
         at = (sx * BOLT[0], 0.0, sz * BOLT[2])
         simple("bolt", "bolt", "Fastener", "bolts", lag=0.13 * i, offset=at, path="bolt_%d" % i)
@@ -676,8 +840,8 @@ def main():
                 stage.OverridePrim(prim.GetPath()).SetActive(False)
 
     # ---- props: print beds and heads, the vise and the cutters -----------------------------------
-    for name, bx in BED_X.items():
-        box("/World/Farm/Bed_" + name, FARM + np.array([bx, 0, BED_TOP / 2]), (BED, BED, BED_TOP), "Bed")
+    for name, (bx, by) in BED_AT.items():
+        box("/World/Farm/Bed_" + name, FARM + np.array([bx, by, BED_TOP / 2]), (BED, BED, BED_TOP), "Bed")
         head = Mover(stage, "/World/Farm/Head_" + name)
         box("/World/Farm/Head_%s/Block" % name, (0, 0, 1.5), (1.8, 1.8, 1.4), "Prop")
         tip = UsdGeom.Cone.Define(stage, "/World/Farm/Head_%s/Tip" % name)
@@ -693,7 +857,7 @@ def main():
             printing = tl.PRINT[0] <= f and frac < 1.0
             u = (f - tl.PRINT[0]) / tl.FPS
             lift = info[name]["height"] * frac + (0.0 if printing else 7.0 * ease((f - (tl.PRINT[1] - 18)) / 12.0))
-            p = bed + np.array([reach * math.sin(2.9 * u + bx), reach * math.sin(4.3 * u + 1.0), lift + 0.02])
+            p = bed + np.array([reach * math.sin(2.9 * u + bx + by), reach * math.sin(4.3 * u + 1.0 + 0.5 * by), lift + 0.02])
             head.key(f, p, visible=tl.PRINT[0] <= f < tl.PRINT[1])
         head.write()
 
@@ -899,42 +1063,54 @@ def orbit(target, az, el, dist, front=1.0):
 def camera(f, info):
     """Eye and target at a frame."""
     centre = HOME + np.array([0.0, -0.6, -0.5])
+    # The whole drive: motor, belt and generator. The generator stands on the -X side, which is
+    # the right of the picture from the front, so the wide views put the words on the left.
+    drive = HOME + np.array([0.42 * GEN[0], 0.0, -1.0])
+
+    def wide(az, el, dist, shift):
+        """Look at the whole drive from the front, pushed right by `shift` cm so words fit on the left."""
+        a = math.radians(az)
+        target = drive - shift * np.array([-math.cos(a), math.sin(a), 0.0])
+        return orbit(target, az, el, dist), target
+
     if f < tl.INTRO[1]:
         u = ease(f / (tl.INTRO[1] - 1))
-        az = lerp(64, 30, u)
-        target = centre + 6.5 * np.array([math.cos(math.radians(az)), -math.sin(math.radians(az)), 0.0])     # motor right of centre: the title is on the left
-        return orbit(target, az, lerp(21, 16, u), lerp(78, 70, u)), target
+        return wide(lerp(34, 20, u), lerp(20, 15, u), lerp(128, 116, u), 15.0)
     if f < tl.PRINT[1]:
         c1, c2 = tl.PRINT_CUTS
-        if f < c1:                                        # along the row of printers
+        if f < c1:                                        # along the two rows of printers
             u = ease((f - tl.PRINT[0]) / (c1 - tl.PRINT[0]))
-            target = FARM + np.array([lerp(-40, -8, u), 0, 2.5])
-            return orbit(target, lerp(-24, -6, u), lerp(30, 27, u), lerp(112, 100, u), front=1), target
+            target = FARM + np.array([lerp(-5, 0, u), -2.0, 2.5])
+            return orbit(target, lerp(-24, -10, u), lerp(33, 36, u), lerp(205, 182, u), front=1), target
         if f < c2:                                        # close on the liner: lattice, then the facesheet closing over it
             u = ease((f - c1) / (c2 - c1))
-            target = FARM + np.array([BED_X["exhaust_liner"], 0, 1.2])
-            return orbit(target, lerp(26, 4, u), lerp(47, 40, u), lerp(46, 40, u), front=1), target
-        u = ease((f - c2) / (tl.PRINT[1] - c2))           # pull back as all four finish
-        target = FARM + np.array([lerp(-32, 0, u), 0, lerp(3.0, 2.0, u)])
-        return orbit(target, lerp(-20, 0, u), lerp(24, 31, u), lerp(74, 150, u), front=1), target
+            target = FARM + np.array([BED_AT["exhaust_liner"][0], BED_AT["exhaust_liner"][1], 1.2])
+            return orbit(target, lerp(26, 4, u), lerp(47, 40, u), lerp(58, 50, u), front=1), target
+        u = ease((f - c2) / (tl.PRINT[1] - c2))           # pull back as all six finish
+        target = FARM + np.array([lerp(-14, 0, u), lerp(8, -1, u), lerp(3.0, 2.0, u)])
+        return orbit(target, lerp(-20, 0, u), lerp(26, 38, u), lerp(84, 184, u), front=1), target
     if f < tl.CNC[1]:
         target = MILL + np.array([0, 0, 6.2])
         if f < tl.CNC_BORE[0]:
             u = ease((f - tl.CNC_NOSE[0]) / (tl.CNC_NOSE[1] - tl.CNC_NOSE[0]))
-            return orbit(target, lerp(-34, -12, u), lerp(27, 31, u), lerp(27, 23, u), front=1), target
+            return orbit(target, lerp(-34, -12, u), lerp(27, 31, u), lerp(29, 25, u), front=1), target
         if f < tl.CNC_NOTCH[0]:
             u = ease((f - tl.CNC_BORE[0]) / (tl.CNC_BORE[1] - tl.CNC_BORE[0]))
-            return orbit(target, lerp(16, 34, u), lerp(38, 33, u), lerp(26, 22, u), front=1), target
+            return orbit(target, lerp(16, 34, u), lerp(38, 33, u), lerp(28, 24, u), front=1), target
         u = ease((f - tl.CNC_NOTCH[0]) / (tl.CNC_NOTCH[1] - tl.CNC_NOTCH[0]))
         target = MILL + np.array([1.2, 0, 4.4])
-        return orbit(target, lerp(-22, -4, u), lerp(36, 30, u), lerp(22, 25, u), front=1), target
+        return orbit(target, lerp(-22, -4, u), lerp(36, 30, u), lerp(24, 27, u), front=1), target
     if f < tl.ASSEMBLY[1]:
-        s = (f - tl.ASSEMBLY[0]) / tl.FPS
-        az = keyed([(0, 44), (13.0, 36)], s)
-        az = lerp(az, 148, ease((s - 13.0) / 1.7)) if s < 17.3 else lerp(148, 26, ease((s - 17.3) / 2.5))
-        el = keyed([(0, 19), (13.0, 17), (15.0, 20), (17.3, 20), (20.0, 14)], s)
-        dist = keyed([(0, 80), (13.0, 76), (15.0, 78), (17.3, 78), (20.0, 62)], s)
-        return orbit(centre, az, el, dist), centre
+        sec = (f - tl.ASSEMBLY[0]) / tl.FPS
+        t0, t1 = tl.LINER_VIEW                            # the camera goes behind the motor for the liner and its nuts
+        az = keyed([(0, 44), (t0, 36)], sec)
+        az = lerp(az, 148, ease((sec - t0) / 1.4)) if sec < t1 else lerp(148, 22, ease((sec - t1) / 1.5))
+        el = keyed([(0, 19), (t0, 17), (t0 + 1.5, 20), (t1, 20), (t1 + 1.5, 16), (20.0, 15)], sec)
+        dist = keyed([(0, 98), (t0, 92), (t0 + 1.5, 96), (t1, 96), (t1 + 1.6, 122), (20.0, 116)], sec)
+        out = ease((sec - t1) / 1.6)                      # then out and across to take the generator in
+        a = math.radians(az)
+        target = centre * (1 - out) + (drive - 15.0 * np.array([-math.cos(a), math.sin(a), 0.0])) * out
+        return orbit(target, az, el, dist), target
     if f < tl.QUIET_CUT:                                  # the motor cut open, from behind and to one side: the exhaust's way out
         u = ease((f - tl.QUIET[0]) / (tl.QUIET_CUT - 1 - tl.QUIET[0]))
         az, el, dist = lerp(*QUIET_VIEW["cut_az"], u), lerp(*QUIET_VIEW["cut_el"], u), lerp(*QUIET_VIEW["cut_dist"], u)
@@ -949,11 +1125,8 @@ def camera(f, info):
         right = lerp(*QUIET_VIEW["liner_right"], u)
         target = HOME + np.array([CUT_X, -V["Core Front Y"] * IN, lerp(*QUIET_VIEW["liner_z"], u)]) + right * np.array([-math.cos(a), math.sin(a), 0.0])
         return orbit(target, az, el, dist), target
-    u = ease((f - tl.RUN[0]) / (tl.RUN[1] - tl.RUN[0]))
-    az, el, dist = lerp(26, 20, u), lerp(14, 12, u), lerp(72, 67, u)
-    a = math.radians(az)
-    target = centre - 7.5 * np.array([math.cos(a), -math.sin(a), 0.0]) + np.array([0, 0, 0.6])       # the motor sits left of centre: the read-out goes on the right
-    return orbit(target, az, el, dist), target
+    u = ease((f - tl.RUN[0]) / (tl.RUN[1] - tl.RUN[0]))   # the run: the read-out is on the left, the drive on the right
+    return wide(lerp(24, 17, u), lerp(15, 12, u), lerp(128, 122, u), 17.0)
 
 
 # Intensities measured against the linear tone map: with these a floor or a face turned to the key
@@ -962,14 +1135,16 @@ LIGHT = {"dome": 205.0, "key": 640.0, "from": (0.35, 0.75, 0.60), "section": 610
 BOLT_AXIS = np.array([-BOLT[0], 0.0, -BOLT[2]])       # nTop's first bolt: the others are copies of it
 
 # ---- the liner shot --------------------------------------------------------------------------
-CUT_OPEN = ("housing_body", "housing_cover", "exhaust_liner")       # drawn cut open; the wheel and the shaft's parts stay whole
-CUT_KEEPS = {"rotor", "bearing_a", "bearing_b", "shaft_screw", "shaft_washer", "shaft_lock_washer", "coupling_nut",
+CUT_OPEN = ("housing_body", "housing_cover")          # drawn cut open from a second, cut copy; the wheel and the shaft's parts stay whole
+SPLIT_AT_CUT = ("exhaust_liner",)                     # cut open too, but from its own layers, stored either side of the plane
+CUT_KEEPS = {"rotor", "bearing_a", "bearing_b", "shaft_screw", "shaft_washer", "shaft_lock_washer", "coupling_nut", "drive_pulley",
              "bolt_0", "bolt_2", "washer_front_0", "washer_front_2", "washer_back_0", "washer_back_2", "nut_0", "nut_2"}   # behind the cut
 # camera, (start, end) of each move: azimuth and elevation in degrees, distance, height of the
 # point looked at, and how far that point is pushed to the right so the subject sits left of the read-out
 QUIET_VIEW = {
-    "cut_az": (116.0, 128.0), "cut_el": (12.0, 15.0), "cut_dist": (66.0, 60.0), "cut_z": (1.2, 1.4), "cut_right": 5.0,
-    "liner_az": (50.0, 67.0), "liner_el": (12.0, 12.0), "liner_dist": (60.0, 13.5), "liner_z": (0.0, 1.43), "liner_right": (6.5, 1.2),
+    "cut_az": (116.0, 128.0), "cut_el": (12.0, 15.0), "cut_dist": (82.0, 74.0), "cut_z": (1.5, 1.8), "cut_right": 6.2,
+    "liner_az": (50.0, 67.0), "liner_el": (12.0, 12.0), "liner_dist": (75.0, 15.5), "liner_z": (0.0, 2.0 * V["Unit Cell Size"] * IN),
+    "liner_right": (8.0, 1.4),
 }
 
 if __name__ == "__main__":
