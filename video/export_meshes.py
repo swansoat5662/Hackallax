@@ -36,11 +36,13 @@ JOBS = [
     ("bolt", "Bolt", 0.15, False),
     ("shaft_washer", "Shaft Washer", 0.15, False),
     ("shaft_lock_washer", "Shaft Lock Washer", 0.15, False),
-    ("coupling_nut", "Coupling Nut", 0.15, False),
+    ("shaft_nut", "Shaft Nut", 0.15, False),
     ("shaft_screw", "Shaft Screw", 0.15, False),
     ("bearing_a", "Bearing A", 0.2, False),            # bearing B is the same body moved along the shaft
     ("set_screw", "Set Screw", 0.15, False),
     ("set_screw_nut", "Set Screw Nut", 0.15, False),
+    ("second_set_screw", "Second Set Screw", 0.15, False),
+    ("second_set_screw_nut", "Second Set Screw Nut", 0.15, False),
     ("air_fitting", "Air Fitting", 0.15, False),
     ("air_tube", "Air Tube", 0.15, False),
     ("generator_shaft", "Generator Shaft", 0.2, False),   # the organisers' generator: reference bodies, plain shapes

@@ -332,11 +332,13 @@ def overlay(frame):
     caption(layer, f, tl.CNC_BORE[0], tl.CNC_BORE[1], "02", "MACHINED", "One nozzle, on a 3-axis mill", "Setup 2: drill the bore from the inlet end, then tap 1/4-18 NPT.", plate=True)
     caption(layer, f, tl.CNC_NOTCH[0], tl.CNC_NOTCH[1], "02", "MACHINED", "One nozzle, on a 3-axis mill", "Setup 3: cut the notch that one housing bolt passes through.", plate=True)
     a0 = tl.ASSEMBLY[0]
-    notes = {1: "Bearing A presses into the housing body.", 2: "The nozzle presses into its slot with the air fitting in it.",
-             3: "Shoulder screw from the back; rotor and|bearing B from the front.".replace("|", chr(10)),
-             4: "The cover seats on bearing B.", 5: "The pulley's neck reaches through the cover to|bearing B; the nut clamps the whole stack.".replace("|", chr(10)),
+    notes = {1: "Bearing A presses into the housing body.|One flat is cut on the shaft screw.".replace("|", chr(10)),
+             2: "The nozzle presses into its slot with the air fitting in it.",
+             3: "Shoulder screw from the back; rotor and|bearing B from the front, over its flat.".replace("|", chr(10)),
+             4: "The cover seats on bearing B.",
+             5: "The pulley slides on over the same flat:|it cannot slip. A hex nut holds the stack.".replace("|", chr(10)),
              6: "The liner goes on the back; four bolts clamp cover, body and liner.",
-             7: "The big pulley goes on with the belt round it.|Hold-downs and guards are not shown.".replace("|", chr(10))}
+             7: "Big pulley on with the belt round it: a key|and two set screws. Guards are not shown.".replace("|", chr(10))}
     for number, title, s0, s1 in tl.STEPS:
         caption(layer, f, a0 + s0 * tl.FPS, a0 + s1 * tl.FPS, "03", "ASSEMBLED · STEP %d OF %d" % (number, len(tl.STEPS)), title, notes[number], plate=True)
     liner(layer, f)

@@ -28,7 +28,7 @@ CNC_NOTCH = (630, 690)            # on its side: plunge the notch
 # ---- assembly: the seven steps of docs/assembly_instructions, seconds from the shot's start ----
 STEPS = [
     # number, title as in the instructions, start s, end s
-    (1, "Bearing A, and the two bores", 0.0, 2.2),
+    (1, "Bearing A, and the shaft's flat", 0.0, 2.2),
     (2, "Air fitting and nozzle", 2.2, 4.4),
     (3, "Shaft, rotor and bearing B", 4.4, 7.6),
     (4, "Cover", 7.6, 9.4),
@@ -47,7 +47,7 @@ MOVES = {
     "drive_pulley": ("front", 9.6, 10.6),
     "shaft_washer": ("front", 10.1, 10.9),
     "shaft_lock_washer": ("front", 10.3, 11.1),
-    "coupling_nut": ("front", 10.6, 11.7),
+    "shaft_nut": ("front", 10.6, 11.7),
     "exhaust_liner": ("back", 12.2, 13.5),
     "bolts": ("front", 13.1, 14.4),
     "back_washers": ("back", 13.8, 14.7),
@@ -55,6 +55,7 @@ MOVES = {
     "generator": ("side", 15.8, 17.1),
     "generator_pulley": ("front", 16.7, 17.7),
     "set_screw": ("top", 17.4, 18.1),
+    "second_set_screw": ("side", 17.6, 18.3),   # a quarter turn round from the first: it comes in along its own axis
     "belt": ("front", 16.7, 17.7),          # with the generator pulley: both pulleys are flanged, so the belt goes on with it
     "air_tube": ("inlet", 18.7, 19.4),
 }

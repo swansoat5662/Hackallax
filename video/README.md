@@ -28,14 +28,16 @@ Rendered in NVIDIA Omniverse (Kit 110.4.1, RTX path tracer) from meshes of the n
   and labelled as predicted. Nothing has been measured. The power shown is the scored one,
   the electrical power in the load resistor; the torque is at the motor's shaft. It is the
   model's nominal case: the read-out says so and gives the range of the uncertainty sample.
-- **The rotor is drawn slowed down.** At its fastest it turns 201 times a second, which a
+- **The rotor is drawn slowed down.** At its fastest it turns 197 times a second, which a
   30 frame video cannot show; it is drawn at up to 5 turns a second, in proportion to the
   predicted speed, with motion blur. The read-out says so. The generator's pulley turns
   5.94 times slower, as the belt makes it. The belt is flat: it looks the same as it runs.
-- **The generator is a stand-in.** The organisers' Baldor CDP3450 is drawn as the plain
-  body the notebook carries for reference: its shaft, at its real height and diameter, a
-  cylinder of the body's largest diameter and a block the size of its base, from Baldor's
-  drawing. Nine inches of its 12.5 in length are drawn. It is not a model of the real machine.
+- **The generator is a stand-in.** The organisers' Baldor CDP3450 is drawn as the reference
+  body the notebook carries, to Baldor's drawing 34LY5990: its body and fan cover at their
+  two diameters and full length, the mounting face with its pilot and four tapped ears,
+  the base plate with its six slots, the lead box, and the shaft with its key at their
+  real sizes and height. The feet and the lead box are plain blocks. It is not a model of
+  the real machine.
 - **The air is drawn as beads** so the jet and the exhaust path can be seen.
 - **The cutaway is the same meshes, cut.** For the liner section the housing body, the cover
   and the liner are cut by a plane and the cross-section is filled. The plane is one liner
@@ -43,19 +45,21 @@ Rendered in NVIDIA Omniverse (Kit 110.4.1, RTX path tracer) from meshes of the n
   housing's ribs, which a cut on the axis would draw as thick walls. The wheel and the
   shaft's parts are left whole; the nozzle and the two bolts in front of the cut are taken away.
 - **The acoustic numbers are estimates** from `model/liner.py`, labelled as predicted: the
-  tone the buckets make in the middle of the run (16 buckets passing the jet 174 times a
-  second; it falls from 3.2 to 2.1 kHz as the tank empties), the frequency the liner's
+  tone the buckets make in the middle of the run (17 buckets passing the jet 170 times a
+  second; it falls from 3.3 to 2.2 kHz as the tank empties), the frequency the liner's
   corner-hole channels resonate at, and Sabine's lined-duct estimate of the attenuation
   along the gap at 150 dB. "About 10 dB" is the report's reading of that
   estimate, which is far outside its tested range. Nothing acoustic has been measured.
 - **The beads in the liner's holes are drawn.** Each stands for the air in one hole, which
   moves in and out when the tone passes. They move 2.2 times a second, about 1,300 times
-  slower than the 2.8 kHz tone, in a wave with the tone's own wavelength in the cold
-  exhaust (4.5 in) travelling up the liner. How far they move is not to scale.
+  slower than the 2.9 kHz tone, in a wave with the tone's own wavelength in the cold
+  exhaust (4.4 in) travelling up the liner. How far they move is not to scale.
 - **Stand-ins:** the print heads and beds, the vise and the cutters are plain blocks,
-  cones and cylinders. The cover is shown see-through in the run so the rotor can be seen.
-- **Not shown:** tapping the inlet thread, reaming the rotor and pulley bores, the
-  generator's key, and the hold-down screws and guards of step 7, as that step's caption says.
+  cones and cylinders. The cover is shown see-through in the run so the rotor can be seen; it stands 0.3 mm off
+  the housing body there (see Settings worth knowing).
+- **Not shown:** tapping the inlet thread, cutting the flat on the shaft screw (step 1's
+  caption names it), the generator's key, and the hold-down screws, clamps and guards of
+  step 7, as that step's caption says.
 
 ## How it is made
 
@@ -84,32 +88,34 @@ so the deliverable notebook still holds no mesh.
 
 | File | Body | Tolerance, mm | Triangles |
 | --- | --- | --- | --- |
-| `bolt_nut` | Bolt Nut | 0.15 | 138,278 |
-| `bolt_washers` | Bolt Washers | 0.15 | 110,870 |
-| `bolt` | Bolt | 0.15 | 260,092 |
+| `bolt_nut` | Bolt Nut | 0.15 | 137,976 |
+| `bolt_washers` | Bolt Washers | 0.15 | 107,812 |
+| `bolt` | Bolt | 0.15 | 261,110 |
 | `shaft_washer` | Shaft Washer | 0.15 | 56,926 |
 | `shaft_lock_washer` | Shaft Lock Washer | 0.15 | 71,066 |
-| `coupling_nut` | Coupling Nut | 0.15 | 342,344 |
-| `shaft_screw` | Shaft Screw | 0.15 | 260,466 |
+| `shaft_nut` | Shaft Nut | 0.15 | 142,336 |
+| `shaft_screw` | Shaft Screw | 0.15 | 283,648 |
 | `bearing_a` | Bearing A | 0.20 | 452,602 |
-| `set_screw` | Set Screw | 0.15 | 255,384 |
-| `set_screw_nut` | Set Screw Nut | 0.15 | 139,106 |
-| `air_fitting` | Air Fitting | 0.15 | 163,350 |
+| `set_screw` | Set Screw | 0.15 | 253,164 |
+| `set_screw_nut` | Set Screw Nut | 0.15 | 140,348 |
+| `second_set_screw` | Second Set Screw | 0.15 | 236,628 |
+| `second_set_screw_nut` | Second Set Screw Nut | 0.15 | 125,214 |
+| `air_fitting` | Air Fitting | 0.15 | 164,468 |
 | `air_tube` | Air Tube | 0.15 | 72,232 |
-| `generator_shaft` | Generator Shaft | 0.20 | 72,328 |
-| `generator_frame` | Generator Frame | 0.50 | 303,350 |
-| `belt` | Belt | 0.30 | 626,340 |
-| `drive_pulley` | Drive Pulley | 0.15 | 744,368 |
-| `generator_pulley` | Generator Pulley | 0.30 | 1,523,000 |
-| `nozzle` | Nozzle | 0.15 | 848,398 |
-| `nozzle_waste` | bar stock less the nozzle | 0.20 | 1,181,484 |
-| `rotor` | Rotor | 0.30 | 964,262 |
-| `housing_cover` | Housing Cover | 0.30 | 1,264,814 |
-| `housing_body` | Housing Body | 0.30 | 1,956,406 |
-| `liner_shell` | liner without its core | 0.30 | 3,664,754 |
-| `liner_core` | liner core, with the access hole | 0.40 | 8,210,968 |
+| `generator_shaft` | Generator Shaft | 0.20 | 72,446 |
+| `generator_frame` | Generator Frame | 0.50 | 831,070 |
+| `belt` | Belt | 0.30 | 628,750 |
+| `drive_pulley` | Drive Pulley | 0.15 | 767,012 |
+| `generator_pulley` | Generator Pulley | 0.30 | 1,722,913 |
+| `nozzle` | Nozzle | 0.15 | 821,198 |
+| `nozzle_waste` | bar stock less the nozzle | 0.20 | 1,237,683 |
+| `rotor` | Rotor | 0.30 | 865,898 |
+| `housing_cover` | Housing Cover | 0.30 | 1,852,500 |
+| `housing_body` | Housing Body | 0.30 | 1,939,656 |
+| `liner_shell` | liner without its core | 0.30 | 3,347,574 |
+| `liner_core` | liner core, with the access hole | 0.40 | 8,308,894 |
 
-23.7 million triangles in all, meshed in about six minutes.
+24.9 million triangles in all, meshed in about seven minutes.
 
 - **Tolerance does not buy a lighter mesh.** With Sharpen on, the count barely falls with a
   coarser tolerance and for the liner it rises (shell: 3.1 M triangles at 0.4 mm, 5.8 M at
@@ -155,7 +161,7 @@ cp -rL "$LOCALAPPDATA/ov/data/kit/render/1.0/exts/3/." .venv-ov/kit-exts/
 out of git, as are the meshes (1.3 GB of STL) and the rendered frames, which
 `make_video.sh` rebuilds.
 
-The scene's geometry in `scene/geo` (723 MB) is in git, with no file over 50 MB: a part of
+The scene's geometry in `scene/geo` (800 MB) is in git, with no file over 50 MB: a part of
 more than two million triangles is written in pieces, so the liner is twelve files
 (`exhaust_liner_part0.usdc` to `_part11`) that `exhaust_liner.usdc` stacks.
 
@@ -165,6 +171,15 @@ more than two million triangles is written in pieces, so the liner is twelve fil
   intensities in `build_scene.py` were measured so a lit surface shows its palette colour.
 - Wherever the wheel turns (the cutaway and the run) a frame is rendered as 4 sub-frames
   (20 samples each) and averaged in linear light.
+- **The see-through cover of the run stands 0.3 mm off the housing body** (`GHOST_GAP` in
+  `build_scene.py`). Seated exactly, its back face and the body's front face are at one
+  depth, and which of the two the path tracer met first changed whenever the turning parts
+  changed how the scene was sorted for ray tracing: the body's rim jumped between lit and
+  dark, about twice a turn of the generator pulley, through the whole run shot. That was the
+  pulsing in the last seconds of the video up to 2 December. Measured on 26 frames of the
+  run, the mean brightness of the motor's part of the picture stepped by 1.5 of 255 before
+  and holds within 0.2 with the gap. Two see-through or coincident faces at one depth are
+  the thing to look for if a rendered shot flickers.
 - A frame takes about 2 s on the RTX PRO 5000 laptop card. Kit is given three updates to
   settle on each new time before the capture (with one, the capture still shows the frame
   before) and it traces the picture afresh on each, so the cost is samples times updates.

@@ -60,9 +60,11 @@ PRINTED = {
 }
 SINGLE = {
     "bearing_a": "Steel", "shaft_screw": "Steel", "shaft_washer": "Steel", "shaft_lock_washer": "Steel",
-    "coupling_nut": "Steel", "nozzle": "Nozzle", "air_fitting": "Fastener", "air_tube": "Tube",
+    "shaft_nut": "Steel", "nozzle": "Nozzle", "air_fitting": "Fastener", "air_tube": "Tube",
 }
-ON_GENERATOR = {"set_screw": "Fastener", "set_screw_nut": "Fastener", "generator_shaft": "Steel", "generator_frame": "Generator"}
+ON_GENERATOR = {"set_screw": "Fastener", "set_screw_nut": "Fastener", "second_set_screw": "Fastener", "second_set_screw_nut": "Fastener",
+                "generator_shaft": "Steel", "generator_frame": "Generator"}
+GHOST_GAP = 0.03          # cm the see-through cover of the run shot stands off the housing body: see the note where it is placed
 BELT_PHASES = 4 if "Belt Pitch" in V else 1   # a toothed belt is stored four times, each a part of a tooth pitch further round; a flat belt looks the same wherever it is, so once
 
 
@@ -716,7 +718,11 @@ def main():
     for child in stage.GetPrimAtPath("/World/Motor/cover_ghost/Layers").GetChildren():      # it must not shade the rotor behind it
         over = stage.OverridePrim(child.GetPath())
         UsdGeom.PrimvarsAPI(over).CreatePrimvar("doNotCastShadows", Sdf.ValueTypeNames.Bool).Set(True)
-    UsdGeom.Xformable(ghost).AddTranslateOp().Set(Gf.Vec3d(*HOME))
+    # It stands 0.3 mm in front of where the cover sits. Seated, its back face lies exactly in the body's front
+    # face, and the path tracer then meets two surfaces at one depth: which it took first changed whenever the
+    # turning parts changed how the scene was sorted for ray tracing (twice a turn of the generator pulley), and
+    # the body's rim flickered between lit and dark through the whole run. A gap leaves it nothing to choose.
+    UsdGeom.Xformable(ghost).AddTranslateOp().Set(Gf.Vec3d(*(HOME + np.array([0.0, GHOST_GAP, 0.0]))))
     visible_between(ghost, [(tl.RUN[0], total)], total)
     cover_vis = movers["housing_cover"].vis
     for f in range(tl.RUN[0], total):
@@ -747,7 +753,7 @@ def main():
     simple("shaft_screw", "shaft_screw", "Steel", "shaft_screw", spins=1.0)
     simple("shaft_washer", "shaft_washer", "Steel", "shaft_washer", spins=1.0)
     simple("shaft_lock_washer", "shaft_lock_washer", "Steel", "shaft_lock_washer", spins=1.0)
-    simple("coupling_nut", "coupling_nut", "Steel", "coupling_nut", turns=2.5, spins=1.0)
+    simple("shaft_nut", "shaft_nut", "Steel", "shaft_nut", turns=2.5, spins=1.0)
     # the air fitting goes in with the nozzle; the tube is pushed in last
     simple("air_fitting", "air_fitting", SINGLE["air_fitting"], "nozzle")
     simple("air_tube", "air_tube", SINGLE["air_tube"], "air_tube")
@@ -756,6 +762,8 @@ def main():
     simple("generator_shaft", "generator_shaft", ON_GENERATOR["generator_shaft"], "generator", offset=GEN, spins=1.0 / RATIO)
     simple("set_screw", "set_screw", ON_GENERATOR["set_screw"], "set_screw", offset=GEN, spins=1.0 / RATIO)
     simple("set_screw_nut", "set_screw_nut", ON_GENERATOR["set_screw_nut"], "set_screw", offset=GEN, spins=1.0 / RATIO)
+    simple("second_set_screw", "second_set_screw", ON_GENERATOR["second_set_screw"], "second_set_screw", offset=GEN, spins=1.0 / RATIO)
+    simple("second_set_screw_nut", "second_set_screw_nut", ON_GENERATOR["second_set_screw_nut"], "second_set_screw", offset=GEN, spins=1.0 / RATIO)
     # The belt: one of its stored copies at a time (a flat belt has only one). Still, it is the first; while a
     # toothed belt runs, each sub-frame shows the next, a quarter of a tooth pitch on, so the averaged frame blurs its teeth.
     belt = movers["belt"] = Mover(stage, "/World/Motor/belt")
@@ -1138,7 +1146,7 @@ BOLT_AXIS = np.array([-BOLT[0], 0.0, -BOLT[2]])       # nTop's first bolt: the o
 # ---- the liner shot --------------------------------------------------------------------------
 CUT_OPEN = ("housing_body", "housing_cover")          # drawn cut open from a second, cut copy; the wheel and the shaft's parts stay whole
 SPLIT_AT_CUT = ("exhaust_liner",)                     # cut open too, but from its own layers, stored either side of the plane
-CUT_KEEPS = {"rotor", "bearing_a", "bearing_b", "shaft_screw", "shaft_washer", "shaft_lock_washer", "coupling_nut", "drive_pulley",
+CUT_KEEPS = {"rotor", "bearing_a", "bearing_b", "shaft_screw", "shaft_washer", "shaft_lock_washer", "shaft_nut", "drive_pulley",
              "bolt_0", "bolt_2", "washer_front_0", "washer_front_2", "washer_back_0", "washer_back_2", "nut_0", "nut_2"}   # behind the cut
 # camera, (start, end) of each move: azimuth and elevation in degrees, distance, height of the
 # point looked at, and how far that point is pushed to the right so the subject sits left of the read-out
