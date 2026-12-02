@@ -45,7 +45,7 @@ JOBS = [
     ("air_tube", "Air Tube", 0.15, False),
     ("generator_shaft", "Generator Shaft", 0.2, False),   # the organisers' generator: reference bodies, plain shapes
     ("generator_frame", "Generator Frame", 0.5, False),
-    ("belt", "Belt", 0.45, False),                        # stored four times over (see build_scene.py), so no finer than it needs
+    ("belt", "Belt", 0.3, False),                         # the flat belt: a smooth band
     ("drive_pulley", "Drive Pulley", 0.15, False),
     ("generator_pulley", "Generator Pulley", 0.3, False),
     ("nozzle", "Nozzle", 0.15, False),
@@ -54,7 +54,7 @@ JOBS = [
     ("housing_cover", "Housing Cover", 0.3, False),
     ("housing_body", "Housing Body", 0.3, False),
     ("liner_shell", "Video Liner Shell", 0.3, False),
-    ("liner_core", "Liner Core", 0.4, False),
+    ("liner_core", "Video Liner Core", 0.4, False),
 ]
 JOBS = globals().pop("MESH_JOBS", JOBS)
 os.makedirs(OUT, exist_ok=True)
@@ -116,17 +116,24 @@ if any(j[1] == "Video Nozzle Waste" for j in JOBS):
     nbk.set_block_visibility("Video Nozzle Waste", False)
 
 # The liner is meshed as two simpler bodies, because as one body it ran past 46 GB of memory:
-# its shell (rim, back plate, foot and the perforated facesheet) and its lattice core. Together
-# they are exactly the Exhaust Liner body.
+# its shell (rim, back plate, foot and the perforated facesheet) and its lattice core, each with
+# the access hole on the shaft's axis. Together they are exactly the Exhaust Liner body.
 SUBTRACT = "boolean_subtract<blend_enum,real_field,implicit,list<implicit>>[5.44.0]"
 if any(j[1] == "Video Liner Shell" for j in JOBS):
     cut = add(SUBTRACT)
     ins = [i for i in nbk.list_block_inputs(cut) if not i["isReturnValue"]]
     nbk.connect_block_property("Liner Solid", "", cut, [i["name"] for i in ins if i["type"] == "implicit"][0])
-    for tool in ("Liner Core Region", "Perforations"):
+    for tool in ("Liner Core Region", "Perforations", "Liner Access Hole"):
         nbk.append_to_list(tool, cut, [i["name"] for i in ins if i["type"] == "list<implicit>"][0])
     nbk.add_variable("Video Liner Shell", cut)
     nbk.set_block_visibility("Video Liner Shell", False)
+if any(j[1] == "Video Liner Core" for j in JOBS):          # the lattice with the hex key's access hole through it, as in the Exhaust Liner body
+    cut = add(SUBTRACT)
+    ins = [i for i in nbk.list_block_inputs(cut) if not i["isReturnValue"]]
+    nbk.connect_block_property("Liner Core", "", cut, [i["name"] for i in ins if i["type"] == "implicit"][0])
+    nbk.append_to_list("Liner Access Hole", cut, [i["name"] for i in ins if i["type"] == "list<implicit>"][0])
+    nbk.add_variable("Video Liner Core", cut)
+    nbk.set_block_visibility("Video Liner Core", False)
 
 done = {}
 for stem, body, tol, remesh in JOBS:

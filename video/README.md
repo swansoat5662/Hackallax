@@ -11,7 +11,7 @@ with the predicted power, speed, torque and energy of the final design on screen
 | 0 to 3 | Title | The assembled motor, its belt and the generator. |
 | 3 to 14 | 01 Printed | The six FDM parts printing, with a close view of the liner's lattice. |
 | 14 to 23 | 02 Machined | The nozzle in three setups on a 3-axis mill. |
-| 23 to 43 | 03 Assembled | The seven steps of the assembly instructions, in order, ending with the belt to the generator. |
+| 23 to 43 | 03 Assembled | The seven steps of the assembly instructions, in order, ending with the generator's pulley going on with the belt round it. |
 | 43 to 52 | 04 Quieted | The motor cut open to show the exhaust's way out, then the liner alone: its holes, cells and predicted acoustics. |
 | 52 to 66 | 05 Running | The predicted 30 second run on one tank: power in the load, wheel and generator speed, shaft torque, energy, and the two scores (best second, 30 s average). |
 
@@ -24,16 +24,18 @@ Rendered in NVIDIA Omniverse (Kit 110.4.1, RTX path tracer) from meshes of the n
 - **The numbers are predictions.** Power, speed, torque and energy are the 30 second run
   the sizing model predicts for the final design on the organisers' rig as published on
   1 December 2026 (`ntop/build/design.json`): one 20 gallon tank blowing down from
-  200 psig, the 1 hp Baldor generator and a 7.5 ohm load. The run is shown in 12 seconds
+  200 psig, the 1 hp Baldor generator and a 7.67 ohm load. The run is shown in 12 seconds
   and labelled as predicted. Nothing has been measured. The power shown is the scored one,
-  the electrical power in the load resistor; the torque is at the motor's shaft.
-- **The rotor is drawn slowed down.** At its fastest it turns 195 times a second, which a
+  the electrical power in the load resistor; the torque is at the motor's shaft. It is the
+  model's nominal case: the read-out says so and gives the range of the uncertainty sample.
+- **The rotor is drawn slowed down.** At its fastest it turns 201 times a second, which a
   30 frame video cannot show; it is drawn at up to 5 turns a second, in proportion to the
   predicted speed, with motion blur. The read-out says so. The generator's pulley turns
-  5.375 times slower, as the belt makes it, and the belt's teeth move with the pulleys.
+  5.94 times slower, as the belt makes it. The belt is flat: it looks the same as it runs.
 - **The generator is a stand-in.** The organisers' Baldor CDP3450 is drawn as the plain
-  body the notebook carries for reference: its shaft, at its real height and diameter, and
-  a frame of about its size. It is not a model of the real machine.
+  body the notebook carries for reference: its shaft, at its real height and diameter, a
+  cylinder of the body's largest diameter and a block the size of its base, from Baldor's
+  drawing. Nine inches of its 12.5 in length are drawn. It is not a model of the real machine.
 - **The air is drawn as beads** so the jet and the exhaust path can be seen.
 - **The cutaway is the same meshes, cut.** For the liner section the housing body, the cover
   and the liner are cut by a plane and the cross-section is filled. The plane is one liner
@@ -41,19 +43,19 @@ Rendered in NVIDIA Omniverse (Kit 110.4.1, RTX path tracer) from meshes of the n
   housing's ribs, which a cut on the axis would draw as thick walls. The wheel and the
   shaft's parts are left whole; the nozzle and the two bolts in front of the cut are taken away.
 - **The acoustic numbers are estimates** from `model/liner.py`, labelled as predicted: the
-  tone the buckets make in the middle of the run (18 buckets passing the jet 167 times a
-  second; it falls from 3.5 to 2.3 kHz as the tank empties), the frequency the liner's
+  tone the buckets make in the middle of the run (16 buckets passing the jet 174 times a
+  second; it falls from 3.2 to 2.1 kHz as the tank empties), the frequency the liner's
   corner-hole channels resonate at, and Sabine's lined-duct estimate of the attenuation
   along the gap at 150 dB. "About 10 dB" is the report's reading of that
   estimate, which is far outside its tested range. Nothing acoustic has been measured.
 - **The beads in the liner's holes are drawn.** Each stands for the air in one hole, which
-  moves in and out when the tone passes. They move 2.2 times a second, about 1,400 times
-  slower than the 3.0 kHz tone, in a wave with the tone's own wavelength in the cold
-  exhaust (4.2 in) travelling up the liner. How far they move is not to scale.
+  moves in and out when the tone passes. They move 2.2 times a second, about 1,300 times
+  slower than the 2.8 kHz tone, in a wave with the tone's own wavelength in the cold
+  exhaust (4.5 in) travelling up the liner. How far they move is not to scale.
 - **Stand-ins:** the print heads and beds, the vise and the cutters are plain blocks,
   cones and cylinders. The cover is shown see-through in the run so the rotor can be seen.
 - **Not shown:** tapping the inlet thread, reaming the rotor and pulley bores, the
-  generator's key, and the hold-downs and guards of step 7. The captions say what is left out.
+  generator's key, and the hold-down screws and guards of step 7, as that step's caption says.
 
 ## How it is made
 
@@ -82,32 +84,32 @@ so the deliverable notebook still holds no mesh.
 
 | File | Body | Tolerance, mm | Triangles |
 | --- | --- | --- | --- |
-| `bolt_nut` | Bolt Nut | 0.15 | 137,054 |
-| `bolt_washers` | Bolt Washers | 0.15 | 117,638 |
-| `bolt` | Bolt | 0.15 | 263,840 |
-| `shaft_washer` | Shaft Washer | 0.15 | 52,736 |
-| `shaft_lock_washer` | Shaft Lock Washer | 0.15 | 70,754 |
-| `coupling_nut` | Coupling Nut | 0.15 | 344,060 |
-| `shaft_screw` | Shaft Screw | 0.15 | 241,234 |
-| `bearing_a` | Bearing A | 0.20 | 452,716 |
-| `set_screw` | Set Screw | 0.15 | 253,112 |
-| `set_screw_nut` | Set Screw Nut | 0.15 | 142,036 |
-| `air_fitting` | Air Fitting | 0.15 | 164,248 |
+| `bolt_nut` | Bolt Nut | 0.15 | 138,278 |
+| `bolt_washers` | Bolt Washers | 0.15 | 110,870 |
+| `bolt` | Bolt | 0.15 | 260,092 |
+| `shaft_washer` | Shaft Washer | 0.15 | 56,926 |
+| `shaft_lock_washer` | Shaft Lock Washer | 0.15 | 71,066 |
+| `coupling_nut` | Coupling Nut | 0.15 | 342,344 |
+| `shaft_screw` | Shaft Screw | 0.15 | 260,466 |
+| `bearing_a` | Bearing A | 0.20 | 452,602 |
+| `set_screw` | Set Screw | 0.15 | 255,384 |
+| `set_screw_nut` | Set Screw Nut | 0.15 | 139,106 |
+| `air_fitting` | Air Fitting | 0.15 | 163,350 |
 | `air_tube` | Air Tube | 0.15 | 72,232 |
-| `generator_shaft` | Generator Shaft | 0.20 | 72,068 |
-| `generator_frame` | Generator Frame | 0.50 | 229,894 |
-| `belt` | Belt | 0.45 | 1,507,058 |
-| `drive_pulley` | Drive Pulley | 0.15 | 1,029,252 |
-| `generator_pulley` | Generator Pulley | 0.30 | 1,560,268 |
-| `nozzle` | Nozzle | 0.15 | 860,886 |
-| `nozzle_waste` | bar stock less the nozzle | 0.20 | 1,247,440 |
-| `rotor` | Rotor | 0.30 | 949,397 |
-| `housing_cover` | Housing Cover | 0.30 | 1,312,394 |
-| `housing_body` | Housing Body | 0.30 | 1,939,926 |
-| `liner_shell` | liner without its core | 0.30 | 3,949,276 |
-| `liner_core` | Liner Core | 0.40 | 9,492,314 |
+| `generator_shaft` | Generator Shaft | 0.20 | 72,328 |
+| `generator_frame` | Generator Frame | 0.50 | 303,350 |
+| `belt` | Belt | 0.30 | 626,340 |
+| `drive_pulley` | Drive Pulley | 0.15 | 744,368 |
+| `generator_pulley` | Generator Pulley | 0.30 | 1,523,000 |
+| `nozzle` | Nozzle | 0.15 | 848,398 |
+| `nozzle_waste` | bar stock less the nozzle | 0.20 | 1,181,484 |
+| `rotor` | Rotor | 0.30 | 964,262 |
+| `housing_cover` | Housing Cover | 0.30 | 1,264,814 |
+| `housing_body` | Housing Body | 0.30 | 1,956,406 |
+| `liner_shell` | liner without its core | 0.30 | 3,664,754 |
+| `liner_core` | liner core, with the access hole | 0.40 | 8,210,968 |
 
-26.5 million triangles in all, meshed in about six minutes.
+23.7 million triangles in all, meshed in about six minutes.
 
 - **Tolerance does not buy a lighter mesh.** With Sharpen on, the count barely falls with a
   coarser tolerance and for the liner it rises (shell: 3.1 M triangles at 0.4 mm, 5.8 M at
@@ -117,13 +119,11 @@ so the deliverable notebook still holds no mesh.
 - **Bearing B, three bolts, nuts and washers are copies** of one mesh, as they are copies of
   one body in the notebook.
 - **The stock the nozzle is cut from** is the nozzle plus a mesh of what the mill removes
-  (a 7/8 in bar less the nozzle), so the machining scene needs no geometry from elsewhere.
+  (a 1 in bar less the nozzle), so the machining scene needs no geometry from elsewhere.
   The stock ends on the plane of the nozzle's nose, and the mesher can leave a skin of no
   thickness over the nose's end face; `build_scene.py` drops it.
-- **The belt is stored four times**, each copy moved a quarter of a tooth further along its
-  own path (round the pulleys and along the spans), and the scene shows one after another.
-  A toothed belt cannot move as one rigid body; this way its teeth travel with both
-  pulleys and no second mesh is made.
+- **The belt is one mesh.** It is a flat band, so it looks the same wherever it is on its
+  path and nothing has to move for it to look right.
 - **Layers are not a second mesh.** To show a part printing, its triangles are cut by
   parallel planes into layers, and the cross-section on each plane is filled so a
   half-printed part looks solid (`geometry.py`). The same is done to the stock for the mill,
@@ -155,10 +155,9 @@ cp -rL "$LOCALAPPDATA/ov/data/kit/render/1.0/exts/3/." .venv-ov/kit-exts/
 out of git, as are the meshes (1.3 GB of STL) and the rendered frames, which
 `make_video.sh` rebuilds.
 
-The scene's geometry in `scene/geo` (890 MB) is in git, with no file over 50 MB: a part of
-more than two million triangles is written in pieces, so the liner is thirteen files
-(`exhaust_liner_part0.usdc` to `_part12`) that `exhaust_liner.usdc` stacks, and the belt
-is four.
+The scene's geometry in `scene/geo` (723 MB) is in git, with no file over 50 MB: a part of
+more than two million triangles is written in pieces, so the liner is twelve files
+(`exhaust_liner_part0.usdc` to `_part11`) that `exhaust_liner.usdc` stacks.
 
 ## Settings worth knowing
 

@@ -44,7 +44,7 @@ BED_TOP, BED = 0.5, 25.6                     # a 256 mm print bed
 BED_AT = {"rotor": (32.0, 16.0), "exhaust_liner": (0.0, 16.0), "drive_pulley": (-32.0, 16.0),
           "housing_cover": (32.0, -16.0), "housing_body": (0.0, -16.0), "generator_pulley": (-32.0, -16.0)}
 GEN = np.array([V["Generator X"] * IN, 0.0, V["Generator Z"] * IN])      # the generator's shaft, from the wheel's centre
-RATIO = V["Generator Pulley Teeth"] / V["Drive Pulley Teeth"]            # the belt's speed reduction
+RATIO = V["Generator Pulley Pitch Radius"] / V["Drive Pulley Pitch Radius"]      # the belt's speed reduction
 
 # nTop palette (tools/recolor.py uses the same assignment)
 PALETTE = {"field_blue_900": "#16489D", "field_blue_500": "#1D70FF", "white": "#FFFFFF", "off_white": "#F6F2EF",
@@ -63,7 +63,7 @@ SINGLE = {
     "coupling_nut": "Steel", "nozzle": "Nozzle", "air_fitting": "Fastener", "air_tube": "Tube",
 }
 ON_GENERATOR = {"set_screw": "Fastener", "set_screw_nut": "Fastener", "generator_shaft": "Steel", "generator_frame": "Generator"}
-BELT_PHASES = 4                               # the belt is stored this many times, each a part of a tooth pitch further round
+BELT_PHASES = 4 if "Belt Pitch" in V else 1   # a toothed belt is stored four times, each a part of a tooth pitch further round; a flat belt looks the same wherever it is, so once
 
 
 # ---------------------------------------------------------------------------------------------
@@ -252,11 +252,12 @@ def belt_path():
 
 
 def make_belt():
-    """The belt, and the same belt moved on round its own path by parts of a tooth pitch. The run
-    shows one of them in each sub-frame, so a moving belt blurs instead of standing still on turning pulleys."""
+    """The belt. A toothed belt is stored several times, each moved on round its own path by a part of a tooth
+    pitch, and the run shows one of them in each sub-frame so its teeth blur. A flat belt is stored once: it
+    looks the same wherever it is on its path."""
     m = load("belt")
     place, locate, total = belt_path()
-    pitch = V["Belt Pitch"] * IN
+    pitch = V.get("Belt Pitch", 0.0) * IN
     xz = m.v[:, [0, 2]]
     sd, h = locate(xz)
     back = place(sd, h)
@@ -755,8 +756,8 @@ def main():
     simple("generator_shaft", "generator_shaft", ON_GENERATOR["generator_shaft"], "generator", offset=GEN, spins=1.0 / RATIO)
     simple("set_screw", "set_screw", ON_GENERATOR["set_screw"], "set_screw", offset=GEN, spins=1.0 / RATIO)
     simple("set_screw_nut", "set_screw_nut", ON_GENERATOR["set_screw_nut"], "set_screw", offset=GEN, spins=1.0 / RATIO)
-    # The belt: one of its stored copies at a time. Still, it is the first; while it runs, each
-    # sub-frame shows the next, a quarter of a tooth pitch on, so the averaged frame blurs its teeth.
+    # The belt: one of its stored copies at a time (a flat belt has only one). Still, it is the first; while a
+    # toothed belt runs, each sub-frame shows the next, a quarter of a tooth pitch on, so the averaged frame blurs its teeth.
     belt = movers["belt"] = Mover(stage, "/World/Motor/belt")
     ref("/World/Motor/belt/Geo", "belt", look="Belt")
     for f in range(total):

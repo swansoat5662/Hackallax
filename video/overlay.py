@@ -39,12 +39,23 @@ SECOND = int(round(1.0 / (T[1] - T[0])))           # samples in one second of th
 BEST = np.array([WATTS[max(0, i - SECOND):i + 1].mean() if i >= SECOND else 0.0 for i in range(len(T))])      # average of the second just ended
 BEST = np.maximum.accumulate(BEST)                 # the best second so far
 
+
+def _sample(column):
+    """One column of the uncertainty sample (dakota/robust.dat), sorted."""
+    with open(os.path.join(ROOT, "dakota", "robust.dat")) as fh:
+        head = fh.readline().replace("%", "").split()
+        return sorted(float(line.split()[head.index(column)]) for line in fh if line.strip())
+
+
+SAMPLE = _sample("average_W")                      # the 30 s average over what is not known about the rig and the losses
+
 # nTop palette. On a dark ground: white headings, light grey text, one blue.
 WHITE, LIGHT, MIDLIGHT, MEDIUM = (255, 255, 255), (200, 196, 191), (154, 154, 154), (109, 108, 106)
 BLUE = (29, 112, 255)
 GROUND = (44, 44, 44)                              # the floor as it renders (darkest grey, lit)
 _BAR = json.load(open(os.path.join(ROOT, "ntop", "build", "notebook_values.json")))["values"]["Nozzle Bar Size"]
 BAR = {0.75: "3/4", 0.875: "7/8", 1.0: "1"}.get(round(_BAR, 3), "%.3f" % _BAR)
+GAP = {0.25: "1/4", 0.3125: "5/16", 0.375: "3/8"}.get(round(LN["duct_gap"], 4), "%.2f" % LN["duct_gap"])
 FONTS = "C:/Windows/Fonts/"
 _cache = {}
 
@@ -186,6 +197,9 @@ def readout(layer, frame):
     layer.text((x0, gy1 + 8), "0", "mono", 20, MIDLIGHT, a)
     layer.text((x1, gy1 + 8), "30 s", "mono", 20, MIDLIGHT, a, anchor="ra")
     layer.text((x0, gy1 + 40), "The wheel is drawn slowed down: at its fastest it turns %.0f times a second." % (RPM.max() / 60.0), "text", 22, MIDLIGHT, a)
+    n = len(SAMPLE)
+    layer.text((x0, gy1 + 70), "This is the nominal case. Over the unknowns the average runs %.0f to %.0f W, median %.0f."
+               % (SAMPLE[n // 20], SAMPLE[-n // 20], SAMPLE[n // 2]), "text", 22, MIDLIGHT, a)
 
 
 def on_screen(frame, point):
@@ -233,7 +247,7 @@ def liner(layer, frame):
     layer.text((x0 + 75, y + 140), "PREDICTED", "mono", 22, WHITE, a, anchor="mm", spacing=1)
     layer.text((x0 + 168, y + 140), "by the sizing model. Not yet measured.", "text", 24, LIGHT, a, anchor="lm")
     # what the picture is showing, for each of the two views
-    for lines, start, end in ((("The exhaust leaves low in the back wall, runs up a", "1/4 in gap along the liner and out at the top."), q0 + 3, qc),
+    for lines, start, end in ((("The exhaust leaves low in the back wall, runs up a", "%s in gap along the liner and out at the top." % GAP), q0 + 3, qc),
                               (("Every facesheet hole opens into a cell of the Schwarz P", "core. The air in the hole bounces on the air in the cell."), qc, q1)):
         b = a * ramp(frame, start, end)
         for i, line in enumerate(lines):
@@ -246,7 +260,7 @@ def liner(layer, frame):
         ("LINER TUNED TO", fmt(round(tuned, -1)), "Hz", "by cell size and hole size"),
         # the report's reading of the estimate below: of the order of 10 dB, because the estimate is outside its tested range
         ("EXPECTED OFF THE TONE", "~10", "dB", "the duct estimate reads %.0f dB" % LN["attenuation_db_at_target_loud"]),
-        ("BACK PRESSURE", "%.2f" % P["back_pressure_psi"], "psi", "under 1% of the power"),
+        ("BACK PRESSURE", "%.2f" % P["back_pressure_psi"], "psi", "costs %.1f%% of the power" % (100 * LN["back_pressure_cost"])),
     ]
     ty = y + 276
     for i, (label, value, unit, sub) in enumerate(tiles):
@@ -290,7 +304,7 @@ def liner(layer, frame):
     notes = [
         # view, appears (s into the view), label at, part (cm from the wheel centre), title, second line
         (0, 0.6, (96, 850), (cx, QUIET["y_wall"] + 0.1, QUIET["z_window"]), "Exhaust window", "low in the back wall"),
-        (0, 1.0, (96, 610), (cx, mid, -1.2), "1/4 in gap", "%.1f in of it runs along the liner" % LN["liner_length"]),
+        (0, 1.0, (96, 610), (cx, mid, -1.2), "%s in gap" % GAP, "%.1f in of it runs along the liner" % LN["liner_length"]),
         (0, 1.4, (96, 380), (cx, core, 3.4), "Schwarz P liner", "one cell deep"),
         (0, 1.8, (96, 150), (cx, mid, QUIET["z_out"] - 0.1), "Outlet slot", "%.1f in wide, at the top" % LN["outlet_width"]),
         (1, 2.1, (96, 200), (cx, QUIET["y_sheet"] - 0.05, 3.2), "Facesheet", "%.3f in thick, %d holes" % (LN["facesheet"], HOLES["endo_holes"] + HOLES["exo_holes"])),
@@ -309,7 +323,7 @@ def overlay(frame):
     layer = Layer()
     f = frame
     caption(layer, f, tl.INTRO[0], tl.INTRO[1], "HACKALLAX", "AIR MOTOR", "A single-jet Pelton air turbine",
-            "Six printed parts, one machined nozzle and|a timing belt to the organisers' generator.".replace("|", chr(10)), y=380)
+            "Six printed parts, one machined nozzle and|a flat belt to the organisers' generator.".replace("|", chr(10)), y=380)
     c1, c2 = tl.PRINT_CUTS
     caption(layer, f, tl.PRINT[0], c1, "01", "PRINTED", "Six parts, FDM printed", "Housing body and cover, rotor, liner and the two belt pulleys, in PETG.", plate=True)
     caption(layer, f, c1, c2, "01", "PRINTED", "The exhaust liner", "A Schwarz P lattice under a facesheet whose holes each open into a cell.", plate=True)
@@ -322,7 +336,7 @@ def overlay(frame):
              3: "Shoulder screw from the back; rotor and|bearing B from the front.".replace("|", chr(10)),
              4: "The cover seats on bearing B.", 5: "The pulley's neck reaches through the cover to|bearing B; the nut clamps the whole stack.".replace("|", chr(10)),
              6: "The liner goes on the back; four bolts clamp cover, body and liner.",
-             7: "The big pulley keys onto the generator shaft.|Hold-downs and guards are not shown.".replace("|", chr(10))}
+             7: "The big pulley goes on with the belt round it.|Hold-downs and guards are not shown.".replace("|", chr(10))}
     for number, title, s0, s1 in tl.STEPS:
         caption(layer, f, a0 + s0 * tl.FPS, a0 + s1 * tl.FPS, "03", "ASSEMBLED · STEP %d OF %d" % (number, len(tl.STEPS)), title, notes[number], plate=True)
     liner(layer, f)

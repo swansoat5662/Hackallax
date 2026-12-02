@@ -55,7 +55,7 @@ MOVES = {
     "generator": ("side", 15.8, 17.1),
     "generator_pulley": ("front", 16.7, 17.7),
     "set_screw": ("top", 17.4, 18.1),
-    "belt": ("front", 17.9, 18.9),
+    "belt": ("front", 16.7, 17.7),          # with the generator pulley: both pulleys are flanged, so the belt goes on with it
     "air_tube": ("inlet", 18.7, 19.4),
 }
 LINER_VIEW = (12.0, 15.5)         # seconds of the assembly shot the camera spends behind the motor
@@ -69,7 +69,7 @@ TEST_SECONDS = 30.0
 RUN_SHOW = 12.0                   # seconds of video for the 30 s test
 RUN_START = RUN[0] + 15           # air on, half a second into the shot
 RUN_BLUR_SUBFRAMES = 4            # sub-frames per frame, averaged into motion blur
-SPIN_MAX_REV_S = 5.0              # how fast the rotor is drawn at its top speed (the real 195 rev/s would only alias)
+SPIN_MAX_REV_S = 5.0              # how fast the rotor is drawn at its top speed (the real 200 rev/s would only alias)
 # Frames rendered as sub-frames (first, last): wherever the rotor turns. The frame before a
 # camera cut is left out: its sub-frames would fall between the two cameras.
 BLUR = [(QUIET[0], QUIET_CUT - 2), (RUN[0], END - 1)]
