@@ -6,7 +6,7 @@
 #   bash run_all.sh notebook           build the nTop notebook, colour it, probe the clearances, weigh the prints (about an hour)
 #   bash run_all.sh pictures           render the report and assembly pictures (about 5 min)
 #   bash run_all.sh audit              intersect every pair of parts, prove the clearances and tool access (12 min in a fresh nTop, up to 50)
-#   bash run_all.sh docs               drawing, bill of materials, instructions, report, testing guide, PDFs
+#   bash run_all.sh docs               drawings, bill of materials, instructions, report, testing guide, PDFs
 #
 # The notebook and pictures stages need nTop running with a notebook open and the Python
 # Console panel open (Ctrl+` in nTop). They replace whatever notebook is open in nTop.
@@ -50,7 +50,8 @@ for stage in $STAGES; do
       "$PY" -B -c "import json,sys; a=json.load(open('ntop/build/audit.json')); sys.exit(0 if a['ok'] else 'audit found problems: see ntop/build/audit.json')"
       ;;
     docs)
-      "$PY" -B docs/make_drawing.py
+      "$PY" -B docs/make_drawing.py                          # the nozzle's toleranced drawing, and the flat on the shaft screw
+      "$PY" -B docs/make_part_drawings.py                    # a check sheet for every purchased part
       "$PY" -B docs/make_docs.py
       "$PY" -B docs/make_readme.py                           # README.md, from the same numbers
       "$PY" -B docs/make_testing_guide.py                    # the testing guide, from ntop/build/test_plan.json

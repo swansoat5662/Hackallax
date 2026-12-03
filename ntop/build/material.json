@@ -1,6 +1,6 @@
 {
  "density_lb_in3": 0.0459,
- "seconds": 120.8,
+ "seconds": 18.2,
  "parts": {
   "Rotor": {
    "volume_in3": 13.847,
@@ -8,9 +8,9 @@
    "weight_g": 288.3
   },
   "Housing Body": {
-   "volume_in3": 14.471,
-   "weight_lb": 0.6642,
-   "weight_g": 301.3
+   "volume_in3": 14.786,
+   "weight_lb": 0.6787,
+   "weight_g": 307.8
   },
   "Housing Cover": {
    "volume_in3": 4.074,
@@ -33,6 +33,6 @@
    "weight_g": 216.4
   }
  },
- "total_in3": 52.506,
- "total_g": 1093.2
+ "total_in3": 52.821,
+ "total_g": 1099.7
 }

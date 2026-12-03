@@ -36,6 +36,11 @@ Checks:
                between the two cups); just to each side of it, air (the cups)
   bolt heads   points round each cover bolt's washer, just above the cover's plate, must be
                clear of the cover: no rib of the dome pattern is under or beside a washer
+  legs         just inside both faces of each leg, between the skid and the housing, there
+               must be plastic, and so must the corner where each leg's outer face meets the
+               round housing: the leg runs into the wall across its whole thickness
+  leg gap      between the leg under the nozzle and the block round the nozzle bar there must
+               be air, in the body and in front of it beside the cover's ear
 """
 import json
 import math
@@ -152,6 +157,21 @@ for sx_ in (-1, 1):
             a = 2 * math.pi * k / 8
             probes.append(("bolt heads", "Housing Cover", (sx_ * V["Bolt X"] + r_w * math.cos(a), V["Cover Front Y"] + 0.045, sz_ * V["Bolt Z"] + r_w * math.sin(a))))
 
+# the two legs: the generator's side, then its copy under the nozzle
+ro, sx_leg = V["Housing Outer Radius"], V["Skid Offset"]
+slot_side, far_side = V["Skid Web Slot Side"], V["Skid Web Far Side"]
+y_wall = -0.5 * (back + V["Chamber Half Width"])               # in the back wall: behind the nose's tunnel
+z_leg = V["Skid Top Z"] + 0.15
+for x_a, x_b in ((-(sx_leg + slot_side), -(sx_leg - far_side)), (sx_leg - slot_side, sx_leg + far_side)):
+    probes.append(("legs", "Housing Body", (x_a + 0.03, y_wall, z_leg)))
+    probes.append(("legs", "Housing Body", (x_b - 0.03, y_wall, z_leg)))
+    x_out = x_a + 0.02 if abs(x_a) > abs(x_b) else x_b - 0.02  # just inside the face farthest from the shaft
+    probes.append(("legs", "Housing Body", (x_out, y_wall, -math.sqrt(ro * ro - x_out * x_out) - 0.02)))
+x_gap = 0.5 * (sx_leg + far_side + V["Nozzle Shoulder X"] - V["Nozzle Boss Wall"])
+z_gap = 0.5 * (V["Skid Top Z"] - (rp + V["Nose Slot Half Size"] + V["Nozzle Boss Wall"]))
+probes.append(("leg gap", "Verify Stationary", (x_gap, y_wall, z_gap)))
+probes.append(("leg gap", "Verify Stationary", (x_gap, 0.5 * (V["Chamber Half Width"] + V["Cover Front Y"]), V["Skid Gusset Top Z"] - 0.06)))
+
 for s in notebook.list_sections():                            # noqa: F821
     if s["name"].startswith("99 "):
         notebook.delete_section(s["id"])                      # noqa: F821
@@ -191,8 +211,8 @@ for (check, body, point), v in zip(probes, values):
 need = {"jet path": 0.05, "tip": V["Tip Clearance"] - 0.005, "side A": V["Side Clearance"] - 0.005,
         "side B": V["Side Clearance"] - 0.005, "exhaust": 0.08, "liner holes": 0.005, "thread left": 0.0,
         "access hole": 0.5 * V["Liner Access Hole Diameter"] - 0.03, "belt": 0.10, "flanges": 0.10,
-        "shaft flat": 0.001, "land gap": 0.0015, "cups": 0.005, "bolt heads": 0.04}
-inside = ("facesheet", "thread right", "shaft round", "lands", "splitter")
+        "shaft flat": 0.001, "land gap": 0.0015, "cups": 0.005, "bolt heads": 0.04, "leg gap": 0.04}
+inside = ("facesheet", "thread right", "shaft round", "lands", "splitter", "legs")
 ok = (all(summary[k]["min"] is not None and summary[k]["min"] >= need[k] for k in need)
       and all(summary[k]["max"] is not None and summary[k]["max"] < 0 for k in inside))
 with open(ROOT + "/ntop/build/verify.json", "w") as f:

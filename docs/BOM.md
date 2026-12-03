@@ -2,28 +2,30 @@
 
 Hackallax air motor with its belt drive. 35 parts in 18 line items: 6 printed, 1 machined, 28 purchased.
 
-| Item | Description | Size | Qty | Source |
-| --- | --- | --- | --- | --- |
-| 1 | Housing body with skids | 7.17 in diameter x 1.27 in deep; skids 3/8 in thick x 3.08 in long, each with a 1 in clamp pad | 1 | FDM print, PETG, no support, back face on the bed |
-| 2 | Housing cover, dome ribbing | 7.17 in diameter x 0.08 in, 0.23 in bearing boss, 8 spokes and two rings | 1 | FDM print, PETG, no support, inner face on the bed |
-| 3 | Rotor, 17 buckets | 6.65 in diameter x 0.84 in, 3/8 in bore with a flat | 1 | FDM print, PETG, solid, 0.1 mm layers, flat face on the bed. Do not ream the bore |
-| 4 | Exhaust liner, Schwarz P core | 7.17 in diameter x 0.70 in | 1 | FDM print, PETG, no support, back face on the bed |
-| 5 | Drive pulley for the flat belt, flanged | 1.00 in face, 1.20 in over the flanges x 1.40 in long, 3/8 in bore with a flat | 1 | FDM print, PETG, solid, 0.1 mm layers, no support, front face on the bed. Do not ream the bore |
-| 6 | Generator pulley for the flat belt, crowned and flanged | 6.25 in face, 6.41 in over the flanges x 1.75 in long, 5/8 in bore with 3/16 in keyway | 1 | FDM print, PETG, 4 walls, 40% infill, no support, back face on the bed |
-| 7 | Nozzle | 1 in square x 1.85 in, 1/4-18 NPT inlet, 0.1660 in throat | 1 | Machined, 6061-T6 cold finished bar, 3 axis mill, see nozzle_drawing.pdf |
-| 8 | Shoulder screw (the shaft), alloy steel | 3/8 in shoulder x 2-3/4 in long, 5/16-18 thread | 1 | Purchased, then one flat cut on its shoulder: 0.325 in across, 2.10 in long from the thread end (shaft_flat_drawing.pdf). 18-8 stainless is strong enough too, and files easily |
-| 9 | Ball bearing R6-2Z, shielded | 3/8 x 7/8 x 9/32 in | 2 | Purchased |
-| 10 | Flat washer, 5/16 SAE | 0.344 ID x 0.688 OD x 0.065 in | 1 | Purchased. On the front face of the drive pulley |
-| 11 | Split lock washer, 5/16 | 0.322 ID x 0.583 OD x 0.078 in | 1 | Purchased |
-| 12 | Hex nut, 5/16-18, grade 5 | 1/2 in hex x 17/64 in high | 1 | Purchased. A standard finished hex nut |
-| 13 | Hex head cap screw, 1/4-20, grade 5 | 2-3/4 in long | 4 | Purchased. Housing bolts |
-| 14 | Hex head cap screw, 1/4-20, grade 5, full thread | 3/4 in long | 2 | Purchased. The two set screws of the generator pulley |
-| 15 | Flat washer, 1/4 SAE | 0.281 ID x 0.625 OD x 0.065 in | 8 | Purchased |
-| 16 | Lock nut, nylon insert, 1/4-20 | 7/16 in hex x 5/16 in | 6 | Purchased. Four on the housing bolts, two captive in the generator pulley |
-| 17 | Flat belt, endless, rubber or urethane faced on a cord or fabric core | 3/4 in wide x 1/16 in thick, 27 in inside length | 1 | Purchased. Rated for 19 lbf of working tension or more. Not a plain stretch belt of urethane alone: at this size it cannot be fitted tight enough to carry the power |
-| 18 | Push-to-connect fitting, straight, nickel-plated brass | 1/4 in tube x 1/4 NPT male | 1 | Purchased. Rated for 250 psi or more: the tank is rated 225 psi. Plastic-bodied ones are often rated 150 psi |
+| Item | Description | Size | Qty | Source | Drawing |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Housing body with skids | 7.17 in diameter x 1.27 in deep; skids 3/8 in thick x 3.08 in long on legs 3/8 in thick, each with a 1 in clamp pad | 1 | FDM print, PETG, no support, back face on the bed |  |
+| 2 | Housing cover, dome ribbing | 7.17 in diameter x 0.08 in, 0.23 in bearing boss, 8 spokes and two rings | 1 | FDM print, PETG, no support, inner face on the bed |  |
+| 3 | Rotor, 17 buckets | 6.65 in diameter x 0.84 in, 3/8 in bore with a flat | 1 | FDM print, PETG, solid, 0.1 mm layers, flat face on the bed. Do not ream the bore |  |
+| 4 | Exhaust liner, Schwarz P core | 7.17 in diameter x 0.70 in | 1 | FDM print, PETG, no support, back face on the bed |  |
+| 5 | Drive pulley for the flat belt, flanged | 1.00 in face, 1.20 in over the flanges x 1.40 in long, 3/8 in bore with a flat | 1 | FDM print, PETG, solid, 0.1 mm layers, no support, front face on the bed. Do not ream the bore |  |
+| 6 | Generator pulley for the flat belt, crowned and flanged | 6.25 in face, 6.41 in over the flanges x 1.75 in long, 5/8 in bore with 3/16 in keyway | 1 | FDM print, PETG, 4 walls, 40% infill, no support, back face on the bed |  |
+| 7 | Nozzle | 1 in square x 1.85 in, 1/4-18 NPT inlet, 0.1660 in throat | 1 | Machined, 6061-T6 cold finished bar, 3 axis mill | AM-005 |
+| 8 | Shoulder screw (the shaft), alloy steel | 3/8 in shoulder x 2-3/4 in long, 5/16-18 thread | 1 | Purchased, then one flat cut on its shoulder: 0.325 in across, 2.10 in long from the thread end. 18-8 stainless is strong enough too, and files easily | AM-P08, AM-008 |
+| 9 | Ball bearing R6-2Z, shielded | 3/8 x 7/8 x 9/32 in | 2 | Purchased | AM-P09 |
+| 10 | Flat washer, 5/16 SAE | 0.344 ID x 0.688 OD x 0.065 in | 1 | Purchased. On the front face of the drive pulley | AM-P10 |
+| 11 | Split lock washer, 5/16 | 0.322 ID x 0.583 OD x 0.078 in | 1 | Purchased | AM-P11 |
+| 12 | Hex nut, 5/16-18, grade 5 | 1/2 in hex x 17/64 in high | 1 | Purchased. A standard finished hex nut | AM-P12 |
+| 13 | Hex head cap screw, 1/4-20, grade 5 | 2-3/4 in long | 4 | Purchased. Housing bolts | AM-P13 |
+| 14 | Hex head cap screw, 1/4-20, grade 5, full thread | 3/4 in long | 2 | Purchased. The two set screws of the generator pulley | AM-P14 |
+| 15 | Flat washer, 1/4 SAE | 0.281 ID x 0.625 OD x 0.065 in | 8 | Purchased | AM-P15 |
+| 16 | Lock nut, nylon insert, 1/4-20 | 7/16 in hex x 5/16 in | 6 | Purchased. Four on the housing bolts, two captive in the generator pulley | AM-P16 |
+| 17 | Flat belt, endless, rubber or urethane faced on a cord or fabric core | 3/4 in wide x 1/16 in thick, 27 in inside length | 1 | Purchased. Rated for 19 lbf of working tension or more. Not a plain stretch belt of urethane alone: at this size it cannot be fitted tight enough to carry the power | AM-P17 |
+| 18 | Push-to-connect fitting, straight, nickel-plated brass | 1/4 in tube x 1/4 NPT male | 1 | Purchased. Rated for 250 psi or more: the tank is rated 225 psi. Plastic-bodied ones are often rated 150 psi | AM-P18 |
 
-Printed plastic: 52.5 in3 in all, 2.41 lb (1093 g) of PETG if every part is printed solid. Largest print: the housing body, 7.2 x 7.7 in on the bed and 3.1 in tall (182 x 195 x 78 mm).
+Drawings (numbers are HACKALLAX-AM-...): 005 is nozzle_drawing.pdf, 008 is shaft_flat_drawing.pdf (the flat cut on the bought screw), and P08 to P18 are the sheets of purchased_parts_drawings.pdf, one for each purchased part as it is bought. The six printed parts are made from the nTop notebook.
+
+Printed plastic: 52.8 in3 in all, 2.42 lb (1100 g) of PETG if every part is printed solid. Largest print: the housing body, 7.2 x 7.7 in on the bed and 3.1 in tall (182 x 195 x 78 mm).
 
 Load resistor to ask the organisers for: 7.67 ohm (10 ohm in parallel with 33 ohm).
 

@@ -196,6 +196,7 @@ def page_bench():
          "it must not stretch when pulled by hand: a plain stretch belt cannot carry the power"),
         ("Generator pulley on its shaft", "slides on by hand with the key in; both screws bite", "5/8 in drill and the square file"),
         ("Liner", "a 1/16 in drill passes every hole, the hex key the middle one", "%d holes" % F["holes"]),
+        ("Bought parts", "each passes its sheet of purchased_parts_drawings.pdf", "shielded bearings, SAE washers, lock nuts of full height"),
     ]
     coast = [B["rotor_inertia_lb_in2"] * 0.45359 * 6.4516e-4 * (200 * 0.10472) / (d * 0.112985) for d in B["bearing_drag_in_lbf"]]
     open_v = B["open_volts_per_wheel_rpm"] * DRILL_RPM

@@ -104,8 +104,8 @@ THROAT_DRILL = drill_name(V["Throat Diameter"])
 # ---------------------------------------------------------------------------- bill of materials
 BOM = [
     # item, description, size, quantity, how it is made / bought
-    (1, "Housing body with skids", "%.2f in diameter x %.2f in deep; skids %s in thick x %.2f in long, each with a %.0f in clamp pad"
-     % (2 * Ro, back + hc, frac(V["Skid Thickness"]), body_print[2], V["Clamp Pad Length"]), 1, "FDM print, PETG, no support, back face on the bed"),
+    (1, "Housing body with skids", "%.2f in diameter x %.2f in deep; skids %s in thick x %.2f in long on legs %s in thick, each with a %.0f in clamp pad"
+     % (2 * Ro, back + hc, frac(V["Skid Thickness"]), body_print[2], frac(V["Skid Web Thickness"]), V["Clamp Pad Length"]), 1, "FDM print, PETG, no support, back face on the bed"),
     (2, "Housing cover, dome ribbing", "%.2f in diameter x %.2f in, %.2f in bearing boss, %d spokes and two rings" % (2 * Ro, V["End Wall Thickness"], V["Cover Boss Y"] - V["Cover Front Y"], V["Stiffening Rib Count"]), 1,
      "FDM print, PETG, no support, inner face on the bed"),
     (3, "Rotor, %d buckets" % V["Bucket Count"], "%.2f in diameter x %.2f in, 3/8 in bore with a flat" % (2 * tip, width + boss), 1,
@@ -116,9 +116,9 @@ BOM = [
     (6, "Generator pulley for the flat belt, crowned and flanged", "%.2f in face, %.2f in over the flanges x %.2f in long, %s in bore with %s in keyway"
      % (big_dia, 2 * V["Generator Pulley Flange Radius"], big_len, frac(V["Generator Shaft Diameter"]), frac(V["Generator Key Size"])), 1,
      "FDM print, PETG, 4 walls, 40% infill, no support, back face on the bed"),
-    (7, "Nozzle", "%s in square x %.2f in, 1/4-18 NPT inlet, %.4f in throat" % (frac(V["Nozzle Bar Size"]), nozzle_len, V["Throat Diameter"]), 1, "Machined, 6061-T6 cold finished bar, 3 axis mill, see nozzle_drawing.pdf"),
+    (7, "Nozzle", "%s in square x %.2f in, 1/4-18 NPT inlet, %.4f in throat" % (frac(V["Nozzle Bar Size"]), nozzle_len, V["Throat Diameter"]), 1, "Machined, 6061-T6 cold finished bar, 3 axis mill"),
     (8, "Shoulder screw (the shaft), alloy steel", "%s in shoulder x %s in long, 5/16-18 thread" % (frac(V["Shaft Diameter"]), frac(V["Shoulder Length"])), 1,
-     "Purchased, then one flat cut on its shoulder: %.3f in across, %.2f in long from the thread end (shaft_flat_drawing.pdf). 18-8 stainless is strong enough too, and files easily"
+     "Purchased, then one flat cut on its shoulder: %.3f in across, %.2f in long from the thread end. 18-8 stainless is strong enough too, and files easily"
      % (ACROSS_FLAT, FLAT_LEN)),
     (9, "Ball bearing R6-2Z, shielded", "3/8 x 7/8 x 9/32 in", 2, "Purchased"),
     (10, "Flat washer, 5/16 SAE", "0.344 ID x %.3f OD x %.3f in" % (V["Shaft Washer Diameter"], V["Shaft Washer Thickness"]), 1, "Purchased. On the front face of the drive pulley"),
@@ -134,6 +134,11 @@ BOM = [
      "Purchased. Rated for 250 psi or more: the tank is rated %.0f psi. Plastic-bodied ones are often rated 150 psi" % RIG["tank_rating_psig"]),
 ]
 N_PRINTED = 6
+# The drawing of every part that is not printed: the nozzle's toleranced drawing (make_drawing.py), the flat cut on the shaft
+# screw (the same script) and a check sheet for each purchased part as it is bought (make_part_drawings.py).
+DRAWINGS = {7: "AM-005", 8: "AM-P08, AM-008", **{item: "AM-P%02d" % item for item in range(9, 19)}}
+DRAWING_FILES = ("Drawings (numbers are HACKALLAX-AM-...): 005 is nozzle_drawing.pdf, 008 is shaft_flat_drawing.pdf (the flat cut on the bought screw), "
+                 "and P08 to P18 are the sheets of purchased_parts_drawings.pdf, one for each purchased part as it is bought")
 FEELER = V["Snout Clearance"] - 0.010
 TOOLS = ["two 7/16 in wrenches", "torque wrench (10 to 30 in lbf) with 7/16 and 1/2 in sockets", "3/16 in hex key", "1/2 in wrench", "9/16 in wrench", "vice",
          "the mill, a bench grinder or a 10 in mill file (the flat on the shaft screw)", "5/8 in drill (the generator pulley's bore)", "9/32 and 1/16 in drills (bolt holes and liner holes that print small)",
@@ -155,14 +160,15 @@ NOT_SUPPLIED = BRING + ". The organisers': " + ORGANISERS
 def write_bom():
     with open(os.path.join(HERE, "BOM.csv"), "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["Item", "Description", "Size", "Quantity", "Source"])
-        w.writerows(BOM)
+        w.writerow(["Item", "Description", "Size", "Quantity", "Source", "Drawing"])
+        w.writerows(r + (" and ".join("HACKALLAX-" + d for d in DRAWINGS[r[0]].split(", ")) if r[0] in DRAWINGS else "printed from the notebook",) for r in BOM)
     lines = ["# Bill of materials", "",
              "Hackallax air motor with its belt drive. %d parts in %d line items: %d printed, 1 machined, %d purchased."
              % (sum(r[3] for r in BOM), len(BOM), N_PRINTED, sum(r[3] for r in BOM[N_PRINTED + 1:])), "",
-             "| Item | Description | Size | Qty | Source |", "| --- | --- | --- | --- | --- |"]
-    lines += ["| %d | %s | %s | %d | %s |" % r for r in BOM]
-    lines += ["", "Printed plastic: %.1f in3 in all, %.2f lb (%.0f g) of PETG if every part is printed solid. Largest print: the housing body, "
+             "| Item | Description | Size | Qty | Source | Drawing |", "| --- | --- | --- | --- | --- | --- |"]
+    lines += ["| %d | %s | %s | %d | %s | %s |" % (r + (DRAWINGS.get(r[0], ""),)) for r in BOM]
+    lines += ["", DRAWING_FILES + ". The six printed parts are made from the nTop notebook.",
+              "", "Printed plastic: %.1f in3 in all, %.2f lb (%.0f g) of PETG if every part is printed solid. Largest print: the housing body, "
               "%.1f x %.1f in on the bed and %.1f in tall (%.0f x %.0f x %.0f mm)."
               % (MAT["total_in3"], MAT["total_g"] / 453.592, MAT["total_g"], body_print[0], body_print[1], body_print[2],
                  body_print[0] * 25.4, body_print[1] * 25.4, body_print[2] * 25.4), "",
@@ -174,8 +180,9 @@ def write_bom():
         f.write("\n".join(lines) + "\n")
 
 
-def bom_table(cols=("Item", "Description", "Size", "Qty", "Source")):
-    rows = "".join("<tr><td class='n'>%d</td><td>%s</td><td>%s</td><td class='n'>%d</td><td>%s</td></tr>" % r for r in BOM)
+def bom_table(cols=("Item", "Description", "Size", "Qty", "Source", "Drawing")):
+    rows = "".join("<tr><td class='n'>%d</td><td>%s</td><td>%s</td><td class='n'>%d</td><td>%s</td><td style='white-space:nowrap'>%s</td></tr>"
+                   % (r + (DRAWINGS.get(r[0], "").replace(", ", "<br>"),)) for r in BOM)
     return "<table class='data small'><thead><tr>%s</tr></thead><tbody>%s</tbody></table>" % ("".join("<th>%s</th>" % c for c in cols), rows)
 
 
@@ -493,11 +500,13 @@ their rig as given on %(specs)s. All of it prints flat on the bed without suppor
          % (SD["rotor"]["starts_to_yield_in_lbf"], SD["rotor"]["shears_off_in_lbf"], SD["running_torque_in_lbf"], SD["stall_torque_in_lbf"],
             SD["belt_slip_torque_in_lbf"], CLAMP["nut_torque_in_lbf"])),
         ("Hold-down screw of the far skid", "%.0f lbf" % F["uplift"],
-         "running or not: the belt's %.0f lbf at shaft height tries to tip the motor toward the generator" % DRIVE["shaft_load_lbf"]),
+         "running or not: the belt's %.0f lbf at shaft height tips the motor toward the generator" % DRIVE["shaft_load_lbf"]),
         ("Exhaust back pressure", "%.2f psi" % P["back_pressure_psi"], "tank full; %.0f ft/s at the liner outlet; it costs %.1f%% of the power" % (P["duct_speed_ft_s"], 100 * LN["back_pressure_cost"])),
         ("Fits and clearances in nTop", "clean" if F["audit_ok"] and VERIFY["all_clear"] else "NOT CLEAN",
          "%d part pairs intersected: only the %d press fits overlap; %d checks pass"
          % (F["pairs"], F["press"], F["checks"])),
+        ("Drawings of what is not printed", "%d sheets" % (len(DRAWINGS) + 1),
+         "the nozzle's toleranced drawing, the screw's flat, a check sheet for each bought part"),
     ]
     p2 = """
 <div class='eyebrow'>Sizing</div>
@@ -730,8 +739,11 @@ Nothing here has been built or tested yet: speeds, forces and print times are pr
 """ % (DATE, img("exploded", "Exploded view", "small", max_px=1100, ground="#F6F2EF"), "; ".join(TOOLS), sheet("shaft_flat_drawing", "The flat on the shaft screw"), V["Bucket Exit Angle"],
        body_print[0] * 25.4, body_print[1] * 25.4, V["TPMS Wall Thickness"], first_bullets, od_big, bar, THROAT_DRILL, V["Throat Diameter"])
     parts_page = ("<div class='eyebrow'>Parts</div><h2 style='border:0;margin-top:.12in'>%d parts in %d line items</h2>%s"
+                  "<p class='cap'><b>%s.</b> Each sheet gives the sizes to check, the thread, the material and how many are needed. "
+                  "<b>Check every bought part against its sheet before the build:</b> a washer of the wide pattern, a bearing with rubber seals or a "
+                  "thin lock nut is easier to catch now than half way through.</p>"
                   "<p class='cap'><b>To bring as well, not parts of the motor:</b> %s.</p><p class='cap'><b>The organisers':</b> %s.</p>"
-                  % (sum(r[3] for r in BOM), len(BOM), bom_table(), BRING, ORGANISERS))
+                  % (sum(r[3] for r in BOM), len(BOM), bom_table(), DRAWING_FILES, BRING, ORGANISERS))
     body = []
     for i, (pic, name, text, used, check) in enumerate(steps):
         captions = {"pulleys": "Above: the two pulleys and the belt alone. Their front faces are in one plane; the rule lies across them under the nut and the hub.",

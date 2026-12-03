@@ -193,11 +193,12 @@ with nb.paused_updates():
         ("Shaft Opening Diameter", 0.76, "in", "Hole through each lip, for the screw head at the back and the neck of the drive pulley at the front. Smaller than the bearing.", "0.72 to 0.80"),
         ("Nozzle Boss Wall", 0.14, "in", "Printed wall around the nozzle slot. The bar presses in against ribs on the upper and lower walls, which bend across the print's layers, so they are thicker than the other walls.", "0.10 to 0.18"),
         ("Ground Clearance", 0.50, "in", "Gap between the round housing and the ground. It lifts the air fitting clear of the floor and leaves room for the thick skid under the nozzle boss.", "0.47 to 0.70"),
-        ("Skid Offset", 1.90, "in", "Distance of each skid's web from the shaft, along X. Wider is harder to tip; too wide and the web runs into a bolt lobe.", "1.2 to 2.6"),
+        ("Skid Offset", 1.90, "in", "Distance from the shaft, along X, of the line each skid is set out from: its leg stands on this line, and its slot and its edges are measured from it. Wider is harder to tip; too wide and the leg runs into a bolt lobe.", "1.2 to 2.6"),
         ("Skid Width", 1.30, "in", "Width of each skid. Wide enough for a hold-down slot beside the web.", "0.9 to 1.5"),
         ("Skid Nozzle Side Reach", 0.35, "in", "How far each skid reaches from the middle of its web toward the air inlet's side (+X). The rest of its width is on the generator's side. On the skid under the nozzle this edge stops short of the nozzle boss.", "0.25 to 0.45"),
         ("Skid Thickness", 0.375, "in", "Thickness of each skid, and of the rear foot under the liner (3/8 in). The belt's pull tries to tip the motor toward the generator, and the far skid's hold-down screw lifts on this plate with 15 to 25 lbf; it is this thick so that a C-clamp can be closed hard on the end of a skid.", "0.25 to 0.45"),
-        ("Skid Web Thickness", 0.16, "in", "Thickness of the web that joins each skid to the housing. In front of the cover it runs on as a gusset to the skid's front end, beside the hold-down slot.", "0.10 to 0.25"),
+        ("Skid Web Thickness", 0.375, "in", "Thickness of the leg that joins each skid to the housing (3/8 in, the same as the skid; it was 0.16 in). In front of the cover it runs on as a gusset to the skid's front end, beside the hold-down slot. All of the extra thickness is on the side away from the slot, so the slot and the washer of its screw are where they were.", "0.25 to 0.43"),
+        ("Skid Web Slot Side", 0.08, "in", "Distance from the line each skid is set out from (Skid Offset) to the face of its leg on the slot's side. The washer of the hold-down screw comes right up to this face, so it does not move when the leg is made thicker: the rest of Skid Web Thickness is on the other side, toward the air inlet.", "0.06 to 0.10"),
         ("Skid Front Extension", 0.50, "in", "How far each skid's gusset reaches forward of the cover. The hold-down slot is beside it, in the middle of this length: the belt pulls the motor toward the generator, so it has to be held down.", "0.4 to 1.0"),
         ("Clamp Pad Length", 1.00, "in", "Flat end of each skid in front of the gusset and the slot: a pad 1 in long and as wide as the skid for a C-clamp, for a bench that cannot be drilled.", "0.75 to 1.50"),
         ("Foot Hole Diameter", 0.281, "in", "Width of the slot in the front of each skid, for a 1/4 in hex head hold-down screw.", "0.20 to 0.344"),
@@ -429,7 +430,10 @@ with nb.paused_updates():
     var("Cover Dome Centre Y", sub("Cover Boss Y", "Cover Dome Reach"), "Y of that sphere's centre, far behind the motor.")
     var("Nozzle Boss End X", add("Bolt X", "Bolt Boss Radius"), "Outer end of the nozzle boss. The bar sticks out past it so a wrench or a vice can hold it.")
     var("Ground Z", mul(add(Ro, "Ground Clearance"), -1.0), "Z of the ground the skids stand on.")
-    var("Skid Web Top Z", mul(sub(sqrt(sub(sq(Ro), sq("Skid Offset"))), half("Wall Thickness")), -1.0), "Top of each skid web: half way into the housing wall above it.")
+    var("Skid Web Far Side", sub("Skid Web Thickness", "Skid Web Slot Side"), "Distance from the line each skid is set out from to the face of its leg away from the slot, toward the air inlet.")
+    var("Skid Web Reach", fmax("Skid Web Slot Side", "Skid Web Far Side"), "The farther of a leg's two faces from the line its skid is set out from. The two legs are copies, so one has this face toward the shaft and the other away from it.")
+    var("Skid Web Top Z", mul(sub(sqrt(sub(sq(Ro), sq(add("Skid Offset", "Skid Web Reach")))), half("Wall Thickness")), -1.0),
+        "Top of each leg: half way into the housing wall above the leg's face farthest from the shaft, so its whole thickness runs into the wall. What then stands inside the chamber is cut away with the chamber.")
     var("Skid Gusset End Y", add("Cover Boss Y", "Skid Front Extension"), "Where each skid's gusset ends and its clamp pad starts.")
     var("Skid Front Y", add("Skid Gusset End Y", "Clamp Pad Length"), "Front end of the skids.")
     var("Duct Back Y", add(back, "Duct Gap"), "The front face of the liner facesheet is at -this.")
@@ -461,7 +465,7 @@ with nb.paused_updates():
     var("Generator Pulley Back Y", sub("Generator Pulley Face Y", "Pulley Flange Thickness"), "Back face of the generator pulley: the back of its back flange. It prints on this face.")
     var("Generator Pulley Front Y", mul("Drive Pulley End Y", 1.0), "Front face of the generator pulley's front flange: level with the front face of the drive pulley, so a straightedge across the two lines them up.")
     var("Skid Top Z", add("Ground Z", "Skid Thickness"), "Z of the top face of the skids.")
-    var("Skid Gusset Top Z", fmin(mul(add(sqrt(sub(sq(Ro), sq(sub("Skid Offset", half("Skid Web Thickness"))))), twice("Print Clearance")), -1.0),
+    var("Skid Gusset Top Z", fmin(mul(add(sqrt(sub(sq(Ro), sq(sub("Skid Offset", "Skid Web Reach")))), twice("Print Clearance")), -1.0),
                                   mul(add(add(add("Pitch Radius", "Nose Slot Half Size"), "Nozzle Boss Wall"), twice("Print Clearance")), -1.0)),
         "Top of the gusset where it starts, at the front face of the body: just under the edge of the cover and under the cover's ear round the nozzle's nose, which both overhang it there. Both skids are the same, so both gussets stop under the lower of the two.")
     var("Skid Gusset Slope", div(sub("Skid Gusset Top Z", "Skid Top Z"), sub("Skid Gusset End Y", hc)), "Fall of the gusset in front of the body, from under the cover's edge to the top of the skid where the clamp pad starts, per inch.")
@@ -565,15 +569,14 @@ with nb.paused_updates():
                          box(sub(slot_x, half("Foot Slot Travel")), sub(hole_y, half("Foot Hole Diameter")), slot_z1,
                              add(slot_x, half("Foot Slot Travel")), add(hole_y, half("Foot Hole Diameter")), slot_z2)),
         "The hold-down slot of one skid: a round-ended slot along X, beside the gusset.")
+    web_x1, web_x2 = mul(add(sx, "Skid Web Slot Side"), -1.0), mul(sub(sx, "Skid Web Far Side"), -1.0)     # slot-side face, then the face toward the air inlet
     var("Skids", F(ARRAY, subt(uni(box(skid_x1, neg(back), "Ground Z", skid_x2, "Skid Front Y", "Skid Top Z"),
-                                   box(mul(add(sx, half("Skid Web Thickness")), -1.0), neg(back), "Ground Z",
-                                       mul(sub(sx, half("Skid Web Thickness")), -1.0), hc, "Skid Web Top Z"),
-                                   inter(box(mul(add(sx, half("Skid Web Thickness")), -1.0), sub(hc, EPS), "Ground Z",
-                                             mul(sub(sx, half("Skid Web Thickness")), -1.0), "Skid Gusset End Y", "Skid Gusset Top Z"),
+                                   box(web_x1, neg(back), "Ground Z", web_x2, hc, "Skid Web Top Z"),
+                                   inter(box(web_x1, sub(hc, EPS), "Ground Z", web_x2, "Skid Gusset End Y", "Skid Gusset Top Z"),
                                          "Under Skid Gusset")),
                                "Foot Slot"),
                    Q((2, 1, 1)), vec(twice(sx), Z0, Z0)),
-        "The stand: two thick skids on the ground, each joined to the housing by one web. In front of the body the web runs on, under the cover's edge, as a gusset, and a slot beside it takes a hold-down screw: the belt pulls the motor toward the generator and tries to tip it, so the far skid's screw is in tension. Beyond the gusset and the slot each skid runs on as a flat pad for a C-clamp.")
+        "The stand: two thick skids on the ground, each joined to the housing by one leg as thick as the skid. In front of the body the leg runs on, under the cover's edge, as a gusset, and a slot beside it takes a hold-down screw: the belt pulls the motor toward the generator and tries to tip it, so the far skid's screw is in tension. Beyond the gusset and the slot each skid runs on as a flat pad for a C-clamp. The leg's face on the slot's side is where the washer of that screw needs it; the leg is thick toward the air inlet.")
     var("Exhaust Window", inter(ycyl(Z0, Z0, NBIG, mul(sub(hc, EPS), -1.0), Rc), box(NBIG, NBIG, NBIG, BIG, BIG, neg("Exhaust Window Z"))),
         "The exhaust window: the bottom segment of the chamber circle, cut through the back wall beside the buckets the jet has just filled.")
     seat_a = ycyl(Z0, Z0, neg("Bearing A Offset"), Z0, "Seat Radius")
@@ -1061,9 +1064,12 @@ with nb.paused_updates():
                                   ge("Skid Thickness", L(0.25)),
                                   ge(sub("Skid Gusset Top Z", "Skid Top Z"), L(0.20)),
                                   le(add("Skid Offset", sub("Skid Width", "Skid Nozzle Side Reach")), Ro),
-                                  ge(sub(sub("Foot Slot Offset", half("Skid Web Thickness")), add(half("Foot Slot Travel"), half("Washer Outer Diameter"))), L(-0.005)),
+                                  ge(sub(sub("Foot Slot Offset", "Skid Web Slot Side"), add(half("Foot Slot Travel"), half("Washer Outer Diameter"))), L(-0.005)),
+                                  ge("Skid Web Thickness", L(0.25)),
+                                  le("Skid Web Far Side", "Skid Nozzle Side Reach"),
+                                  ge(sub(sub("Nozzle Shoulder X", "Nozzle Boss Wall"), add("Skid Offset", "Skid Web Far Side")), L(0.10)),
                                   ge(sub(sub(sub("Skid Width", "Skid Nozzle Side Reach"), "Foot Slot Offset"), add(half("Foot Slot Travel"), half("Foot Hole Diameter"))), L(0.10))]),
-         "The stand does not work out: the nozzle boss or the cover's ear comes within 0.03 in of the top of the skid under it, or leaves less than 0.20 in for the gusset in front of the body (raise Ground Clearance, or lower Skid Thickness), the pad for a C-clamp is shorter than 0.75 in or narrower than 1 in, or the skid thinner than 0.25 in, a skid sticks out past the housing (lower Skid Width or Skid Offset), a washer on the hold-down screw would ride up the gusset (raise Foot Slot Offset), or the slot is closer than 0.10 in to the skid's edge (raise Skid Width)."),
+         "The stand does not work out: the nozzle boss or the cover's ear comes within 0.03 in of the top of the skid under it, or leaves less than 0.20 in for the gusset in front of the body (raise Ground Clearance, or lower Skid Thickness), the pad for a C-clamp is shorter than 0.75 in or narrower than 1 in, or the skid thinner than 0.25 in, a skid sticks out past the housing (lower Skid Width or Skid Offset), a washer on the hold-down screw would ride up the gusset (raise Foot Slot Offset or lower Skid Web Slot Side), a leg is thinner than 0.25 in, wider than the skid under it, or closer than 0.10 in to the block round the nozzle bar (lower Skid Web Thickness), or the slot is closer than 0.10 in to the skid's edge (raise Skid Width)."),
         ("Cover Ribbing", lambda: all_of([ge(sub(sub("Cover Middle Ring Radius", rib_half), "Bearing Boss Radius"), L(0.40)),
                                           ge(sub(sub("Cover Rib Outer Radius", "Stiffening Rib Thickness"), add("Cover Middle Ring Radius", rib_half)), L(0.40)),
                                           ge("Cover Rim Rib Height", L(0.04)),

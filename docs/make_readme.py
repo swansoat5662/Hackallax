@@ -51,7 +51,8 @@ k = dict(
     bolt=md.frac(V["Bolt Length"]), cap=CLAMP["friction_capacity_in_lbf"], face=100 * CLAMP["face_stress_over_strength"],
     across=md.ACROSS_FLAT, flatlen=md.FLAT_LEN, flatdepth=V["Shaft Flat Depth"], land_yield=SD["rotor"]["starts_to_yield_in_lbf"], land_shear=SD["rotor"]["shears_off_in_lbf"],
     stall=SD["stall_torque_in_lbf"], slip_tq=SD["belt_slip_torque_in_lbf"], land_share=100 * FE["land"]["hoop_psi"] / FE["land"]["bore_peak_psi"],
-    skid=md.frac(V["Skid Thickness"]), pad=V["Clamp Pad Length"], spokes=V["Stiffening Rib Count"], land=V["Splitter Thickness"],
+    skid=md.frac(V["Skid Thickness"]), leg=md.frac(V["Skid Web Thickness"]), leg_gap=V["Nozzle Shoulder X"] - V["Nozzle Boss Wall"] - V["Skid Offset"] - V["Skid Web Far Side"],
+    pad=V["Clamp Pad Length"], spokes=V["Stiffening Rib Count"], land=V["Splitter Thickness"],
     gen_body=V["Generator Body Diameter"], gen_fan=V["Generator Fan Cover Diameter"], gen_len=V["Generator Frame Length"], gen_feet=V["Generator Foot Spacing"],
     gen_slot=V["Generator Foot Slot Width"], gen_gap=md.GEN_GAP,
     s_dia=2 * STUDY["tip_radius"] if STUDY else 0.0, s_belt=fmt(STUDY["belt_inside_in"]) if STUDY else "", s_avg=STUDY["average_W"] if STUDY else 0.0,
@@ -210,8 +211,9 @@ Read on 2 December 2026 (the event's details page):
 | `ntop/Hackallax_Air_Motor.ntop` | The notebook: implicit, parametric, 11 sections from `00 Params` to `10 Visualization`. |
 | `docs/BOM.md`, `docs/BOM.csv` | Bill of materials: description, size and quantity of each part, and what to bring besides. |
 | `docs/assembly_instructions.html` (and `.pdf`) | Seven steps with a picture each, print settings, and a page on running it safely. |
-| `docs/nozzle_drawing.pdf` (and `.svg`, `.png`) | Toleranced drawing of the machined nozzle. |
-| `docs/shaft_flat_drawing.pdf` (and `.svg`, `.png`) | The one flat cut on the bought shaft screw: where it goes and how deep. |
+| `docs/nozzle_drawing.pdf` (and `.svg`, `.png`) | Toleranced (GD&T) drawing of the machined nozzle, HACKALLAX-AM-005. |
+| `docs/shaft_flat_drawing.pdf` (and `.svg`, `.png`) | The one flat cut on the bought shaft screw: where it goes and how deep (HACKALLAX-AM-008). |
+| `docs/purchased_parts_drawings.pdf` (and `docs/drawings/*.png`) | A drawing list, then a check sheet for each of the eleven kinds of purchased part as it is bought (HACKALLAX-AM-P08 to P18): the part to scale, its size or thread callout, its material, how many are needed, and the sizes to measure on build day with the band to accept. |
 | `docs/report.html` (and `.pdf`) | Three page design report, with the organisers' sheet line by line. |
 | `docs/testing_guide.html` (and `.pdf`) | Seven stages from the printed parts to the scored run: what to measure, what each run should read (as modelled, middling and weak), when to stop, and a record sheet. |
 | `video/hackallax_air_motor.mp4` | 66 second video: the parts being printed and machined, the seven assembly steps, the exhaust liner cut open with its predicted acoustics, and the motor driving the generator with its predicted power, speed, torque and energy on screen. |
@@ -253,9 +255,12 @@ Read on 2 December 2026 (the event's details page):
   network is tuned to %(tuned).2f kHz, the bucket tone in the middle of the run (the tone
   falls from %(f0).1f to %(f1).1f kHz as the tank empties). Its back pressure costs %(bpcost).1f%% of
   the power. A %(access).2f in hole on the shaft's axis lets a hex key reach the shaft screw.
-- **Stand:** two skids %(skid)s in thick printed with the body, each with a gusset and a
-  hold-down slot in front of the cover, a flat pad for a C-clamp beyond them, and a foot
-  under the liner that stops the motor tipping back.
+- **Stand:** two skids %(skid)s in thick printed with the body, each on a leg %(leg)s in thick
+  (it was 0.16 in). The legs were thickened away from the hold-down slots, toward the air
+  inlet, so the slots, their washers and the footprint are where they were; the leg under
+  the nozzle stops %(leg_gap).2f in short of the block round the nozzle bar. Each leg runs on in
+  front of the cover as a gusset beside its slot, with a flat pad for a C-clamp beyond, and
+  a foot under the liner stops the motor tipping back.
 - **Generator:** the organisers' Baldor CDP3450, modelled to Baldor's drawing 34LY5990:
   %(gen_body).2f in body, %(gen_fan).2f in fan cover, %(gen_len).2f in long behind its mounting face, 5/8 in
   shaft 2.06 in long with a 3/16 in key, and six %(gen_slot).2f in slots in its base, %(gen_feet).2f in
@@ -286,7 +291,8 @@ Read on 2 December 2026 (the event's details page):
 | `tools/ntc.py` | Console client for nTop. |
 | `tools/open_ntop_console.ps1` | Opens nTop's Python Console when no key can be sent to its window (a locked desktop). |
 | `tools/recolor.py`, `tools/ntopfile.py` | Write the nTop palette colours into the saved notebook. |
-| `docs/make_drawing.py`, `docs/make_docs.py`, `docs/make_readme.py` | Generate the drawing, the bill of materials, the instructions, the report and this file. |
+| `docs/make_drawing.py`, `docs/make_part_drawings.py` | Draw the nozzle's toleranced drawing and the flat on the shaft screw; draw the check sheets of the purchased parts. |
+| `docs/make_docs.py`, `docs/make_readme.py` | Generate the bill of materials, the instructions, the report and this file. |
 | `model/test_plan.py`, `docs/make_testing_guide.py` | Run the model on the supplies the tests step through (`ntop/build/test_plan.json`) and write the testing guide. |
 | `video/` | The video and everything that makes it: meshes out of nTop, a USD scene, rendering in NVIDIA Omniverse. See `video/README.md`. |
 
@@ -331,7 +337,11 @@ this close to the build. Set `HELD_DESIGN = None` to take the study's point inst
   (rotor, screw head, drive pulley and nut, generator pulley and set screws) was swept
   round its axis, grown by a running gap and found clear of everything that stands
   still, and the belt is 0.10 in or more from the housing, the bolts and the generator
-  all the way round.
+  all the way round; each leg is solid plastic right into the housing wall.
+- Checked in the video's scene (`video/check_motion.py`): in every shot the wheel turns
+  the way the jet pushes it, everything on its shaft turns with it, the generator's side
+  turns the same way and slower by the belt's ratio, nothing turns fast enough to be seen
+  going backwards, and every nut goes on right-handed.
 - Checked by finite elements (`model/rotor_fe.py`, PETG at 300,000 psi): with the belt
   off the bucket tips move %(tips).3f in along the shaft, with %(side).3f in beside them, and the
   peak stress is %(fe_stress).0f%% of the print's strength at the assumed windage.

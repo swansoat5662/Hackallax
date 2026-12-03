@@ -1,7 +1,7 @@
 {
  "all_clear": true,
- "probes": 229,
- "seconds": 2014.3,
+ "probes": 237,
+ "seconds": 3308.9,
  "required": {
   "jet path": 0.05,
   "tip": 0.095,
@@ -16,14 +16,16 @@
   "shaft flat": 0.001,
   "land gap": 0.0015,
   "cups": 0.005,
-  "bolt heads": 0.04
+  "bolt heads": 0.04,
+  "leg gap": 0.04
  },
  "inside": [
   "facesheet",
   "thread right",
   "shaft round",
   "lands",
-  "splitter"
+  "splitter",
+  "legs"
  ],
  "checks": {
   "jet path": {
@@ -120,6 +122,16 @@
    "points": 32,
    "min": 0.04500000000000007,
    "max": 0.050311537603890615
+  },
+  "legs": {
+   "points": 6,
+   "min": -0.13165300746550165,
+   "max": -0.020000000000000198
+  },
+  "leg gap": {
+   "points": 2,
+   "min": 0.05612379760102969,
+   "max": 0.05612379760102969
   }
  }
 }
