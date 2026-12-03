@@ -70,7 +70,19 @@ TEST_SECONDS = 30.0
 RUN_SHOW = 12.0                   # seconds of video for the 30 s test
 RUN_START = RUN[0] + 15           # air on, half a second into the shot
 RUN_BLUR_SUBFRAMES = 4            # sub-frames per frame, averaged into motion blur
-SPIN_MAX_REV_S = 5.0              # how fast the rotor is drawn at its top speed (the real 200 rev/s would only alias)
+# How fast the rotor is drawn at its top speed: a third of the spacing of its buckets a frame. A wheel of like
+# buckets looks the same after one spacing, so one that moves more than half a spacing between two frames is
+# taken by the eye as turning backwards, as wagon wheels do on film (the real 200 rev/s is 110 spacings a
+# frame). Up to 2 December the wheel was drawn at 5 rev/s, 2.8 spacings a frame, and seemed to creep backwards.
+SPIN_MAX_SPACING = 1.0 / 3.0
+NUT_STEP = 20.0                   # degrees a frame a nut turns as it goes on: a third of the 60 between a hexagon's flats
+
+
+def spin_max_rev_s(bucket_count):
+    """Turns a second the rotor is drawn at when it is at its top predicted speed."""
+    return SPIN_MAX_SPACING * FPS / bucket_count
+
+
 # Frames rendered as sub-frames (first, last): wherever the rotor turns. The frame before a
 # camera cut is left out: its sub-frames would fall between the two cameras.
 BLUR = [(QUIET[0], QUIET_CUT - 2), (RUN[0], END - 1)]

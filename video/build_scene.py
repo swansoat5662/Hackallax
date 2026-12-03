@@ -607,19 +607,27 @@ def main():
 
     FROM = {"front": (0.0, 46.0, 0.0), "back": (0.0, -62.0, 0.0), "side": (-70.0, 0.0, 0.0), "top": (0.0, 0.0, 26.0), "inlet": (34.0, 0.0, 0.0)}
 
-    def fly(name, frame, lag=0.0, turns=0.0):
+    def fly(name, frame, lag=0.0, turns=False):
         """Offset and spin angle of a part on its way in; (None, 0) before it starts. Parts come
         along the shaft from the front or the back; the generator slides in from the side, its
-        set screw comes down from above and the air tube comes in along the nozzle."""
+        set screw comes down from above and the air tube comes in along the nozzle.
+        turns: a nut, which turns as it comes. It turns right-handed, clockwise seen from behind
+        it, whichever end of the motor it goes on from: about +Y that is the negative way for a
+        nut travelling toward -Y (from the front) and the positive way for one travelling toward
+        +Y (from the back). It turns tl.NUT_STEP degrees a frame, steadily, so that the six flats
+        of the hexagon are seen to go round the right way."""
         side, f0, f1 = move_frames(name)
         f0, f1 = f0 + lag * tl.FPS, f1 + lag * tl.FPS
         if frame < f0:
             return None, 0.0
-        u = (frame - f0) / (f1 - f0)
-        return np.array(FROM[side]) * (1 - ease_out(u)), turns * 360.0 * (1 - ease_out(u))
+        u = min(1.0, (frame - f0) / (f1 - f0))
+        hand = 1.0 if FROM[side][1] > 0 else -1.0
+        return np.array(FROM[side]) * (1 - ease_out(u)), (hand * tl.NUT_STEP * (f1 - f0) * (1 - u)) if turns else 0.0
 
     def print_fraction(frame):
         return keyed(tl.PRINT_KEYS, frame)
+
+    SPIN_REV_S = tl.spin_max_rev_s(V["Bucket Count"])       # turns a second the wheel is drawn at, at its top speed
 
     def spin_angle(frame):
         """Degrees the shaft has turned by a frame of the run shot (drawn far slower than real)."""
@@ -629,7 +637,7 @@ def main():
         """Degrees the shaft has turned by any frame: steady at the drawn running speed in the
         cutaway, following the predicted speed in the run, still everywhere else."""
         if q0 <= frame < qc:
-            return 360.0 * tl.SPIN_MAX_REV_S * (frame - q0) / tl.FPS
+            return 360.0 * SPIN_REV_S * (frame - q0) / tl.FPS
         return float(spin_angle(frame)) if frame >= tl.RUN[0] else 0.0
 
     def spin_keys(track, scale=1.0):
@@ -655,7 +663,7 @@ def main():
     for i in range(1, steps):
         f = tl.RUN[0] + (i - 0.5) / tl.RUN_BLUR_SUBFRAMES
         rpm = np.interp(tl.test_time(f), trace[:, 0], trace[:, 1]) if f >= tl.RUN_START else 0.0
-        SPIN[i] = SPIN[i - 1] + 360.0 * tl.SPIN_MAX_REV_S * rpm / rpm_max / (tl.FPS * tl.RUN_BLUR_SUBFRAMES)
+        SPIN[i] = SPIN[i - 1] + 360.0 * SPIN_REV_S * rpm / rpm_max / (tl.FPS * tl.RUN_BLUR_SUBFRAMES)
 
     # ---- printed parts ---------------------------------------------------------------------
     parts = UsdGeom.Xform.Define(stage, "/World/Motor")
@@ -729,7 +737,7 @@ def main():
         cover_vis.set(f, "invisible")
 
     # ---- purchased parts and the nozzle ------------------------------------------------------
-    def simple(name, geo_name, look, move, lag=0.0, turns=0.0, offset=(0, 0, 0), spins=0.0, sub="", path=None):
+    def simple(name, geo_name, look, move, lag=0.0, turns=False, offset=(0, 0, 0), spins=0.0, sub="", path=None):
         """A part that is one mesh. spins: how fast it turns with the shaft (1 on the motor's shaft,
         1 / the belt ratio on the generator's, 0 if it stands still)."""
         mv = movers[path or name] = Mover(stage, "/World/Motor/" + (path or name))
@@ -753,7 +761,7 @@ def main():
     simple("shaft_screw", "shaft_screw", "Steel", "shaft_screw", spins=1.0)
     simple("shaft_washer", "shaft_washer", "Steel", "shaft_washer", spins=1.0)
     simple("shaft_lock_washer", "shaft_lock_washer", "Steel", "shaft_lock_washer", spins=1.0)
-    simple("shaft_nut", "shaft_nut", "Steel", "shaft_nut", turns=2.5, spins=1.0)
+    simple("shaft_nut", "shaft_nut", "Steel", "shaft_nut", turns=True, spins=1.0)
     # the air fitting goes in with the nozzle; the tube is pushed in last
     simple("air_fitting", "air_fitting", SINGLE["air_fitting"], "nozzle")
     simple("air_tube", "air_tube", SINGLE["air_tube"], "air_tube")
@@ -786,7 +794,7 @@ def main():
         simple("bolt", "bolt", "Fastener", "bolts", lag=0.13 * i, offset=at, path="bolt_%d" % i)
         simple("washer_front", "bolt_washers", "Fastener", "bolts", lag=0.13 * i, offset=at, sub="Front", path="washer_front_%d" % i)
         simple("washer_back", "bolt_washers", "Fastener", "back_washers", lag=0.1 * i, offset=at, sub="Back", path="washer_back_%d" % i)
-        simple("bolt_nut", "bolt_nut", "Fastener", "nuts", lag=0.12 * i, turns=3.0, offset=at, path="nut_%d" % i)
+        simple("bolt_nut", "bolt_nut", "Fastener", "nuts", lag=0.12 * i, turns=True, offset=at, path="nut_%d" % i)
 
     # ---- the nozzle: machined at the mill, then assembled -------------------------------------
     nz = movers["nozzle"] = Mover(stage, "/World/Motor/nozzle")
@@ -901,9 +909,10 @@ def main():
     t_notch, notch_angles = setup_pose("notch")
     notch_at = t_notch + rot(**notch_angles) @ np.array([(notch_lo[0] + notch_hi[0]) / 2, 0.0, notch_hi[2]])     # centre of the groove on its face
     for f in range(total):
-        # end mill: round the nose, stepping down
+        # end mill: round the nose, stepping down. Clockwise seen from above: with a right-hand cutter that is
+        # climb milling on an outside profile, as a CNC mill cuts it.
         d, phase = tool_depth(tl.CNC_NOSE, 18, 22, f)
-        ang = 2 * math.pi * 1.6 * (f - tl.CNC_NOSE[0]) / tl.FPS
+        ang = -2 * math.pi * 1.6 * (f - tl.CNC_NOSE[0]) / tl.FPS
         sq = max(abs(math.cos(ang)), abs(math.sin(ang)))
         clear = 6.0 * (1 - ease((f - tl.CNC_NOSE[0]) / 16.0)) if phase == "in" else 6.0 * ease((f - (tl.CNC_NOSE[1] - 22)) / 14.0) if phase == "out" else 0.0
         end_mill.key(f, MILL + np.array([orbit * math.cos(ang) / sq, orbit * math.sin(ang) / sq, vise_top + length - d * nose_len + clear]),

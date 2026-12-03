@@ -3,7 +3,7 @@
 #
 #   bash video/make_video.sh                  everything (about two hours)
 #   bash video/make_video.sh meshes           mesh every part in nTop and export it (about 6 min)
-#   bash video/make_video.sh scene            build the USD scene from the meshes (about 4 min)
+#   bash video/make_video.sh scene            build the USD scene from the meshes, and check which way everything turns (about 4 min)
 #   bash video/make_video.sh frames           render every frame in Omniverse Kit (about 90 min)
 #   bash video/make_video.sh video            captions, read-out and encoding (about 5 min)
 #
@@ -32,6 +32,7 @@ for stage in $STAGES; do
       ;;
     scene)
       "$USD" -B video/build_scene.py
+      "$USD" -B video/check_motion.py               # every turning part, shot by shot: the right way, and slow enough to be seen going that way
       ;;
     frames)
       last="$(edit 't.END - 1')"; blur="$(edit 't.BLUR_SETTING')"

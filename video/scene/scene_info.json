@@ -84,8 +84,8 @@
   "thickness": 0.07,
   "tags": "A",
   "flip": false,
-  "triangles": 2584182,
-  "megabytes": 63.3,
+  "triangles": 2569415,
+  "megabytes": 62.9,
   "files": 2,
   "print_frames": [
    99,
@@ -223,7 +223,7 @@
   "thickness": 0.05,
   "tags": "A",
   "flip": false,
-  "triangles": 2183331,
+  "triangles": 2183325,
   "megabytes": 50.3,
   "files": 2,
   "print_frames": [
@@ -873,8 +873,8 @@
    9.063913967712914
   ],
   "cap_triangles": 25,
-  "triangles": 799218,
-  "megabytes": 16.8,
+  "triangles": 795208,
+  "megabytes": 16.7,
   "files": 1
  },
  "housing_cover_section": {

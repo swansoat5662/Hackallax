@@ -1,0 +1,263 @@
+{
+ "scene": "hackallax_air_motor_video.usda",
+ "shots": {
+  "intro": {},
+  "printing": {},
+  "machining": {},
+  "assembly": {
+   "shaft_nut": {
+    "frames": 33,
+    "first": 1008,
+    "least_deg": -20.0,
+    "most_deg": -20.0,
+    "features": 6,
+    "most_of_spacing": 0.333,
+    "thread": "right-handed"
+   },
+   "nut_0": {
+    "frames": 36,
+    "first": 1113,
+    "least_deg": 20.0,
+    "most_deg": 20.0,
+    "features": 6,
+    "most_of_spacing": 0.333,
+    "thread": "right-handed"
+   },
+   "nut_1": {
+    "frames": 36,
+    "first": 1117,
+    "least_deg": 12.0,
+    "most_deg": 20.0,
+    "features": 6,
+    "most_of_spacing": 0.333,
+    "thread": "right-handed"
+   },
+   "nut_2": {
+    "frames": 36,
+    "first": 1121,
+    "least_deg": 4.0,
+    "most_deg": 20.0,
+    "features": 6,
+    "most_of_spacing": 0.333,
+    "thread": "right-handed"
+   },
+   "nut_3": {
+    "frames": 36,
+    "first": 1124,
+    "least_deg": 16.0,
+    "most_deg": 20.0,
+    "features": 6,
+    "most_of_spacing": 0.333,
+    "thread": "right-handed"
+   }
+  },
+  "liner cutaway": {
+   "rotor": {
+    "frames": 119,
+    "first": 1290,
+    "least_deg": 7.059,
+    "most_deg": 7.059,
+    "features": 17,
+    "most_of_spacing": 0.333,
+    "under_axis_moves": "-X, with the jet"
+   },
+   "shaft_nut": {
+    "frames": 119,
+    "first": 1290,
+    "least_deg": 7.059,
+    "most_deg": 7.059,
+    "features": 6,
+    "most_of_spacing": 0.118,
+    "under_axis_moves": "-X, with the jet",
+    "off_the_wheel_deg": 0.0
+   },
+   "shaft_screw": {
+    "frames": 119,
+    "first": 1290,
+    "least_deg": 7.059,
+    "most_deg": 7.059,
+    "features": 6,
+    "most_of_spacing": 0.118,
+    "under_axis_moves": "-X, with the jet",
+    "off_the_wheel_deg": 0.0
+   },
+   "drive_pulley": {
+    "frames": 119,
+    "first": 1290,
+    "least_deg": 7.059,
+    "most_deg": 7.059,
+    "features": 1,
+    "most_of_spacing": 0.0,
+    "under_axis_moves": "-X, with the jet",
+    "off_the_wheel_deg": 0.0
+   },
+   "shaft_washer": {
+    "frames": 119,
+    "first": 1290,
+    "least_deg": 7.059,
+    "most_deg": 7.059,
+    "features": 1,
+    "most_of_spacing": 0.0,
+    "under_axis_moves": "-X, with the jet",
+    "off_the_wheel_deg": 0.0
+   },
+   "shaft_lock_washer": {
+    "frames": 119,
+    "first": 1290,
+    "least_deg": 7.059,
+    "most_deg": 7.059,
+    "features": 1,
+    "most_of_spacing": 0.0,
+    "under_axis_moves": "-X, with the jet",
+    "off_the_wheel_deg": 0.0
+   }
+  },
+  "liner alone": {},
+  "run": {
+   "rotor": {
+    "frames": 404,
+    "first": 1575,
+    "least_deg": 0.206,
+    "most_deg": 7.059,
+    "features": 17,
+    "most_of_spacing": 0.333,
+    "under_axis_moves": "-X, with the jet"
+   },
+   "shaft_nut": {
+    "frames": 404,
+    "first": 1575,
+    "least_deg": 0.206,
+    "most_deg": 7.059,
+    "features": 6,
+    "most_of_spacing": 0.118,
+    "under_axis_moves": "-X, with the jet",
+    "off_the_wheel_deg": 0.0
+   },
+   "shaft_screw": {
+    "frames": 404,
+    "first": 1575,
+    "least_deg": 0.206,
+    "most_deg": 7.059,
+    "features": 6,
+    "most_of_spacing": 0.118,
+    "under_axis_moves": "-X, with the jet",
+    "off_the_wheel_deg": 0.0
+   },
+   "drive_pulley": {
+    "frames": 404,
+    "first": 1575,
+    "least_deg": 0.206,
+    "most_deg": 7.059,
+    "features": 1,
+    "most_of_spacing": 0.0,
+    "under_axis_moves": "-X, with the jet",
+    "off_the_wheel_deg": 0.0
+   },
+   "shaft_washer": {
+    "frames": 404,
+    "first": 1575,
+    "least_deg": 0.206,
+    "most_deg": 7.059,
+    "features": 1,
+    "most_of_spacing": 0.0,
+    "under_axis_moves": "-X, with the jet",
+    "off_the_wheel_deg": 0.0
+   },
+   "shaft_lock_washer": {
+    "frames": 404,
+    "first": 1575,
+    "least_deg": 0.206,
+    "most_deg": 7.059,
+    "features": 1,
+    "most_of_spacing": 0.0,
+    "under_axis_moves": "-X, with the jet",
+    "off_the_wheel_deg": 0.0
+   },
+   "generator_pulley": {
+    "frames": 404,
+    "first": 1575,
+    "least_deg": 0.035,
+    "most_deg": 1.188,
+    "features": 6,
+    "most_of_spacing": 0.02,
+    "under_axis_moves": "-X, with the jet",
+    "off_the_wheel_deg": 0.0
+   },
+   "generator_shaft": {
+    "frames": 404,
+    "first": 1575,
+    "least_deg": 0.035,
+    "most_deg": 1.188,
+    "features": 1,
+    "most_of_spacing": 0.0,
+    "under_axis_moves": "-X, with the jet",
+    "off_the_wheel_deg": 0.0
+   },
+   "set_screw": {
+    "frames": 404,
+    "first": 1575,
+    "least_deg": 0.035,
+    "most_deg": 1.188,
+    "features": 1,
+    "most_of_spacing": 0.0,
+    "under_axis_moves": "-X, with the jet",
+    "off_the_wheel_deg": 0.0
+   },
+   "set_screw_nut": {
+    "frames": 404,
+    "first": 1575,
+    "least_deg": 0.035,
+    "most_deg": 1.188,
+    "features": 1,
+    "most_of_spacing": 0.0,
+    "under_axis_moves": "-X, with the jet",
+    "off_the_wheel_deg": 0.0
+   },
+   "second_set_screw": {
+    "frames": 404,
+    "first": 1575,
+    "least_deg": 0.035,
+    "most_deg": 1.188,
+    "features": 1,
+    "most_of_spacing": 0.0,
+    "under_axis_moves": "-X, with the jet",
+    "off_the_wheel_deg": 0.0
+   },
+   "second_set_screw_nut": {
+    "frames": 404,
+    "first": 1575,
+    "least_deg": 0.035,
+    "most_deg": 1.188,
+    "features": 1,
+    "most_of_spacing": 0.0,
+    "under_axis_moves": "-X, with the jet",
+    "off_the_wheel_deg": 0.0
+   }
+  }
+ },
+ "jet": {
+  "travels_cm_per_frame": [
+   -0.522,
+   0.0,
+   -0.001
+  ],
+  "line_below_centre_cm": 7.66,
+  "pitch_radius_cm": 7.645
+ },
+ "cutter": "clockwise seen from above",
+ "exhaust in the cutaway": [
+  0.0,
+  0.0,
+  0.305
+ ],
+ "exhaust in the run": [
+  0.001,
+  -0.032,
+  0.101
+ ],
+ "belt": "one plain band, drawn still: nothing on a flat belt shows which way it runs. Both pulleys turn the same way, as an open belt makes them.",
+ "ratio": 5.9412,
+ "most_of_spacing_allowed": 0.4,
+ "ok": true,
+ "problems": []
+}

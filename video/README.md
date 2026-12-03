@@ -29,9 +29,13 @@ Rendered in NVIDIA Omniverse (Kit 110.4.1, RTX path tracer) from meshes of the n
   the electrical power in the load resistor; the torque is at the motor's shaft. It is the
   model's nominal case: the read-out says so and gives the range of the uncertainty sample.
 - **The rotor is drawn slowed down.** At its fastest it turns 197 times a second, which a
-  30 frame video cannot show; it is drawn at up to 5 turns a second, in proportion to the
-  predicted speed, with motion blur. The read-out says so. The generator's pulley turns
-  5.94 times slower, as the belt makes it. The belt is flat: it looks the same as it runs.
+  30 frame video cannot show. It is drawn at up to 0.59 turns a second, in proportion to the
+  predicted speed, with motion blur: a third of the spacing of its 17 buckets a frame. A
+  wheel of like buckets looks the same after one spacing, so one that moves more than half
+  a spacing between two frames is seen turning backwards, as wagon wheels are on film. Up
+  to 2 December it was drawn at 5 turns a second, 2.8 spacings a frame, and seemed to creep
+  backwards. The read-out says it is slowed. The generator's pulley turns the same way,
+  5.94 times slower, as an open belt makes it. The belt is flat: it looks the same as it runs.
 - **The generator is a stand-in.** The organisers' Baldor CDP3450 is drawn as the reference
   body the notebook carries, to Baldor's drawing 34LY5990: its body and fan cover at their
   two diameters and full length, the mounting face with its pilot and four tapped ears,
@@ -67,6 +71,7 @@ Rendered in NVIDIA Omniverse (Kit 110.4.1, RTX path tracer) from meshes of the n
 | --- | --- | --- |
 | meshes | `export_meshes.py` (in nTop) | Meshes each part and exports an STL to `video/meshes`. |
 | scene | `build_scene.py`, `geometry.py`, `timeline.py` | Builds the USD scene: geometry, materials, lights, camera and all the animation. |
+| scene | `check_motion.py` | Reads the animation back from the scene and checks, shot by shot, which way every part turns. A failed check stops the build. |
 | frames | `render_frames.py`, `render.kit`, `kit.sh` | Renders every frame with Omniverse Kit, headless. |
 | video | `overlay.py` | Averages sub-frames into motion blur, draws the captions, labels and read-outs, encodes the MP4. |
 | check | `compare_frames.py` | Compares freshly rendered frames with the ones the video was made from, to show a change left a shot alone. |
@@ -78,6 +83,34 @@ bash video/make_video.sh scene      # one stage
 
 `timeline.py` holds the edit (shots, timing, the order and wording of the assembly steps).
 `scene/hackallax_air_motor_video.usda` is the scene as text: open it in any USD viewer.
+
+## Which way everything turns
+
+`check_motion.py` reads the animation back from the scene file that Omniverse renders and
+checks every shot. It runs with the scene stage; its table is `scene/motion_check.json`.
+
+- **The wheel turns the way the jet pushes it.** The jet's beads travel from the nozzle
+  along -X and meet the wheel 7.66 cm under its centre (the pitch radius). The rim there
+  moves the same way, in the cutaway and in the run. Seen from the front, with the air
+  inlet on the left, the wheel turns anticlockwise.
+- **One shaft, one angle.** The shaft screw, the drive pulley, the two washers and the hex
+  nut turn with the wheel by the same angle every frame (7.06 degrees at the most).
+- **The generator's side follows the belt.** Its pulley, its shaft with the key and the two
+  set screws turn the same way as the wheel, as an open belt makes them, and 5.94 times
+  slower (1.19 degrees a frame at the most): the belt's speed is the same on both pulleys.
+  The belt itself is a plain band, drawn still; nothing on a flat belt shows which way it runs.
+- **Nothing is fast enough to be seen going backwards.** No part with like features round
+  it moves more than 0.4 of their spacing in a frame: the wheel 0.33 of the spacing of its
+  17 buckets, a nut going on 0.33 of the 60 degrees between its flats.
+- **Nuts go on right-handed**, clockwise seen from behind them: the shaft's nut from the
+  front and the four housing nuts from the back. Up to 2 December the four housing nuts
+  turned the wrong way, and all five spun too fast for their turning to be read.
+- **The end mill goes round the nozzle's nose clockwise** seen from above, which with a
+  right-hand cutter is climb milling. It went the other way before.
+- **The exhaust's beads travel up and out**, in the cutaway and in the run.
+
+Nothing turns in the title, the printing, the machining (the cutters are plain cylinders)
+or the shot of the liner alone.
 
 ## Meshing
 
@@ -110,12 +143,12 @@ so the deliverable notebook still holds no mesh.
 | `nozzle` | Nozzle | 0.15 | 821,198 |
 | `nozzle_waste` | bar stock less the nozzle | 0.20 | 1,237,683 |
 | `rotor` | Rotor | 0.30 | 865,898 |
-| `housing_cover` | Housing Cover | 0.30 | 1,852,500 |
-| `housing_body` | Housing Body | 0.30 | 1,939,656 |
+| `housing_cover` | Housing Cover | 0.30 | 1,852,494 |
+| `housing_body` | Housing Body | 0.30 | 1,929,418 |
 | `liner_shell` | liner without its core | 0.30 | 3,347,574 |
 | `liner_core` | liner core, with the access hole | 0.40 | 8,308,894 |
 
-24.9 million triangles in all, meshed in about seven minutes.
+24.9 million triangles in all, meshed in about eight minutes.
 
 - **Tolerance does not buy a lighter mesh.** With Sharpen on, the count barely falls with a
   coarser tolerance and for the liner it rises (shell: 3.1 M triangles at 0.4 mm, 5.8 M at
@@ -161,7 +194,7 @@ cp -rL "$LOCALAPPDATA/ov/data/kit/render/1.0/exts/3/." .venv-ov/kit-exts/
 out of git, as are the meshes (1.3 GB of STL) and the rendered frames, which
 `make_video.sh` rebuilds.
 
-The scene's geometry in `scene/geo` (800 MB) is in git, with no file over 50 MB: a part of
+The scene's geometry in `scene/geo` (799 MB) is in git, with no file over 50 MB: a part of
 more than two million triangles is written in pieces, so the liner is twelve files
 (`exhaust_liner_part0.usdc` to `_part11`) that `exhaust_liner.usdc` stacks.
 
@@ -170,7 +203,8 @@ more than two million triangles is written in pieces, so the liner is twelve fil
 - Path tracing, 40 samples a pixel with the OptiX denoiser, linear tone map; the two light
   intensities in `build_scene.py` were measured so a lit surface shows its palette colour.
 - Wherever the wheel turns (the cutaway and the run) a frame is rendered as 4 sub-frames
-  (20 samples each) and averaged in linear light.
+  (20 samples each) and averaged in linear light. At the speed the wheel is now drawn the
+  sub-frames are 1.8 degrees apart, so they blur into one another.
 - **The see-through cover of the run stands 0.3 mm off the housing body** (`GHOST_GAP` in
   `build_scene.py`). Seated exactly, its back face and the body's front face are at one
   depth, and which of the two the path tracer met first changed whenever the turning parts
